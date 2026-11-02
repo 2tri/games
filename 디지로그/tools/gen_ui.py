@@ -50,7 +50,7 @@ def fix(v):
     if isinstance(v, dict): return {k: fix(x) for k, x in v.items()}
     if isinstance(v, list): return [fix(x) for x in v]
     return v
-SKIP = {'pokemon.json', 'move.json', 'pokemon-info.json', 'modifier-type.json'}   # gen_digimon.py 가 관리(그쪽 원본에서 다시 만들어짐)
+SKIP = {'pokemon.json', 'move.json', 'pokemon-info.json', 'modifier-type.json', 'trainer-names.json', 'trainer-titles.json', 'trainer-classes.json'}   # gen_digimon.py 가 관리(그쪽 원본에서 다시 만들어짐)
 n = 0
 for p in glob.glob(os.path.join(SRC, 'locales/ko/**/*.json'), recursive=True):
     base = os.path.basename(p)

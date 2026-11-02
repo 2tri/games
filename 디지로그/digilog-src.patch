@@ -1,3 +1,16 @@
+diff --git a/index.html b/index.html
+index 630a850..2fec966 100644
+--- a/index.html
++++ b/index.html
+@@ -7,7 +7,7 @@ SPDX-License-Identifier: AGPL-3.0-only
+ 
+ <head>
+ 	<meta charset="UTF-8" />
+-	<title>PokéRogue</title>
++	<title>DigiRogue</title>
+ 	<meta name="title" content="PokéRogue" />
+ 	<meta name="description" content="A Pokémon fangame heavily inspired by the roguelite genre. Battle endlessly while gathering stacking items, exploring many different biomes, and reaching Pokémon stats you never thought possible." />
+ 	<meta name="theme-color" content="#da3838" />
 diff --git a/src/constants.ts b/src/constants.ts
 index 716a8e8..d7cf1d8 100644
 --- a/src/constants.ts
@@ -60,10 +73,10 @@ index 0000000..13c7cc8
 +export const DIGIMON_DEFAULT_STARTERS: number[] = [132, 252, 265, 270, 273, 287, 296, 304, 313];
 diff --git a/src/data/balance/digimon.ts b/src/data/balance/digimon.ts
 new file mode 100644
-index 0000000..248c2a2
+index 0000000..868dd3b
 --- /dev/null
 +++ b/src/data/balance/digimon.ts
-@@ -0,0 +1,122 @@
+@@ -0,0 +1,154 @@
 +/**
 + * 디지로그: 포케로그 종 데이터 위에 디지몬 188종(디지골드 자료)을 덮어쓴다.
 + * - 디지몬이 들어간 종 칸: 능력치·타입·특성·레벨 기술·진화·시작 비용·알 등급을 디지몬 것으로
@@ -186,6 +199,38 @@ index 0000000..248c2a2
 +export function getDigimonRecord(speciesId: number): DigimonRecord | undefined {
 +  return BY_ID.get(speciesId);
 +}
++
++/** 속성 상성: 백신 → 바이러스 → 데이터 → 백신 (화살표 쪽에 강함). 프리·속성 없음은 상성 없음. */
++const ATTR_BEATS: Record<string, string> = { 백신: "바이러스", 바이러스: "데이터", 데이터: "백신" };
++export const ATTR_ADVANTAGE = 1.3;
++export const ATTR_DISADVANTAGE = 0.8;
++
++/** 공격하는 디지몬 → 맞는 디지몬 속성 배율(1.3 / 0.8 / 1) */
++export function attributeMultiplier(attackerSpeciesId: number, defenderSpeciesId: number): number {
++  const a = BY_ID.get(attackerSpeciesId)?.attr;
++  const d = BY_ID.get(defenderSpeciesId)?.attr;
++  if (!a || !d) {
++    return 1;
++  }
++  if (ATTR_BEATS[a] === d) {
++    return ATTR_ADVANTAGE;
++  }
++  if (ATTR_BEATS[d] === a) {
++    return ATTR_DISADVANTAGE;
++  }
++  return 1;
++}
++
++/** 속성 상성 문구(상성이 없으면 undefined) */
++export function attributeMessage(multiplier: number): string | undefined {
++  if (multiplier > 1) {
++    return "속성 상성이 유리하다!";
++  }
++  if (multiplier < 1) {
++    return "속성 상성이 불리하다…";
++  }
++  return undefined;
++}
 diff --git a/src/data/species-data-registry.ts b/src/data/species-data-registry.ts
 index f9f263d..3b7a51b 100644
 --- a/src/data/species-data-registry.ts
@@ -207,18 +252,31 @@ index f9f263d..3b7a51b 100644
      this.initPreEvolutions();
      this.initReverseFormChanges();
 diff --git a/src/field/pokemon.ts b/src/field/pokemon.ts
-index edfa0c5..b23c106 100644
+index edfa0c5..dbdeb64 100644
 --- a/src/field/pokemon.ts
 +++ b/src/field/pokemon.ts
 @@ -10,6 +10,7 @@ import { timedEventManager } from "#app/global-event-manager";
  import { globalScene } from "#app/global-scene";
  import { settings } from "#app/global-settings-manager";
  import { speciesDataRegistry } from "#app/global-species-data-registry";
-+import { digimonize } from "#balance/digimon";
++import { attributeMultiplier, digimonize } from "#balance/digimon";
  import { getPokemonNameWithAffix } from "#app/messages";
  import { activeOverrides } from "#app/overrides";
  import type { AnySound } from "#audio/audio-manager";
-@@ -6611,7 +6612,8 @@ export class EnemyPokemon extends Pokemon {
+@@ -3928,8 +3929,12 @@ export abstract class Pokemon extends Phaser.GameObjects.Container {
+         }
+       });
+ 
++    // 디지로그: 백신·데이터·바이러스 속성 상성
++    const digimonAttributeMultiplier = attributeMultiplier(source.species.speciesId, this.species.speciesId);
++
+     damage.value = toDmgValue(
+       baseDamage
++        * digimonAttributeMultiplier
+         * targetMultiplier
+         * multiStrikeEnhancementMultiplier.value
+         * weatherDamageMultiplier
+@@ -6611,7 +6616,8 @@ export class EnemyPokemon extends Pokemon {
      super(
        236,
        84,
@@ -228,6 +286,106 @@ index edfa0c5..b23c106 100644
        level,
        dataSource?.abilityIndex,
        dataSource?.formIndex,
+diff --git a/src/phases/move-effect-phase.ts b/src/phases/move-effect-phase.ts
+index e115b93..e5c1ebe 100644
+--- a/src/phases/move-effect-phase.ts
++++ b/src/phases/move-effect-phase.ts
+@@ -1,3 +1,4 @@
++import { attributeMessage, attributeMultiplier } from "#balance/digimon";
+ import type { PostMoveInteractionAbAttrParams, PostMoveUsedAbAttrParams } from "#abilities/ab-attrs";
+ import { applyAbAttrs } from "#abilities/apply-ab-attrs";
+ import { globalScene } from "#app/global-scene";
+@@ -693,6 +694,14 @@ export class MoveEffectPhase extends PokemonPhase {
+       globalScene.phaseManager.queueMessage(i18next.t("battle:hitResultCriticalHit"));
+     }
+ 
++    // 디지로그: 속성 상성 문구(대타에 막히지 않고 실제로 맞았을 때)
++    const attributeMsg = isBlockedBySubstitute
++      ? undefined
++      : attributeMessage(attributeMultiplier(user.species.speciesId, target.species.speciesId));
++    if (attributeMsg) {
++      globalScene.phaseManager.queueMessage(attributeMsg);
++    }
++
+     if (finalDmg <= 0) {
+       return [result, 0, isCritical];
+     }
+diff --git a/src/timed-event-manager.ts b/src/timed-event-manager.ts
+index 1db7ff0..791ff5f 100644
+--- a/src/timed-event-manager.ts
++++ b/src/timed-event-manager.ts
+@@ -15,6 +15,8 @@ import type { EventEncounter, EventMysteryEncounterTier, EventWeatherPools, Time
+ import { randSeedShuffle } from "#utils/common";
+ import i18next from "i18next";
+ 
++const isDigilog = true;
++
+ export class TimedEventManager {
+   /**
+    * Whether the timed event manager is disabled.
+@@ -24,7 +26,8 @@ export class TimedEventManager {
+   private cachedReplacementMap: Map<number, { speciesId: SpeciesId; formIndex: number }> | null = null;
+ 
+   isActive(event: TimedEvent) {
+-    if (this.disabled) {
++    // 디지로그: 포켓몬 기간 이벤트(로고·배너·출현 변경)는 쓰지 않는다
++    if (this.disabled || isDigilog) {
+       return false;
+     }
+     const now = new Date();
+diff --git a/src/ui/battle-info/battle-info.ts b/src/ui/battle-info/battle-info.ts
+index 855d839..9bed754 100644
+--- a/src/ui/battle-info/battle-info.ts
++++ b/src/ui/battle-info/battle-info.ts
+@@ -1,3 +1,4 @@
++import { getDigimonRecord } from "#balance/digimon";
+ import { globalScene } from "#app/global-scene";
+ import { settings } from "#app/global-settings-manager";
+ import { Gender, getGenderColor, getGenderSymbol } from "#data/gender";
+@@ -17,6 +18,8 @@ import Phaser from "phaser";
+ /**
+  * Parameters influencing the position of elements within the battle info container
+  */
++const ATTR_COLORS: Record<string, string> = { 백신: "#7cc4ff", 데이터: "#8ef08e", 바이러스: "#d29cff", 프리: "#f0f0f0" };
++
+ export type BattleInfoParamList = {
+   /** X offset for the name text*/
+   nameTextX: number;
+@@ -63,6 +66,8 @@ export abstract class BattleInfo extends Phaser.GameObjects.Container {
+   protected box: Phaser.GameObjects.Sprite;
+   protected nameText: Phaser.GameObjects.Text;
+   protected genderText: Phaser.GameObjects.Text;
++  /** 디지로그: 백신·데이터·바이러스 속성 표시 */
++  protected attrText: Phaser.GameObjects.Text;
+   protected teraIcon: Phaser.GameObjects.Sprite;
+   protected shinyIcon: Phaser.GameObjects.Sprite;
+   protected fusionShinyIcon: Phaser.GameObjects.Sprite;
+@@ -237,6 +242,12 @@ export abstract class BattleInfo extends Phaser.GameObjects.Container {
+       .setPositionRelative(this.nameText, 0, 2);
+     this.add(this.genderText);
+ 
++    this.attrText = addTextObject(0, 0, "", TextStyle.BATTLE_INFO)
++      .setName("text_attr")
++      .setOrigin(0, 1)
++      .setPositionRelative(this.nameText, 0, 1);
++    this.add(this.attrText);
++
+     this.constructIcons();
+ 
+     this.statusIndicator = globalScene.add
+@@ -617,6 +628,12 @@ export abstract class BattleInfo extends Phaser.GameObjects.Container {
+   }
+ 
+   updateNameText(pokemon: Pokemon): void {
++    // 디지로그: 이름 위에 속성(백신 파랑·데이터 초록·바이러스 보라)
++    const attr = getDigimonRecord(pokemon.species.speciesId)?.attr ?? "";
++    this.attrText
++      .setText(attr)
++      .setColor(ATTR_COLORS[attr] ?? "#ffffff")
++      .setVisible(attr !== "");
+     let displayName = pokemon.getNameToRender({ prependFormName: false }).replace(/[♂♀]/g, "");
+     let nameTextWidth: number;
+ 
 diff --git a/src/ui/handlers/starter-select-ui-handler.ts b/src/ui/handlers/starter-select-ui-handler.ts
 index 4c3c7f0..84b5907 100644
 --- a/src/ui/handlers/starter-select-ui-handler.ts
