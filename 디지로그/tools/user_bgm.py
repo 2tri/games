@@ -7,7 +7,7 @@ python tools/user_bgm.py
 - 반복 지점: 이름 끝에 @초 (예: 보스_Brave Heart@12.5.mp3). 없으면 처음부터 다시.
 - 한 장면에 곡이 여럿이면 그 장면 자리들에 돌아가며 넣고, 넣은 곡이 없는 자리는 디지몬 월드 DS·던 곡 그대로.
 결과: data/bgm_map_final.json, src/src/data/balance/digimon-bgm.ts, src/locales/{ko,en}/bgm-name.json"""
-import json, os, re, subprocess, sys
+import hashlib, json, os, re, subprocess, sys
 import numpy as np
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from make_bgm import FF, ROOT, SRC, DIGI, BIOMES, ENCOUNTER, GAMES, battle_tier, decode_mono, features
@@ -70,6 +70,13 @@ def main():
     files = sorted(f for f in os.listdir(MUSIC) if f.lower().endswith(EXT))
     S = slots(list(base))
     user = []                                   # (키, 장면 또는 None, 표시 이름, 반복 지점)
+    # 음악/제목.txt: 「파일이름=보일 제목」 줄마다(파일 이름을 못 바꿀 때)
+    titles = {}
+    tp = os.path.join(MUSIC, '제목.txt')
+    if os.path.exists(tp):
+        for line in open(tp, encoding='utf-8-sig'):
+            if '=' in line:
+                a, b = line.split('=', 1); titles[a.strip()] = b.strip()
     for i, f in enumerate(files):
         stem = os.path.splitext(f)[0]
         loop = 0.0
@@ -82,7 +89,7 @@ def main():
             scene = m.group(1)
             if m.group(2):                      # 「전투_곡이름」 → 곡이름, 「진화테마곡」 → 그대로
                 stem = m.group(3)
-        key = 'user_%02d' % i
+        key = 'user_' + hashlib.sha1(f.encode('utf-8')).hexdigest()[:8]   # 파일 이름으로 고정(곡을 더해도 안 꼬이게)
         mp3 = os.path.join(DIGI, key + '.mp3'); src = os.path.join(MUSIC, f)
         if not os.path.exists(mp3) or os.path.getmtime(mp3) < os.path.getmtime(src):
             if f.lower().endswith(('.aup4', '.aup3')):
@@ -93,7 +100,7 @@ def main():
                   'loudnorm=I=-17:TP=-1.5:LRA=11')
             subprocess.run([FF, '-y', '-v', 'error', '-i', src, '-vn', '-af', af, '-ac', '2', '-ar', '44100', '-b:a', '64k', mp3], check=True)
         feat = features(decode_mono(mp3))
-        user.append({'key': key, 'scene': scene, 'title': stem.strip(), 'loop': loop, 'file': f, **feat})
+        user.append({'key': key, 'scene': scene, 'title': titles.get(os.path.splitext(f)[0], stem.strip()), 'loop': loop, 'file': f, **feat})
     # 장면 없는 곡: 곡끼리 센 정도 순위로 위 절반은 전투, 나머지는 들판
     free = [u for u in user if u['scene'] is None]
     if free:
