@@ -13,12 +13,19 @@ import ndspy.soundArchive as sa
 from inject_rec_song import load_audio, add_song, SDAT_PATH
 
 MUSIC = os.path.join(ROOT, '디지로그', '음악')
-SONGS = [   # (곡 파일, 장면 규칙)
-    ('안녕디지몬.aup4', ['WAKABA', 'STARTING', 'MOTHER', 'MAMA', 'ENDING', 'STAFF', 'CREDIT']),
-    ('찬란한 빛.mp3', ['WIN']),
-    # 진화(SEQ_GS_SHINKA)는 안 됨: 게임이 켜질 때 GROUP_GLOBAL 로 미리 올려 계속 붙잡는 곡이라, 녹음을 넣으면 소리 메모리가 늘 가득 차 게임이 멈춤(에뮬레이터 확인)
-    ('볼레로.aup4', ['VS_CHAMP']),
-    ('최후.aup4', ['VS_GYMREADER']),
+# 전투 중에는 필드 곡이 메모리에 남아 있어서 「필드 곡 + 전투 곡」이 약 81KB 안이어야 한다(에뮬레이터로 확인).
+# 그래서 필드 녹음 40KB·전투 녹음 38KB(8000Hz 에서 약 10초·9.5초). 원래 악보 곡은 필드 약 34KB·전투 약 19KB.
+FIELD_KB, BATTLE_KB = 50, 60
+SONGS = [   # (곡 파일, 장면 규칙(hg_song.py 와 같음), 종류)
+    ('안녕디지몬.aup4', ['WAKABA', 'STARTING', 'MOTHER', 'MAMA', 'ENDING', 'STAFF', 'CREDIT',
+                       'T_', 'RABO', 'UTSUGI', 'OOKIDO', 'YOSHINO', 'KIKYOU', 'ASAGI', 'TANBA', 'CHOUJI', 'FUSUBE', 'HOUSE', 'SHOP',
+                       'HIWADA', 'KOGANE', 'ENJU', 'POKECEN', 'CENTER', 'PC_',
+                       'KANTO', 'MASARA', 'TOKIWA', 'NIBI', 'HANADA', 'KUCHIBA', 'SHION', 'TAMAMUSHI', 'YAMABUKI', 'SEKICHIKU', 'GUREN'], 'field'),
+    ('최후.aup4', ['VS_GYM', 'VS_LEADER', 'VS_RIVAL', 'VS_ROCKET', 'VS_SHITENNOU', 'VS_RED', 'VS_BOSS'], 'battle'),
+    ('볼레로.aup4', ['VS_CHAMP', 'VS_DENSETSU', 'VS_HOUOU', 'VS_LUGIA', 'VS_RUGIA', 'VS_SUICUNE', 'VS_SUIKUN', 'VS_ENTEI', 'VS_RAIKOU', 'VS_KODAI'], 'battle'),
+    ('찬란한 빛.mp3', ['VS_'], 'battle'),       # 나머지 전투(야생·트레이너). 위 줄이 먼저 잡음
+    # 진화(SEQ_GS_SHINKA)는 안 됨: 게임이 켜질 때 GROUP_GLOBAL 로 미리 올려 계속 붙잡는 곡이라 녹음을 넣으면 소리 메모리가 늘 가득 차 멈춤
+    # 승리(WIN)는 그대로: 전투 곡이 남은 채로 올라오는지 확인 못 함(지금 곡은 4.7KB 로 작음)
 ]
 
 
@@ -45,18 +52,25 @@ def main():
     # 그룹(특히 GROUP_GLOBAL)으로 미리 올리는 곡 — 녹음을 넣으면 메모리를 늘 차지함
     preloaded = {sdat.sequences[e.id][0] for gn, g in sdat.groups if gn == 'GROUP_GLOBAL' for e in (g or []) if int(e.type) == 0}
     plan = []
-    for f, pats in SONGS:
-        got = [n for n in names if n and not n.upper().startswith(('SEQ_SE', 'SEQ_ME')) and hg_song.match(n, pats)]
-        assert not set(got) & preloaded, '게임이 미리 올려 두는 곡은 녹음으로 못 바꿈: %s' % (set(got) & preloaded)
-        plan.append((f, got))
+    taken = set()
+    for f, pats, kind in SONGS:
+        got = [n for n in names if n and n not in taken and not n.upper().startswith(('SEQ_SE', 'SEQ_ME')) and hg_song.match(n, pats)]
+        got = [n for n in got if n not in preloaded and 'SILENCE' not in n and 'DUMMY' not in n]
+        if kind == 'field':                              # 마을 규칙(KANTO 등)이 전투·승리 곡을 잡지 않게
+            got = [n for n in got if 'VS_' not in n and 'WIN' not in n]
+        taken.update(got)
+        plan.append((f, got, FIELD_KB if kind == 'field' else BATTLE_KB))
     for e in A.extra:
-        f, s = e.split('='); plan.append((f, [x for x in s.split(',') if x]))
-    for i, (f, seqs) in enumerate(plan):
+        f, s = e.split('='); plan.append((f, [x for x in s.split(',') if x], BATTLE_KB))
+    for i, (f, seqs, kb) in enumerate(plan):
+        if not seqs:
+            continue
         path = os.path.join(MUSIC, f)
+        sec = (kb * 1024 - 8) * 2 / A.rate                 # ADPCM 4비트 = 1초에 rate/2 바이트
         full = load_audio(path, 0, None, A.rate)
-        st = chorus(full, A.rate, A.sec)
-        info = add_song(sdat, path, seqs, st, A.sec, A.rate, A.speed, 'REC%02d' % i)
-        print('%-16s %5.1f~%5.1f초 %3dKB → %s' % (f, st, st + A.sec, info['kb'], ', '.join(seqs)))
+        st = chorus(full, A.rate, sec)
+        info = add_song(sdat, path, seqs, st, sec, A.rate, A.speed, 'REC%02d' % i)
+        print('%-16s %5.1f~%5.1f초 %3dKB 곡 %3d개: %s' % (f, st, st + sec, info['kb'], len(seqs), ', '.join(s.replace('SEQ_GS_', '') for s in seqs[:8]) + (' …' if len(seqs) > 8 else '')))
     nds.put(SDAT_PATH, sdat.save())
     open(A.out, 'wb').write(bytes(nds.d))
     print('저장:', A.out)
