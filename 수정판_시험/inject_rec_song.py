@@ -80,6 +80,35 @@ def make_sseq(ticks, volume=127):
     return b'SSEQ' + struct.pack('<HHIHH', 0xFEFF, 0x0100, size, 0x10, 1) + b'DATA' + struct.pack('<II', size - 0x10, 0x1C) + bytes(body)
 
 
+def add_song(sdat, audio, names, start, length, rate, speed, tag):
+    """sdat 에 새 뱅크·파형 묶음을 더하고 names 곡들이 그것을 쓰게 바꾼다 → 정보 dict"""
+    x = load_audio(audio, start, length, rate)
+    adp = adpcm_encode(x)
+    play_rate = rate / speed                                # 1배속에서의 재생 속도
+    timer = max(16, min(65535, round(CLOCK / play_rate)))
+    wav = sw.SWAV.fromData(adp, waveType=sw.WaveType.ADPCM, isLooped=False, sampleRate=int(round(play_rate)),
+                           time=timer, loopOffset=0, totalLength=len(adp) // 4)
+    warc = swa.SWAR(); warc.waves = [wav]
+    nd = sb.NoteDefinition(0, 0, 60, 127, 127, 127, 127, 64, 1)
+    bank = sb.SBNK(); bank.instruments = [sb.SingleNoteInstrument(nd)]
+    warc_id = len(sdat.waveArchives); bank_id = len(sdat.banks)
+    bank.waveArchiveIDs = [warc_id]
+    sdat.waveArchives.append(('WAVE_ARC_' + tag, warc))
+    sdat.banks.append(('BANK_' + tag, bank))
+    sec = len(x) / rate
+    ticks = int(round(sec * speed * TICKS_PER_SEC)) + 1    # 1배속에서 한 바퀴 틱 수
+    data = make_sseq(ticks); done = []
+    for i, (n, seq) in enumerate(sdat.sequences):
+        if n in names and seq is not None:
+            new = ss.SSEQ(data)
+            new.bankID = bank_id; new.volume = 127; new.channelPressure = seq.channelPressure
+            new.polyphonicPressure = seq.polyphonicPressure; new.playerID = seq.playerID
+            sdat.sequences[i] = (n, new); done.append(n)
+    missing = set(names) - set(done)
+    assert not missing, '못 찾은 곡: %s' % missing
+    return {'done': done, 'kb': len(adp) / 1024, 'sec': sec, 'play_rate': play_rate, 'timer': timer, 'bank': bank_id, 'warc': warc_id}
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('rom'); ap.add_argument('out')
@@ -93,38 +122,13 @@ def main():
     nds = hg1.NDS(open(A.rom, 'rb').read())
     sdat = sa.SDAT(bytes(nds.get(SDAT_PATH)))
 
-    x = load_audio(A.audio, A.start, A.len, A.rate)
-    adp = adpcm_encode(x)
-    play_rate = A.rate / A.speed                            # 1배속에서의 재생 속도
-    timer = max(16, min(65535, round(CLOCK / play_rate)))
-    words = (len(adp)) // 4
-    wav = sw.SWAV.fromData(adp, waveType=sw.WaveType.ADPCM, isLooped=False, sampleRate=int(round(play_rate)),
-                           time=timer, loopOffset=0, totalLength=words)
-    warc = swa.SWAR(); warc.waves = [wav]
-    nd = sb.NoteDefinition(0, 0, 60, 127, 127, 127, 127, 64, 1)
-    bank = sb.SBNK(); bank.instruments = [sb.SingleNoteInstrument(nd)]
-    warc_id = len(sdat.waveArchives); bank_id = len(sdat.banks)
-    bank.waveArchiveIDs = [warc_id]
-    sdat.waveArchives.append(('WAVE_ARC_' + A.name, warc))
-    sdat.banks.append(('BANK_' + A.name, bank))
-    sec_1x = len(x) / A.rate * A.speed                      # 1배속에서 한 바퀴 시간
-    ticks = int(round(sec_1x * TICKS_PER_SEC)) + 1
-    names = [n.strip() for n in A.seq.split(',') if n.strip()]
-    done = []
-    for i, (n, seq) in enumerate(sdat.sequences):
-        if n in names and seq is not None:
-            new = ss.SSEQ(make_sseq(ticks))
-            new.bankID = bank_id; new.volume = 127; new.channelPressure = seq.channelPressure
-            new.polyphonicPressure = seq.polyphonicPressure; new.playerID = seq.playerID
-            sdat.sequences[i] = (n, new); done.append(n)
-    missing = set(names) - set(done)
-    assert not missing, '못 찾은 곡: %s' % missing
+    info = add_song(sdat, A.audio, [n.strip() for n in A.seq.split(',') if n.strip()], A.start, A.len, A.rate, A.speed, A.name)
     nds.put(SDAT_PATH, sdat.save())
     open(A.out, 'wb').write(bytes(nds.d))
-    print('곡 %s ← %s' % (','.join(done), os.path.basename(A.audio)))
+    print('곡 %s ← %s' % (','.join(info['done']), os.path.basename(A.audio)))
     print('  구간 %.1f~%.1f초, %dHz 모노 ADPCM %.0fKB, 1배속 재생 %.0fHz(타이머 %d), 한 바퀴 1배속 %.1f초 / %g배속 %.1f초' % (
-        A.start, A.start + len(x) / A.rate, A.rate, len(adp) / 1024, play_rate, timer, sec_1x, A.speed, sec_1x / A.speed))
-    print('  새 뱅크 %d, 파형 묶음 %d' % (bank_id, warc_id))
+        A.start, A.start + info['sec'], A.rate, info['kb'], info['play_rate'], info['timer'], info['sec'] * A.speed, A.speed, info['sec']))
+    print('  새 뱅크 %d, 파형 묶음 %d' % (info['bank'], info['warc']))
 
 
 if __name__ == '__main__':
