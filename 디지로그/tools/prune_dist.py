@@ -35,6 +35,12 @@ import subprocess, hashlib
 FF = shutil.which('ffmpeg') or r'C:\Users\skagn\AppData\Local\Microsoft\WinGet\Packages\Gyan.FFmpeg_Microsoft.Winget.Source_8wekyb3d8bbwe\ffmpeg-9.0.2-full_build\bin\ffmpeg.exe'
 CACHE = os.path.join(HERE, '_bgm_cache'); os.makedirs(CACHE, exist_ok=True)
 B = os.path.join(DIST, 'audio/bgm'); before = after = 0
+# 디지몬 곡(audio/bgm/digi/)으로 바뀐 포켓몬 곡은 지운다(make_bgm.py 가 만든 표 기준)
+BMAP = os.path.join(ROOT, 'data/bgm_map.json')
+if os.path.exists(BMAP):
+    for n in json.load(open(BMAP, encoding='utf-8')):
+        p = os.path.join(B, n + '.mp3')
+        if os.path.exists(p): rm(p)
 for f in sorted(os.listdir(B)):
     if not f.endswith('.mp3'): continue
     p = os.path.join(B, f); data = open(p, 'rb').read(); before += len(data)

@@ -9,6 +9,8 @@
 - `tools/gen_logo.py` : 시작 화면 로고 「DigiRogue」(150x33 픽셀, `--preview` 로 글꼴 후보 보기)
 - `tools/gen_cries.py` : 디지몬 칸 울음소리를 타입·종족값·단계가 비슷한 포켓몬 울음소리로(결과 표 `data/cry_map.json`)
 - `tools/gen_trainers.py` : 트레이너 이름·직함·분류·대사 속 이름을 디지몬 세계관으로(gen_ui.py 뒤에)
+- `tools/ds_music.py` : DS 롬 음악(SDAT 악보·악기·파형)을 wav 로 뽑는 재생기(반복 지점 찾기 포함)
+- `tools/make_bgm.py` : 뽑은 곡 → mp3 + 포케로그 곡 자리마다 배정(`data/bgm_map.json`, 곡 특징 `data/bgm_tracks.json`)
 - `tools/prune_dist.py` : 배포판에서 안 쓰는 포켓몬 그림 지우기 + 배경음악 64kbps
 - `digilog-src.patch` : 포케로그 코드 변경분(`POKEROGUE_BASE.txt` 커밋 기준)
 
@@ -19,6 +21,8 @@ git checkout $(cat ../POKEROGUE_BASE.txt) && git submodule update --init --depth
 git apply ../digilog-src.patch
 npx pnpm@10.34.5 install --frozen-lockfile
 cd .. && python tools/gen_digimon.py && python tools/gen_ui.py && python tools/gen_trainers.py && python tools/gen_cries.py && python tools/gen_logo.py
+# 배경음악(롬 2개 필요, 20분쯤): 렌더 폴더 R
+python tools/ds_music.py "Digimon World DS (USA).nds" R/dsw && python tools/ds_music.py "Digimon World - Dawn (USA).nds" R/dawn && python tools/make_bgm.py R
 cd src && npx pnpm@10.34.5 build && cd .. && python tools/prune_dist.py   # → src/dist
 ```
 개발 중 확인: `cd src && npx pnpm@10.34.5 start:dev --port 8000`
@@ -31,3 +35,4 @@ cd src && npx pnpm@10.34.5 build && cd .. && python tools/prune_dist.py   # → 
 - 속성 상성: 백신 → 바이러스 → 데이터 → 백신(화살표 쪽에 ×1.3, 반대로 ×0.8, 프리는 상성 없음). 전투 정보창 이름 위에 속성 표시, 맞을 때 「속성 상성이 유리하다!」 문구
 - 포케로그 기간 이벤트(할로윈 등 로고·배너·출현 변경)는 꺼 둠
 - 트레이너: 관장 → 수호자(디지골드 1부·2부 이름), 사천왕 → 어둠의 4천왕(메탈시드라몬·피노키몬·파워드라몬·피에몬), 챔피언 아포카리몬, 라이벌 매튜·정우, 나머지는 전문 타입에 맞는 디지몬 이름
+- 배경음악: 디지몬 월드 DS(35곡)·던(46곡). 빠르고 격한 곡은 전투(야생 < 트레이너 < 관장 < 사천왕·보스 < 챔피언), 잔잔한 곡은 마을·호수, 어두운 곡은 묘지·동굴. 바꾸고 싶으면 `make_bgm.py` 의 MANUAL 에 적기
