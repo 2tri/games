@@ -5,3 +5,6 @@ tools/_bgm_cache/
 tools/Galmuri9.ttf
 front_sheet.png
 devserver.log
+# 직접 녹음한 곡(저작권 음원 — 저장소에 올리지 않음)
+음악/*
+!음악/녹음하기.bat

@@ -11,6 +11,8 @@
 - `tools/gen_trainers.py` : 트레이너 이름·직함·분류·대사 속 이름을 디지몬 세계관으로(gen_ui.py 뒤에)
 - `tools/ds_music.py` : DS 롬 음악(SDAT 악보·악기·파형)을 wav 로 뽑는 재생기(반복 지점 찾기 포함)
 - `tools/make_bgm.py` : 뽑은 곡 → mp3 + 포케로그 곡 자리마다 배정(`data/bgm_map.json`, 곡 특징 `data/bgm_tracks.json`)
+- `tools/record_pc.py` · `음악/녹음하기.bat` : 컴퓨터에서 나오는 소리를 녹음해 `음악/` 에 mp3 로
+- `tools/user_bgm.py` : `음악/` 폴더 곡(mp3·m4a·Audacity 프로젝트 등)을 장면에 넣기(make_bgm.py 뒤에). 이름 앞에 장면: 시작·메뉴·마을·들판·어둠·전투·보스·최종·회복·만남·진화
 - `tools/prune_dist.py` : 배포판에서 안 쓰는 포켓몬 그림 지우기 + 배경음악 64kbps
 - `digilog-src.patch` : 포케로그 코드 변경분(`POKEROGUE_BASE.txt` 커밋 기준)
 
