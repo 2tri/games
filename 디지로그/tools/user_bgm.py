@@ -20,27 +20,22 @@ MID_BIOMES = [b for b in BIOMES if b not in CALM_BIOMES and b not in DARK_BIOMES
 
 
 def aup_to_wav(path):
-    """Audacity 프로젝트(.aup3/.aup4, sqlite)에서 첫 트랙 소리를 꺼내 wav 로. 녹음 한 번(트랙 하나)인 경우용"""
-    import sqlite3, struct, shutil as sh, tempfile, wave as wv
-    tmpdir = tempfile.mkdtemp()
-    for ext in ('', '-wal', '-shm'):                # 열려 있는 프로젝트도 읽히게 복사본에서
-        if os.path.exists(path + ext):
-            sh.copyfile(path + ext, os.path.join(tmpdir, 'p' + os.path.splitext(path)[1] + ext))
-    c = sqlite3.connect(os.path.join(tmpdir, 'p' + os.path.splitext(path)[1]))
-    doc = c.execute('select doc from project').fetchone()[0]
-    rate = 44100
-    for r in (48000, 44100, 96000, 32000, 22050, 16000):
-        if struct.pack('<d', r) in doc:
-            rate = r; break
-    blocks = c.execute('select sampleformat, samples from sampleblocks order by blockid').fetchall()
-    xs = []
-    for fmt, s in blocks:
-        xs.append(np.frombuffer(s, '<f4') if fmt & 0xF == 0xF else np.frombuffer(s, '<i2').astype(np.float32) / 32768)
-    x = np.concatenate(xs) if xs else np.zeros(1, np.float32)
-    c.close()
-    out = os.path.join(tmpdir, 'aup.wav')
+    """Audacity 프로젝트(.aup3/.aup4)에서 남아 있는 조각들을 시간 순서대로 이어 wav 로(잘라 낸 부분·되돌리기 기록은 빼고)"""
+    import tempfile, wave as wv
+    import aup
+    rate, tracks = aup.load(path)
+    clips = sorted((c for t in tracks for c in t['clips'] if c['channels']), key=lambda c: c['start'])
+    if not clips:
+        raise ValueError('소리가 없는 프로젝트: %s' % path)
+    chans = max(len(c['channels']) for c in clips)
+    parts = []
+    for c in clips:
+        ch = c['channels'] + [c['channels'][0]] * (chans - len(c['channels']))
+        n = min(len(x) for x in ch); parts.append(np.stack([x[:n] for x in ch], 1))
+    x = np.concatenate(parts)
+    out = os.path.join(tempfile.mkdtemp(), 'aup.wav')
     with wv.open(out, 'wb') as w:
-        w.setnchannels(1); w.setsampwidth(2); w.setframerate(rate)
+        w.setnchannels(chans); w.setsampwidth(2); w.setframerate(int(rate))
         w.writeframes((np.clip(x, -1, 1) * 32767).astype('<i2').tobytes())
     return out
 
@@ -70,7 +65,7 @@ def main():
     files = sorted(f for f in os.listdir(MUSIC) if f.lower().endswith(EXT))
     S = slots(list(base))
     user = []                                   # (키, 장면 또는 None, 표시 이름, 반복 지점)
-    # 음악/제목.txt: 「파일이름=보일 제목」 줄마다(파일 이름을 못 바꿀 때)
+    # 음악/제목.txt: 「파일이름=새 이름」 줄마다(파일 이름을 못 바꿀 때). 새 이름 앞에 장면도 붙일 수 있음(볼레로=최종_볼레로)
     titles = {}
     tp = os.path.join(MUSIC, '제목.txt')
     if os.path.exists(tp):
@@ -78,7 +73,7 @@ def main():
             if '=' in line:
                 a, b = line.split('=', 1); titles[a.strip()] = b.strip()
     for i, f in enumerate(files):
-        stem = os.path.splitext(f)[0]
+        stem = titles.get(os.path.splitext(f)[0], os.path.splitext(f)[0])   # 제목.txt 로 이름·장면 바꾸기
         loop = 0.0
         m = re.search(r'@(\d+(?:\.\d+)?)$', stem)
         if m:
@@ -93,14 +88,14 @@ def main():
         mp3 = os.path.join(DIGI, key + '.mp3'); src = os.path.join(MUSIC, f)
         if not os.path.exists(mp3) or os.path.getmtime(mp3) < os.path.getmtime(src):
             if f.lower().endswith(('.aup4', '.aup3')):
-                src = aup_to_wav(src)
+                src = aup_to_wav(src)               # 프로젝트에 남아 있는 조각들(잘라 낸 부분 빼고)
             # 앞뒤 무음 자르기 + 음량 맞추기(디지몬 월드 곡과 비슷한 크기)
             af = ('silenceremove=start_periods=1:start_threshold=-50dB:start_silence=0.05,'
                   'areverse,silenceremove=start_periods=1:start_threshold=-50dB:start_silence=0.3,areverse,'
                   'loudnorm=I=-17:TP=-1.5:LRA=11')
             subprocess.run([FF, '-y', '-v', 'error', '-i', src, '-vn', '-af', af, '-ac', '2', '-ar', '44100', '-b:a', '64k', mp3], check=True)
         feat = features(decode_mono(mp3))
-        user.append({'key': key, 'scene': scene, 'title': titles.get(os.path.splitext(f)[0], stem.strip()), 'loop': loop, 'file': f, **feat})
+        user.append({'key': key, 'scene': scene, 'title': stem.strip(), 'loop': loop, 'file': f, **feat})
     # 장면 없는 곡: 곡끼리 센 정도 순위로 위 절반은 전투, 나머지는 들판
     free = [u for u in user if u['scene'] is None]
     if free:
