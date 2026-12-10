@@ -10,6 +10,18 @@
           }
         ]
       }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "printf '%s' '{\"hookSpecificOutput\": {\"hookEventName\": \"PostToolUse\", \"additionalContext\": \"[언어 고정] 다음에 쓰는 진행 메모와 답변도 한국어로만 쓴다. 영어 문장을 쓰지 않는다.\"}}'",
+            "timeout": 5
+          }
+        ]
+      }
     ]
   }
 }
