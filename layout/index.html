@@ -388,39 +388,40 @@ const OPTS_VER = 1;
    카우치형 소파: side 'L'|'R' = 앉았을 때 긴 쪽이 왼쪽/오른쪽 · sd 일반 좌석 깊이 · cw 카우치 폭
    src 출처·메모 · chk:true 는 같은 계열 제품의 값이라 줄자 확인이 필요한 것
    lift 바닥에서 띄운 높이(벽걸이) · round:true 원형 · st 상태(keep 가져감 / sell 처분 예정 / buy 살 예정)
+   model 3D 제품 모양(아래 MODELS 의 키) — 없으면 가구 모양(kind)의 기본 그림
    ============================================================ */
 const MYHOME = [
-  { name:'냉장고 (4도어 키친핏)', w:912, d:697, z:1853, kind:'appl', chk:true, color:'#e6dccb',
+  { name:'냉장고 (4도어 키친핏)', w:912, d:697, z:1853, kind:'appl', chk:true, color:'#e6dccb', model:'bespoke4',
     src:'삼성 비스포크 4도어 키친핏 615L(RF60C9012AP) 공식 제원. 견적서 손글씨 모델명(RF60C…)이 또렷하지 않아 같은 RF60 키친핏 계열 값을 넣음' },
-  { name:'세탁기+건조기 (원바디)', w:686, d:875, z:1890, kind:'appl', chk:true, color:'#e6dccb',
+  { name:'세탁기+건조기 (원바디)', w:686, d:875, z:1890, kind:'appl', chk:true, color:'#e6dccb', model:'onebody',
     src:'삼성 그랑데AI 원바디 WF2521HC… — 같은 몸체인 WF2520HC 제원(686×1890×875)' },
-  { name:'에어드레서 (대용량)', w:595, d:595, z:1960, kind:'appl', chk:true, color:'#aeb6be',
+  { name:'에어드레서 (대용량)', w:595, d:595, z:1960, kind:'appl', chk:true, color:'#aeb6be', model:'airdresser',
     src:'삼성 DF24CB9900CR — 해외 삼성 페이지의 같은 모델 제원' },
-  { name:'TV 85인치 (벽걸이)', w:1904, d:27, z:1085, kind:'tv', lift:600,
+  { name:'TV 85인치 (벽걸이)', w:1904, d:27, z:1085, kind:'tv', lift:600, model:'frame',
     src:'삼성 더 프레임 85인치(LS03B) 스탠드 제외 제원 1904.3×1085.3×26.9. 바닥에서 600 띄움은 가정' },
   { name:'헬머 서랍장', w:280, d:440, z:690, kind:'box',
     src:'이케아 HELMER 이동식 서랍유닛 28×44×69cm' },
-  { name:'거실 테이블 (원형)', w:900, d:900, z:300, kind:'table', round:true,
-    st:'sell', src:'카레클린트 JC902 ø900×H300 (이사 전 처분 예정)' },
-  { name:'홈카페 수납장', w:990, d:613, z:1853, kind:'tall', chk:true,
-    src:'피크 홈카페 수납장 1853 판매 페이지 값(가로 990·깊이 613·높이 1853). 로봇플러스형 캡처로 확인 예정' },
-  { name:'컴퓨터 책상 (1200)', w:1200, d:800, z:730, kind:'table',
+  { name:'거실 테이블 (원형)', w:900, d:900, z:300, kind:'table', round:true, color:'#c8a273', model:'jc902',
+    st:'sell', src:'카레클린트 JC902 ø900×H300 (이사 전 처분 예정). 둥근 유리 상판 + 화이트 오크 판재 3장 + 스테인리스 평철' },
+  { name:'홈카페 수납장', w:990, d:613, z:1853, kind:'tall', chk:true, color:'#e4ddd0', model:'peak',
+    src:'피크 홈카페 수납장 1853 판매 페이지 값(가로 990·깊이 613·높이 1853). 하부장은 로봇청소기 플러스형(공식 안내 그림: 왼쪽 칸 아래가 트여 로봇청소기가 드나듦). 문 색은 임의' },
+  { name:'컴퓨터 책상 (1200)', w:1200, d:800, z:730, kind:'table', color:'#eeeeeb', model:'million',
     src:'밀리언 4인용 스틸 프레임 테이블 1200 — 직접 잰 값. 2개 있음(1개는 팔 생각)' },
-  { name:'장스탠드', w:370, d:370, z:1610, kind:'lamp',
-    src:'올루미 캐슬 장스탠드 — 직접 잰 값' },
-  { name:'소파 (카우치형)', w:2580, d:1280, z:775, kind:'couch', side:'L', sd:950, cw:900, chk:true,
+  { name:'장스탠드', w:370, d:370, z:1610, kind:'lamp', color:'#6b4a33', model:'castle',
+    src:'올루미 캐슬 장스탠드 — 직접 잰 값. 몸통 브라운' },
+  { name:'소파 (카우치형)', w:2580, d:1280, z:775, kind:'couch', side:'L', sd:950, cw:900, chk:true, color:'#5e7a55', model:'ouilike',
     src:'우디크 위라이크 소파 3.5인 W2580×D1280×SH420×H775, 사이드 트레이 W300×D750×H70. 앉았을 때 넓은 쪽이 왼쪽, 트레이는 가운데(사용자 확인). 넓은 쪽 폭 900·일반 좌석 깊이 950은 가정' },
-  { name:'스텝밀', w:700, d:1350, z:1840, kind:'gym',
+  { name:'스텝밀', w:700, d:1350, z:1840, kind:'gym', color:'#ebe7df', model:'midclimb',
     src:'이고진 미들클라임 설치 크기 1350×700×1840 (공식몰). 층고 230cm에서 키 185cm까지 사용 가능하다고 안내' },
   { name:'캠핑 랙', w:1200, d:400, z:1650, kind:'shelf',
     src:'직접 잰 값. 지하 세대 창고에 둘 예정' },
-  { name:'침대 (라지킹 프레임)', w:1800, d:2148, z:1050, kind:'bed', mw:1500, ph:355, slat:true,
+  { name:'침대 (라지킹 프레임)', w:1800, d:2148, z:1050, kind:'bed', mw:1500, ph:355, slat:true, model:'brownie',
     src:'온어우드 브라우니 B형 수납형 LK — 상세정보 W1800×D2148×H1050. 매트리스는 퀸(1500×2000)을 올려 씀. 프레임 높이 355·매트리스 두께 250은 가정' },
-  { name:'침대 사이드패널', w:400, d:225, z:1050, kind:'panel',
+  { name:'침대 사이드패널', w:400, d:225, z:1050, kind:'panel', color:'#7d5a3f', model:'brownieP',
     src:'온어우드 브라우니 사이드 패널 — 상세정보 그림에서 읽은 값(폭 400, 선반 깊이 225, 선반 높이 410)' },
-  { name:'거실 수납장 (유리장)', w:800, d:400, z:750, kind:'shelf', color:'#c9a77c',
-    src:'세토 스퀘어 유리장 — 원목 3단, 직접 잰 값' },
-  { name:'컴퓨터 의자', w:650, d:510, z:1100, kind:'chair',
+  { name:'거실 수납장 (유리장)', w:800, d:400, z:750, kind:'shelf', color:'#5b3b29', model:'seto',
+    src:'세토 스퀘어 유리장 — 원목 3단, 직접 잰 값. 공식 판매 페이지: 색 월넛 브라운, 재질 민디 무늬목·MDF·유리, 간살 미닫이문 + 유리 미닫이문' },
+  { name:'컴퓨터 의자', w:650, d:510, z:1100, kind:'chair', color:'#e3e4e2', model:'t50',
     src:'시디즈 T50 라이트 — 가로 650·깊이 510은 직접 잰 값. 높이 1100은 같은 T50 계열(약 1080~1165)로 넣은 가정. 2개 있음' }
 ];
 
@@ -498,6 +499,9 @@ function fixItem(i) {
   if (!(i.z > 0)) i.z = DEFZ[i.kind];
   i.lift = i.lift > 0 ? +i.lift : 0; i.round = !!i.round;
   if (!KST[i.st]) i.st = 'keep';
+  // 제품 모양(model): 예전에 놓은 우리 집 가구도 이름이 같으면 제품 모양을 붙인다. 기본 색 그대로였으면 실제 색으로 바꾼다
+  if (typeof i.model !== 'string' || (i.model && !MYHOME.some(q => q.model === i.model))) i.model = '';
+  if (!i.model) { const q = MYHOME.find(q => q.model && q.name === i.name); if (q) { i.model = q.model; if (q.color && i.color === KCOLOR[i.kind]) i.color = q.color; } }
   return i;
 }
 
@@ -752,8 +756,9 @@ function render() {
     const tg = el('g', { 'pointer-events':'none' });
     if (up) tg.setAttribute('transform', `rotate(90 ${cx} ${cy})`);
     const two = (up ? lab.w : lab.h) > fs * 2.4;
-    tg.appendChild(el('text', { x:cx, y:cy + (two ? -fs * 0.1 : fs * 0.35), 'text-anchor':'middle', 'font-size':fs, 'font-weight':700, fill:'#111827' }, nm));
-    if (two) tg.appendChild(el('text', { x:cx, y:cy + fs * 0.95, 'text-anchor':'middle', 'font-size':fs * 0.72, fill:'#374151' }, `${w}×${h}`));
+    const fc = hex(it.color), dark = st !== 'sell' && 0.3 * fc[0] + 0.59 * fc[1] + 0.11 * fc[2] < 0.45;   // 어두운 색 가구는 흰 글씨
+    tg.appendChild(el('text', { x:cx, y:cy + (two ? -fs * 0.1 : fs * 0.35), 'text-anchor':'middle', 'font-size':fs, 'font-weight':700, fill: dark ? '#ffffff' : '#111827' }, nm));
+    if (two) tg.appendChild(el('text', { x:cx, y:cy + fs * 0.95, 'text-anchor':'middle', 'font-size':fs * 0.72, fill: dark ? '#e5e7eb' : '#374151' }, `${w}×${h}`));
     g.appendChild(tg);
     svg.appendChild(g);
   });
@@ -920,7 +925,7 @@ function addItem(name, w, h, z, kind, color, extra) {
     lift: extra && extra.lift > 0 ? extra.lift : 0, round: !!(extra && extra.round),
     side: extra && extra.side === 'R' ? 'R' : 'L', sd: extra && extra.sd > 0 ? extra.sd : 0, cw: extra && extra.cw > 0 ? extra.cw : 0,
     mw: extra && extra.mw > 0 ? extra.mw : 0, ph: extra && extra.ph > 0 ? extra.ph : 0, slat: !!(extra && extra.slat),
-    st: extra && KST[extra.st] ? extra.st : 'keep',
+    st: extra && KST[extra.st] ? extra.st : 'keep', model: extra && typeof extra.model === 'string' ? extra.model : '',
     x: Math.round((5620 * K() - w / 2) / SNAP) * SNAP, y: Math.round((6400 * K() - h / 2) / SNAP) * SNAP };
   clamp(it); state.items.push(it); selId = it.id; save(); render();
   if (window.innerWidth <= 860) $('stageCol').scrollIntoView({ behavior:'smooth', block:'start' });
@@ -1097,7 +1102,7 @@ $('ioLoad').onclick = () => {
   try {
     const d = JSON.parse($('io').value);
     if (!Array.isArray(d.items) && !Array.isArray(d.plans)) throw 0;
-    const clean = i => fixItem({ id:String(i.id || newId()), name:String(i.name || '가구'), w:+i.w, h:+i.h, z:+i.z || 0, kind:String(i.kind || ''), x:+i.x || 0, y:+i.y || 0, rot:i.rot | 0, lift:+i.lift || 0, round:!!i.round, side:i.side === 'R' ? 'R' : 'L', sd:+i.sd || 0, cw:+i.cw || 0, mw:+i.mw || 0, ph:+i.ph || 0, slat:!!i.slat, st:String(i.st || ''), color:String(i.color || '#e5e7eb') });
+    const clean = i => fixItem({ id:String(i.id || newId()), name:String(i.name || '가구'), w:+i.w, h:+i.h, z:+i.z || 0, kind:String(i.kind || ''), x:+i.x || 0, y:+i.y || 0, rot:i.rot | 0, lift:+i.lift || 0, round:!!i.round, side:i.side === 'R' ? 'R' : 'L', sd:+i.sd || 0, cw:+i.cw || 0, mw:+i.mw || 0, ph:+i.ph || 0, slat:!!i.slat, st:String(i.st || ''), color:String(i.color || '#e5e7eb'), model:String(i.model || '') });
     const cleanList = a => (Array.isArray(a) ? a : []).filter(i => i && i.w > 0 && i.h > 0).map(clean);
     if (Array.isArray(d.plans) && d.plans.length) {
       state.plans = d.plans.map(q => ({ name:String((q && q.name) || '배치안'), items: cleanList(q && q.items) }));
@@ -1128,11 +1133,164 @@ function hex(c) { c = /^#[0-9a-f]{6}$/i.test(c) ? c : '#e5e7eb'; return [parseIn
 function mix(a, b, t) { return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t]; }
 const BLACK = [0, 0, 0], WHITE = [1, 1, 1];
 
-/* 가구 모양: [u0, v0, z0, u1, v1, z1, 색] 의 묶음. v=0 이 뒷면(벽 쪽) */
+/* ============================================================
+   제품 모양 — MYHOME 의 model 키. 공식 사진·사용자 사진을 보고 비율을 맞춘 대략의 모양.
+   크기는 가구의 가로(w)·깊이(d)·높이(z)를 따르고, 가구 모양(kind)이 같을 때만 쓴다.
+   u 가로(앞에서 볼 때 왼쪽 0) · v 깊이(0 이 뒤, d 가 앞) · z 높이 · add(…, 색, 투명도)
+   ============================================================ */
+const GLASS3 = [0.72, 0.84, 0.9], STEEL = [0.78, 0.79, 0.81], INK = [0.1, 0.1, 0.11];
+// 위에서 본 원(유리 상판): 띠 n 개로 근사
+function mdDisc(add, cu, cv, r, z0, z1, col, a, n) { for (let i = 0; i < n; i++) { const v0 = cv - r + 2 * r * i / n, v1 = v0 + 2 * r / n, m = (v0 + v1) / 2 - cv, h = Math.sqrt(Math.max(0, r * r - m * m)); add(cu - h, v0, z0, cu + h, v1, z1, col, a); } }
+// 앞에서 본 원(세탁기 문): 높이 띠 n 개
+function mdRound(add, cu, cz, r, v0, v1, col, n) { for (let i = 0; i < n; i++) { const z0 = cz - r + 2 * r * i / n, z1 = z0 + 2 * r / n, m = (z0 + z1) / 2 - cz, h = Math.sqrt(Math.max(0, r * r - m * m)); add(cu - h, v0, z0, cu + h, v1, z1, col); } }
+// 위에서 본 비스듬한 막대: 작은 상자를 이어 붙인다
+function mdBar(add, u0, v0, u1, v1, s, z0, z1, col) { const n = Math.max(1, Math.ceil(Math.hypot(u1 - u0, v1 - v0) / (s * 0.6))); for (let i = 0; i <= n; i++) { const u = u0 + (u1 - u0) * i / n, v = v0 + (v1 - v0) * i / n; add(u - s / 2, v - s / 2, z0, u + s / 2, v + s / 2, z1, col); } }
+// 앞에서 본 비스듬한 막대(X 가새). v 는 고정
+function mdBarUZ(add, u0, z0, u1, z1, s, v0, v1, col) { const n = Math.max(1, Math.ceil(Math.hypot(u1 - u0, z1 - z0) / (s * 0.6))); for (let i = 0; i <= n; i++) { const u = u0 + (u1 - u0) * i / n, z = z0 + (z1 - z0) * i / n; add(u - s / 2, v0, z - s / 2, u + s / 2, v1, z + s / 2, col); } }
+const MODELS = {
+  // 삼성 비스포크 4도어(사용자 사진): 위 문 2개 흰색, 아래 문 2개(가구 색), 가운데 검은 줄
+  bespoke4: { kind:'appl', draw({ w, d, z, c, add }) { const zb = z * 0.44, top = [0.97, 0.97, 0.96];
+    add(0, 0, 0, w, d - 45, z, [0.86, 0.86, 0.86]);
+    add(10, d - 45, 0, w - 10, d - 25, 45, INK);                                                        // 아래 통풍구
+    add(0, d - 45, 45, w / 2 - 3, d, zb - 16, c); add(w / 2 + 3, d - 45, 45, w, d, zb - 16, c);         // 아래 문 2개
+    add(0, d - 45, zb - 16, w, d - 8, zb + 16, INK);                                                    // 검은 줄(손잡이 홈)
+    add(0, d - 45, zb + 16, w / 2 - 3, d, z, top); add(w / 2 + 3, d - 45, zb + 16, w, d, z, top);       // 위 문 2개
+  } },
+  // 삼성 그랑데AI 원바디(대략): 아래 세탁기, 가운데 조작부, 위 건조기, 둥근 문
+  onebody: { kind:'appl', draw({ w, d, z, c, add }) { const z1 = z * 0.46, z2 = z * 0.54, ring = [0.42, 0.43, 0.45], gl = [0.15, 0.17, 0.2];
+    add(0, 0, 0, w, d - 30, z, c);
+    add(10, d - 30, 0, w - 10, d - 15, 70, mix(c, BLACK, 0.25));                                       // 아래 받침
+    add(0, d - 30, 70, w, d - 6, z1, c); add(0, d - 30, z2, w, d - 6, z, c);                           // 세탁기 · 건조기 앞판
+    add(0, d - 30, z1, w, d - 2, z2, INK); add(w * 0.3, d - 2, z1 + (z2 - z1) * 0.35, w * 0.7, d, z1 + (z2 - z1) * 0.65, [0.32, 0.47, 0.62]);   // 조작부 · 화면
+    const r1 = Math.min(w * 0.37, (z1 - 70) / 2 - 30), r2 = Math.min(w * 0.35, (z - z2) / 2 - 40), c1 = (70 + z1) / 2, c2 = (z2 + z) / 2;
+    mdRound(add, w / 2, c1, r1, d - 6, d - 2, ring, 9); mdRound(add, w / 2, c1, r1 * 0.72, d - 2, d, gl, 7);
+    mdRound(add, w / 2, c2, r2, d - 6, d - 2, ring, 9); mdRound(add, w / 2, c2, r2 * 0.72, d - 2, d, gl, 7);
+  } },
+  // 삼성 비스포크 에어드레서: 문 위아래 두 판(위 밝게, 아래 어둡게)
+  airdresser: { kind:'appl', draw({ w, d, z, c, add }) {
+    add(0, 0, 0, w, d - 25, z, mix(c, WHITE, 0.2)); add(0, d - 25, 0, w, d, 25, INK);
+    add(0, d - 25, 25, w, d, z * 0.5 - 3, mix(c, BLACK, 0.35)); add(0, d - 25, z * 0.5 + 3, w, d, z, mix(c, WHITE, 0.3));
+  } },
+  // 삼성 더 프레임: 얇은 검은 베젤 + 화면
+  frame: { kind:'tv', draw({ w, d, z, add }) { const B = Math.min(30, w * 0.02), bz = [0.08, 0.08, 0.09];
+    add(0, 0, 0, w, d, B, bz); add(0, 0, z - B, w, d, z, bz); add(0, 0, B, B, d, z - B, bz); add(w - B, 0, B, w, d, z - B, bz);
+    add(B, 0, B, w - B, Math.max(1, d - 4), z - B, [0.13, 0.15, 0.19]);
+  } },
+  // 카레클린트 JC902: 둥근 유리 상판, 화이트 오크 판재 3장(Y자), 스테인리스 평철
+  jc902: { kind:'table', draw({ w, d, z, c, add }) { const cu = w / 2, cv = d / 2, R = Math.min(w, d) / 2;
+    mdDisc(add, cu, cv, R, z - 10, z, GLASS3, 0.28, 11);
+    [[0, -1], [-0.866, 0.5], [0.866, 0.5]].forEach(([a, b]) => {
+      mdBar(add, cu + a * R * 0.12, cv + b * R * 0.12, cu + a * R * 0.8, cv + b * R * 0.8, 60, 0, z - 16, c);
+      mdBar(add, cu, cv, cu + a * R * 0.85, cv + b * R * 0.85, 22, z - 16, z - 10, STEEL);
+    });
+  } },
+  // 밀리언 스틸 프레임 테이블(사용자 사진): 흰 상판 + 합판 옆면, 스틸 다리, 뒤쪽 X 가새
+  million: { kind:'table', draw({ w, d, z, c, add }) { const T = 25, s = 22, lu = [w * 0.08, w * 0.92], lv = [d * 0.08, d * 0.92];
+    add(0, 0, z - T, w, d, z - 2, [0.86, 0.75, 0.57]); add(1, 1, z - 2, w - 1, d - 1, z, c);
+    lu.forEach(u => { lv.forEach(v => add(u - s / 2, v - s / 2, 0, u + s / 2, v + s / 2, z - T, STEEL)); add(u - s / 2, lv[0] - s / 2, z - T - 30, u + s / 2, lv[1] + s / 2, z - T, STEEL); });
+    mdBarUZ(add, lu[0], z - T - 40, lu[1], 120, 18, lv[0] - 9, lv[0] + 9, STEEL); mdBarUZ(add, lu[0], 120, lu[1], z - T - 40, 18, lv[0] - 9, lv[0] + 9, STEEL);
+  } },
+  // 올루미 캐슬 장스탠드: 네모 받침, 네모 기둥, 크롬 목, 위가 좁은 네모 갓
+  castle: { kind:'lamp', draw({ w, d, z, c, add }) { const cu = w / 2, cv = d / 2, r = Math.min(w, d) / 2, SH = Math.min(380, z * 0.24), shade = hex('#efe6d6');
+    const sq = (h, z0, z1, col) => add(cu - h, cv - h, z0, cu + h, cv + h, z1, col);
+    sq(r * 0.62, 0, 22, c); sq(r * 0.54, 22, 34, c); sq(17, 34, z - SH - 50, c); sq(11, z - SH - 50, z - SH + 60, STEEL);
+    for (let i = 0; i < 6; i++) sq(r * (1 - 0.38 * (i + 0.5) / 6), z - SH + SH * i / 6, z - SH + SH * (i + 1) / 6, shade);
+    add(cu + r * 0.62 + 15, cv - 18, 0, Math.min(w, cu + r * 0.62 + 75), cv + 18, 18, INK);           // 발 스위치
+  } },
+  // 우디크 위라이크 3.5인: 은색 금속 다리, 낮은 팔걸이, 칸마다 등쿠션, 월넛 사이드 트레이
+  ouilike: { kind:'couch', draw({ it, w, d, z, c, add }) { const q = couchDims(it), R = it.side === 'R';
+    const LH = 130, SH = Math.min(420, z * 0.55), AW = Math.min(170, w * 0.07), AH = Math.min(600, z * 0.78), BK = 150, fdk = mix(c, BLACK, 0.18), fl = mix(c, WHITE, 0.08);
+    const u0 = R ? 0 : w - q.cw, u1 = R ? q.cw : w, t0 = R ? q.cw : w - q.cw - 300, tv = Math.min(q.sd, BK + 750);
+    const leg = (u, v) => { add(u - 11, v - 11, 0, u + 11, v + 11, LH * 0.5, STEEL); add(u - 15, v - 15, LH * 0.5, u + 15, v + 15, LH, STEEL); };
+    leg(60, 60); leg(w - 60, 60); leg(w / 2, 60);
+    if (R) { leg(w - 60, q.sd - 60); leg(60, d - 60); leg(q.cw - 60, d - 60); } else { leg(60, q.sd - 60); leg(w - 60, d - 60); leg(w - q.cw + 60, d - 60); }
+    add(0, BK, LH, w, q.sd, 260, fdk); add(u0, q.sd, LH, u1, d, 260, fdk); add(0, 0, LH, w, BK, 560, c);  // 받침 · 낮은 등받이 틀
+    const aN = R ? w - AW : 0, aC = R ? 0 : w - AW;
+    add(aN, BK, 260, aN + AW, q.sd, AH, c); add(aC, BK, 260, aC + AW, d, AH, c);                         // 팔걸이 (일반 쪽 · 카우치 쪽)
+    const back = (a, b) => { add(a + 8, BK, SH, b - 8, BK + 200, SH + 200, c); add(a + 8, BK - 30, SH + 200, b - 8, BK + 140, z, c); };
+    const sA = R ? t0 + 300 : AW, sB = R ? w - AW : t0, n = Math.max(1, Math.round((sB - sA) / 850));
+    for (let i = 0; i < n; i++) { const a = sA + (sB - sA) * i / n, b = sA + (sB - sA) * (i + 1) / n; add(a + 6, BK + 10, 260, b - 6, q.sd - 10, SH, fl); back(a, b); }
+    const cA = R ? AW : u0, cB = R ? u1 : w - AW;
+    add(cA + 6, BK + 10, 260, cB - 6, d - 10, SH, fl); back(cA, cB);                                    // 카우치 방석 · 등쿠션
+    add(t0, BK, 260, t0 + 300, tv, SH, fdk); add(t0, BK, SH, t0 + 300, tv, SH + 70, [0.42, 0.29, 0.2]); // 월넛 사이드 트레이
+  } },
+  // 시디즈 T50 라이트: 5발 받침, 좌판, 아래가 좁은 메쉬 등판, 고리형 팔걸이, 헤드레스트 (흰 몸통)
+  t50: { kind:'chair', draw({ w, d, z, c, add }) { const cu = w / 2, cv = d / 2, SH = Math.min(470, z * 0.43), F = [0.95, 0.95, 0.94], G = [0.7, 0.71, 0.73], r = Math.min(w, d) / 2 - 25;
+    for (let i = 0; i < 5; i++) { const a = Math.PI / 2 + i * 2 * Math.PI / 5, eu = cu + Math.cos(a) * r, ev = cv + Math.sin(a) * r; mdBar(add, cu, cv, eu, ev, 40, 45, 80, F); add(eu - 22, ev - 22, 0, eu + 22, ev + 22, 50, INK); }
+    add(cu - 28, cv - 28, 80, cu + 28, cv + 28, SH - 110, G);                                            // 가스 실린더
+    add(cu - 120, cv - 110, SH - 120, cu + 120, cv + 110, SH - 60, F); add(70, d * 0.16, SH - 60, w - 70, d - 15, SH, c);   // 좌판
+    [[20, 70], [w - 70, w - 20]].forEach(([a, b]) => { add(a + 10, d * 0.35, SH - 80, b - 10, d * 0.35 + 30, SH + 200, F); add(a + 10, d * 0.68, SH - 80, b - 10, d * 0.68 + 30, SH + 200, F); add(a, d * 0.28, SH + 200, b, d * 0.82, SH + 235, F); });
+    const b0 = SH + 60, b1 = z - 190;
+    add(cu - 35, 0, SH - 100, cu + 35, d * 0.14, b0 + 60, F); add(cu - w * 0.3, 15, b0 - 20, cu + w * 0.3, 50, b0, F);
+    [[0, 0.35, 0.6], [0.35, 0.7, 0.7], [0.7, 1, 0.66]].forEach(([p0, p1, k]) => { const z0 = b0 + (b1 - b0) * p0, z1 = b0 + (b1 - b0) * p1, hw = w * k / 2;
+      add(cu - hw, 15, z0, cu - hw + 22, 50, z1, F); add(cu + hw - 22, 15, z0, cu + hw, 50, z1, F); add(cu - hw + 22, 25, z0, cu + hw - 22, 40, z1, c); });
+    add(cu - w * 0.33, 15, b1 - 15, cu + w * 0.33, 50, b1, F);
+    add(cu - 15, 20, b1, cu + 15, 40, b1 + 40, F); add(cu - w * 0.2, 10, b1 + 40, cu + w * 0.2, 60, z, c);   // 헤드레스트
+  } },
+  // 트리니홈 피크 홈카페 1000 · 하부장 로봇청소기 플러스형: 흰 몸통 + 검은 모서리, 위장 · LED 오픈 칸 · 아래장(왼쪽 칸 아래가 트여 로봇청소기 드나듦)
+  peak: { kind:'tall', draw({ w, d, z, c, add }) { const WB = [0.95, 0.95, 0.94], ED = [0.16, 0.16, 0.17], LEG = 25, S = 18, zl = z * 0.44, zu = z * 0.73, RB = 120, ub = w * 0.6;
+    [[30, 30], [w - 60, 30], [30, d - 60], [w - 60, d - 60]].forEach(([u, v]) => add(u, v, 0, u + 30, v + 30, LEG, ED));
+    add(0, 0, LEG, S, d - 4, z, WB); add(w - S, 0, LEG, w, d - 4, z, WB); add(S, 0, LEG, w - S, 12, z, WB);          // 옆판 · 뒤판
+    add(0, d - 4, LEG, S, d, z, ED); add(w - S, d - 4, LEG, w, d, z, ED);                                           // 검은 모서리
+    [[z - S, z], [zl - S, zl], [zu, zu + S]].forEach(([a, b]) => { add(S, 12, a, w - S, d - 4, b, WB); add(S, d - 4, a, w - S, d, b, ED); });   // 윗판 · 작업대 · 위장 바닥
+    add(S, d - 90, zu - 10, w - S, d - 60, zu, [1, 0.95, 0.78]);                                                    // LED 줄 조명
+    add(ub, 0, LEG, w - S, d - 20, LEG + S, WB); add(ub - 9, 12, LEG, ub + 9, d - 20, zl - S, WB);                    // 오른쪽 칸 바닥 · 칸막이
+    const sh = LEG + (zl - LEG) * 0.36; add(S, 12, sh, ub - 9, d - 20, sh + S, WB);                                 // 로봇 칸 선반
+    const dr = (u0, u1, z0, z1) => add(u0 + 2, d - 20, z0, u1 - 2, d, z1, c);
+    dr(S, ub, LEG + RB, zl - S - 2); dr(ub, w - S, LEG + 2, zl - S - 2);                                            // 아래 문: 로봇 칸은 아래가 트임
+    dr(S, w / 2, zu + S + 2, z - S - 2); dr(w / 2, w - S, zu + S + 2, z - S - 2);                                    // 위 문 2개
+  } },
+  // 세토(오투가구) 스퀘어 유리장: 간살 미닫이문(앞 레일) + 유리 미닫이문(뒤 레일), 옆판 유리창, 안 선반 2개, 아래 받침
+  seto: { kind:'shelf', draw({ w, d, z, c, add }) { const dk = mix(c, BLACK, 0.35), inn = mix(c, WHITE, 0.08), S = 18, B = Math.min(80, z * 0.12), T = 20, z0 = B + 20, z1 = z - T;
+    add(12, 12, 0, w - 12, d - 12, B, dk); add(0, 0, B, w, d, z0, c); add(0, 0, z1, w, d, z, c); add(S, 0, z0, w - S, 12, z1, inn);   // 받침 · 바닥판 · 윗판 · 뒤판
+    [0, w - S].forEach(u => { add(u, 0, z0, u + S, 45, z1, c); add(u, d - 45, z0, u + S, d, z1, c); add(u, 45, z0, u + S, d - 45, z0 + 60, c); add(u, 45, z1 - 60, u + S, d - 45, z1, c);
+      add(u + 5, 45, z0 + 60, u + S - 5, d - 45, z1 - 60, GLASS3, 0.3); });                                          // 옆판: 테두리 + 유리창
+    [1, 2].forEach(i => { const h = z0 + (z1 - z0) * i / 3; add(S, 12, h - 9, w - S, d - 70, h + 9, inn); });         // 선반 2개(3칸)
+    const dw = (w - 2 * S) / 2 + 12;
+    { const a = w - S - dw, b = w - S, v0 = d - 58, v1 = d - 38, F = 38, zm = (z0 + z1) / 2;                       // 유리문(오른쪽)
+      add(a, v0, z0, a + F, v1, z1, c); add(b - F, v0, z0, b, v1, z1, c); add(a + F, v0, z0, b - F, v1, z0 + F, c); add(a + F, v0, z1 - F, b - F, v1, z1, c);
+      add(a + F, v0 + 8, z0 + F, b - F, v0 + 12, z1 - F, GLASS3, 0.3); add(b - F + 10, v1, zm - 45, b - 10, v1 + 3, zm + 45, dk); }
+    { const a = S, b = S + dw, v0 = d - 32, v1 = d - 12, R = 36, n = Math.max(3, Math.round((dw - 44) / 25)), p = (dw - 44) / n;   // 간살문(왼쪽)
+      add(a, v0, z0, b, v1, z0 + R, c); add(a, v0, z1 - R, b, v1, z1, c); add(a, v0, z0 + R, a + 22, v1, z1 - R, c); add(b - 22, v0, z0 + R, b, v1, z1 - R, c);
+      for (let i = 0; i < n; i++) add(a + 22 + i * p + p * 0.2, v0, z0 + R, a + 22 + (i + 1) * p - p * 0.2, v1, z1 - R, c); }
+  } },
+  // 온어우드 브라우니 B형 수납형(사용자 사진): 브라운 원목, 세로 살 헤드, 한쪽 긴 면 서랍 3개(사진 기준 누웠을 때 왼쪽)
+  brownie: { kind:'bed', draw({ it, w, d, z, c, add }) { const BR = hex('#7d5a3f'), BD = mix(BR, BLACK, 0.35), BL = mix(BR, WHITE, 0.08), T = Math.min(125, d * 0.06), P = 60, cap = 45;
+    const base = it.ph > 0 ? Math.min(it.ph, z * 0.6) : Math.min(355, z * 0.35);
+    add(0, 0, 0, P, T, z - cap, BR); add(w - P, 0, 0, w, T, z - cap, BR); add(0, 0, z - cap, w, T + 12, z, BR); add(P, 0, 0, w - P, T - 20, z - cap, BR);   // 헤드: 기둥 · 윗 캡 · 판
+    for (let u = P + 55; u < w - P - 20; u += 55) add(u - 4, T - 20, base, u + 4, T - 15, z - cap - 10, BD);                                     // 세로 살 홈
+    add(15, T, 0, w - 15, d - 15, 20, BD); add(30, T, 20, w - 8, d - 30, base - 40, BD);                            // 걸레받이 · 서랍 뒤 몸통
+    add(0, T, base - 40, w, d, base, BR); add(0, d - 30, 20, w, d, base, BR); add(0, T, 20, 30, d, base, BR);        // 윗테 · 발치 · 반대쪽 옆판
+    const v0 = T + 30, v1 = d - 40, g = 14, L = (v1 - v0 - g * 2) / 3;
+    for (let i = 0; i < 3; i++) add(w - 8, v0 + i * (L + g), 30, w, v0 + i * (L + g) + L, base - 48, BL);         // 서랍 3개
+    const mw = it.mw > 0 && it.mw < w - 60 ? it.mw : w - 60, ml = Math.min(2000, d - T - 20), m0 = (w - mw) / 2, mt = Math.min(base + 250, z - 100), n = mw > 1300 ? 2 : 1, pw = Math.min(620, (mw - 60) / n - 40);
+    add(m0, T + 20, base, m0 + mw, T + 20 + ml, mt, [0.96, 0.96, 0.94]); add(m0, T + 20 + ml * 0.32, mt, m0 + mw, T + 20 + ml, mt + 35, c);
+    for (let i = 0; i < n; i++) { const u = m0 + mw / 2 + (i - (n - 1) / 2) * (pw + 60) - pw / 2; add(u, T + 60, mt, u + pw, T + 60 + Math.min(400, d * 0.2), mt + 110, WHITE); }
+  } },
+  // 온어우드 브라우니 사이드 패널: 침대 헤드와 같은 브라운 · 세로 살, 선반
+  brownieP: { kind:'panel', draw({ w, d, z, c, add }) { const BD = mix(c, BLACK, 0.35), t = Math.min(50, d * 0.3), sh = Math.min(410, z * 0.45), P = 35, cap = 40;
+    add(0, 0, 0, P, t, z - cap, c); add(w - P, 0, 0, w, t, z - cap, c); add(0, 0, z - cap, w, t + 10, z, c); add(P, 0, 0, w - P, t - 12, z - cap, c);
+    for (let u = P + 50; u < w - P - 15; u += 55) add(u - 4, t - 12, sh, u + 4, t - 8, z - cap - 10, BD);
+    add(0, t, sh - 30, w, d, sh, c);
+  } },
+  // 이고진 미들클라임(사용자 사진): 크림색 덮개, 검은 계단, 손잡이 봉, 계기판
+  midclimb: { kind:'gym', draw({ w, d, z, c, add }) { const K = mix(c, BLACK, 0.12), STEP = [0.13, 0.13, 0.14];
+    add(20, 40, 0, w - 20, d - 30, 50, INK); add(0, d * 0.03, 50, w, d * 0.2, z * 0.5, c);                          // 바닥 틀 · 앞쪽 몸통
+    [[0, w * 0.17], [w * 0.83, w]].forEach(([a, b]) => { add(a, d * 0.2, 50, b, d * 0.45, z * 0.5, c); add(a, d * 0.45, 50, b, d * 0.65, z * 0.42, c); add(a, d * 0.65, 50, b, d * 0.85, z * 0.3, c); add(a, d * 0.85, 50, b, d * 0.95, z * 0.16, c); });
+    for (let i = 0; i < 4; i++) add(w * 0.17, d * (0.2 + i * 0.17), 50, w * 0.83, d * (0.37 + i * 0.17), z * (0.38 - i * 0.09), STEP);   // 계단 4칸
+    [w * 0.085, w * 0.915].forEach(u => { add(u - 18, d * 0.36, z * 0.5, u + 18, d * 0.36 + 36, z * 0.84, K); add(u - 18, d * 0.1, z * 0.84, u + 18, d * 0.36 + 36, z * 0.84 + 36, K); });
+    add(w * 0.085, d * 0.1, z * 0.84, w * 0.915, d * 0.1 + 36, z * 0.84 + 36, K);                                     // 손잡이 봉(앞 가로대)
+    add(w * 0.45, d * 0.05, z * 0.5, w * 0.55, d * 0.12, z * 0.86, c); add(w * 0.2, d * 0.02, z * 0.86, w * 0.8, d * 0.14, z, INK);   // 기둥 · 계기판
+  } }
+};
+
+/* 가구 모양: [u0, v0, z0, u1, v1, z1, 색, 투명도] 의 묶음. v=0 이 뒷면(벽 쪽) */
 function parts(it) {
   const w = it.w, d = it.h, z = it.z, c = hex(it.color), dk = mix(c, BLACK, 0.28), lt = mix(c, WHITE, 0.55), wood = [0.72, 0.6, 0.47], P = [];
-  const add = (u0, v0, z0, u1, v1, z1, col) => { if (u1 > u0 && v1 > v0 && z1 > z0) P.push([u0, v0, z0, u1, v1, z1, col || c]); };
+  const add = (u0, v0, z0, u1, v1, z1, col, a) => { if (u1 > u0 && v1 > v0 && z1 > z0) P.push([u0, v0, z0, u1, v1, z1, col || c, a == null ? 1 : a]); };   // a: 투명도(유리)
   const legs = (h, s, i) => { [[i, i], [w - i - s, i], [i, d - i - s], [w - i - s, d - i - s]].forEach(q => add(q[0], q[1], 0, q[0] + s, q[1] + s, h, dk)); };
+  const md = it.model && MODELS[it.model];
+  if (md && md.kind === it.kind) { md.draw({ it, w, d, z, c, add }); return P; }   // 제품 모양은 가구 모양(kind)이 같을 때만
   switch (it.kind) {
     case 'bed': {
       const hb = z > 650, t = hb ? Math.min(125, d * 0.06) : 0, n = (it.mw || w) > 1300 ? 2 : 1;
@@ -1292,7 +1450,8 @@ function buildScene() {
   vis().forEach(it => {
     const sel = it.id === selId;
     const up = it.lift || 0, ghost = it.st === 'sell' ? { a:0.45 } : null;   // 처분 예정은 반투명
-    parts(it).forEach(p => { const b = toWorld(it, p); box(b.x0, b.y0, p[2] + up, b.x1, b.y1, p[5] + up, sel ? mix(p[6], [0.25, 0.5, 1], 0.3) : p[6], ghost); });
+    parts(it).forEach(p => { const b = toWorld(it, p), o = p[7] < 1 ? { a: ghost ? Math.min(p[7], ghost.a) : p[7], flat:true } : ghost;
+      box(b.x0, b.y0, p[2] + up, b.x1, b.y1, p[5] + up, sel ? mix(p[6], [0.25, 0.5, 1], 0.3) : p[6], o); });
     if (!up && !ghost && it.kind !== 'mat') rectsOf(it).forEach(r => shadow(r.x, r.y, r.x + r.w, r.y + r.h));
   });
   if (walk) pb(-WT, -WT, H, PLAN.w + WT, PLAN.h + WT, H + 60, hex('#f7f6f2'), { flat:true });
