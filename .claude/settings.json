@@ -1,0 +1,15 @@
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "printf '%s' '{\"hookSpecificOutput\": {\"hookEventName\": \"UserPromptSubmit\", \"additionalContext\": \"[언어 고정] 모든 대답은 한국어로만 쓴다. 작업 중 진행 메모와 최종 답변 모두 한국어다. 코드, 명령어, 파일 이름, 고유 명칭은 원래 표기를 그대로 둔다.\"}}'",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  }
+}
