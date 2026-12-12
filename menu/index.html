@@ -1,0 +1,785 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>배달 메뉴 돌림판</title>
+<meta name="claude:search" content="저녁 배달 메뉴를 정하는 돌림판. 종류, 상황, 맵기, 주식, 국물, 가격대, 최근 먹은 것 빼기 같은 조건을 고르면 맞는 메뉴로 빨간 바탕 위 알록달록한 룰렛이 채워지고, 가운데를 눌러 돌린다. 종류부터 고르는 2단계 돌림판, 직접 입력 돌림판, 두 메뉴 중 고르는 메뉴 월드컵, 먹은 기록과 통계, 내 메뉴 추가가 있다. 룰렛, wheel of names, food picker, 메뉴 추천기, 오늘 뭐 먹지.">
+<meta name="theme-color" content="#E23B26">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="뭐 먹지">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&display=swap" rel="stylesheet">
+<style>
+:root{--red:#E23B26;--mus:#FFC23D;--char:#2B2422;--bg:#FFFFFF;--ink:#1E1714;--mut:#6E625C;--line:#EBE1D9;--soft:#F8F0EA;--band:#E23B26;--acc:#C8301C;--star:#D99A00;--tint:#FDE6E1;--tink:#A3200F;color-scheme:light;
+  --f:"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif;--d:"Black Han Sans","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#17110F;--ink:#F6EEE8;--mut:#B3A69E;--line:#3A2E29;--soft:#241B18;--band:#A82A1B;--acc:#FF8A73;--star:#FFC23D;--tint:#4A1D15;--tink:#FFD9D0;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#17110F;--ink:#F6EEE8;--mut:#B3A69E;--line:#3A2E29;--soft:#241B18;--band:#A82A1B;--acc:#FF8A73;--star:#FFC23D;--tint:#4A1D15;--tink:#FFD9D0;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 var(--f);overflow-x:clip;word-break:keep-all;-webkit-tap-highlight-color:transparent;padding-bottom:calc(66px + env(safe-area-inset-bottom,0px))}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+button:disabled{cursor:default}
+:focus-visible{outline:3px solid var(--mus);outline-offset:2px}
+h1{font:400 clamp(32px,8.5vw,44px)/1.05 var(--d);margin:0}
+.view{display:none}.view.on{display:block}
+.band{background:var(--band) radial-gradient(circle at 50% 60%,rgba(255,214,150,.30),transparent 62%);color:#fff;padding:calc(16px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) 22px max(16px,env(safe-area-inset-left,0px))}
+.band>*{max-width:760px;margin-left:auto;margin-right:auto}
+.bp{margin-top:6px;margin-bottom:0;color:#FFE6DF;font-size:15px}
+.mode{display:flex;gap:4px;background:rgba(0,0,0,.2);border-radius:999px;padding:4px;margin-top:12px;max-width:420px;margin-left:0}
+.mode button{flex:1;border:0;background:none;color:#fff;padding:8px 6px;border-radius:999px;font-weight:700;min-height:44px}
+.mode button[aria-pressed=true]{background:#fff;color:var(--red)}
+.stage{display:grid;justify-items:center;gap:10px;margin-top:22px}
+.wheel{position:relative;width:min(86vw,460px,56vh);aspect-ratio:1/1}
+#wc{width:100%;height:100%;display:block;border-radius:50%;box-shadow:0 16px 30px rgba(70,8,0,.38)}
+#pin{position:absolute;left:50%;top:-16px;width:44px;height:58px;margin-left:-22px;transform-origin:50% 30%;pointer-events:none;z-index:2}
+#pin.tk{animation:tk .13s ease-out}
+@keyframes tk{35%{transform:rotate(-18deg)}}
+#hub{position:absolute;left:50%;top:50%;width:27%;aspect-ratio:1/1;transform:translate(-50%,-50%);border-radius:50%;border:5px solid var(--char);background:var(--mus);color:var(--char);font:400 clamp(18px,5.4vw,28px)/1 var(--d);box-shadow:0 5px 0 rgba(0,0,0,.28);padding:0}
+#hub:active:not(:disabled){transform:translate(-50%,-46%);box-shadow:0 2px 0 rgba(0,0,0,.28)}
+#hub:disabled{background:#E9D9B0}
+.meta{display:flex;gap:8px 10px;align-items:center;flex-wrap:wrap;justify-content:center;font-size:15px;min-height:44px}
+.meta span{font-weight:700}
+.meta .st{background:rgba(0,0,0,.2);border-radius:999px;padding:6px 12px;font-weight:400}
+.st b{color:var(--mus)}
+.ghost{border:1.5px solid rgba(255,255,255,.75);background:none;color:#fff;border-radius:999px;padding:6px 14px;min-height:44px;font-weight:700;font-size:15px}
+.ghost:disabled{opacity:.45}
+.act{margin:0;color:#FFE1D8;font-size:14px;text-align:center}
+.panel{max-width:760px;margin:0 auto;padding:4px max(16px,env(safe-area-inset-right,0px)) 28px max(16px,env(safe-area-inset-left,0px))}
+.row{padding:14px 0;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}
+.row h3{margin:0 0 8px;font-size:16px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.row h3 small{font-weight:400;color:var(--mut);font-size:13px}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1.5px solid var(--line);background:var(--bg);border-radius:999px;padding:7px 13px;min-height:42px;font-size:15px;line-height:1.2}
+.chip[aria-pressed=true]{background:var(--tint);border-color:var(--red);color:var(--tink);font-weight:700}
+.lnk{border:0;background:none;color:var(--acc);font-weight:700;padding:8px 4px;font-size:14px;min-height:40px}
+.btn{border:0;border-radius:14px;min-height:50px;font-weight:800;font-size:16px;padding:10px 16px}
+.btn.p{background:var(--red);color:#fff}
+.btn.s{background:var(--soft);color:var(--ink)}
+.wide{width:100%}
+.danger{color:var(--acc)!important}
+.note{color:var(--mut);font-size:14px;margin:8px 0 0}
+input[type=search],input[type=text],select,textarea{width:100%;font-size:16px;padding:10px 12px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);min-height:46px}
+textarea{resize:vertical;margin-top:8px}
+.add{display:flex;gap:8px;margin-bottom:10px}.add input{flex:1}.add .btn{flex:none}
+.fchip{display:inline-flex;align-items:center;background:var(--soft);border-radius:999px;padding:2px 2px 2px 13px;font-size:15px}
+.fchip button{border:0;background:none;width:38px;height:38px;border-radius:50%;font-size:19px;color:var(--mut)}
+nav.tabs{position:fixed;left:0;right:0;bottom:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:var(--bg);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px);z-index:20}
+nav.tabs button{border:0;background:none;padding:7px 0 5px;display:grid;justify-items:center;gap:1px;font-size:13px;color:var(--mut);min-height:58px}
+nav.tabs button[aria-current=page]{color:var(--acc);font-weight:700}
+nav.tabs svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.busy .panel,.busy .mode,.busy #meta,.busy nav.tabs{pointer-events:none;opacity:.55}
+.scrim{position:fixed;inset:0;background:rgba(25,8,4,.55);display:none;z-index:30;align-items:flex-end;justify-content:center}
+.scrim.on{display:flex}
+.sheet{position:relative;background:var(--bg);width:min(100%,520px);border-radius:24px 24px 0 0;padding:24px 18px calc(18px + env(safe-area-inset-bottom,0px));max-height:90vh;overflow:auto;outline:0}
+@media(min-width:600px){.scrim{align-items:center}.sheet{border-radius:24px}}
+.x{position:absolute;right:8px;top:8px;width:44px;height:44px;border:0;background:none;font-size:28px;line-height:1;color:var(--mut)}
+.res{text-align:center}
+.res .em{font-size:76px;line-height:1.1}
+.res .lab{margin:4px 0 0;color:var(--mut);font-size:14px}
+.res h2{font:400 clamp(36px,10vw,48px)/1.05 var(--d);margin:6px 0 10px}
+.tags{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
+.tag{background:var(--soft);border-radius:999px;padding:3px 11px;font-size:13px;color:var(--mut)}
+.acts{display:grid;gap:8px;margin-top:20px}
+.acts2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.mini{display:flex;flex-wrap:wrap;gap:0 16px;justify-content:center;margin-top:10px}
+.mini a,.mini button{border:0;background:none;color:var(--acc);font-weight:700;font-size:14px;padding:10px 2px;text-decoration:none;min-height:44px;display:inline-flex;align-items:center}
+.form label,.fl{display:block;font-weight:700;font-size:14px;margin:14px 0 6px}
+.form small{font-weight:400;color:var(--mut)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.fh{font:400 30px/1.1 var(--d);margin:0;padding-right:40px}
+.form .acts2{margin-top:20px}
+.form .wide{margin-top:8px}
+.sizes{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:10px;margin-top:16px}
+.big{border:0;border-radius:18px;background:#fff;color:var(--char);font:400 30px/1 var(--d);min-height:88px;box-shadow:0 5px 0 rgba(0,0,0,.22)}
+.big small{display:block;font:500 13px/1.4 var(--f);color:#6E625C;margin-top:4px}
+.round{font:400 24px/1.2 var(--d);margin:16px 0 0;display:flex;justify-content:space-between;align-items:baseline}
+.round span{font:500 15px var(--f);color:#FFE1D8}
+.duel{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:center;margin-top:12px}
+.vs{font:400 24px var(--d);color:var(--mus)}
+.card{border:0;border-radius:20px;background:#fff;color:#1E1714;padding:18px 8px;display:grid;justify-items:center;align-content:center;gap:6px;min-height:220px;box-shadow:0 6px 0 rgba(0,0,0,.22);text-align:center}
+.card:active{transform:translateY(3px);box-shadow:0 3px 0 rgba(0,0,0,.22)}
+.card .em{font-size:64px;line-height:1.1}
+.card b{font:400 clamp(21px,5.6vw,30px)/1.1 var(--d)}
+.card small{color:#6E625C;font-size:13px}
+.cupctl{display:flex;gap:8px;justify-content:center;margin-top:16px}
+.win{background:#fff;color:#1E1714;border-radius:24px;padding:22px 18px;text-align:center;margin-top:16px}
+.win .em{font-size:84px;line-height:1.1}
+.win .lab{margin:0;color:#6E625C;font-size:14px}
+.win b{display:block;font:400 clamp(36px,10vw,50px)/1.05 var(--d);margin:6px 0 14px}
+.win .acts2{margin-top:8px}
+.win .btn.s{background:#F8F0EA;color:#1E1714}
+.figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:16px}
+.figs div{background:rgba(0,0,0,.17);border-radius:16px;padding:12px 14px}
+.figs div:last-child{grid-column:1/-1}
+.figs b{display:block;font:400 clamp(26px,7vw,36px)/1.1 var(--d)}
+.figs span{font-size:13px;color:#FFE1D8}
+.bar{display:grid;grid-template-columns:minmax(0,8.5em) minmax(0,1fr) 2.4em;gap:10px;align-items:center;padding:5px 0;font-size:15px}
+.bar span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar .tr{height:14px;border-radius:7px;background:var(--soft)}
+.bar i{display:block;height:100%;border-radius:7px;background:var(--red)}
+.bar em{font-style:normal;font-weight:700;text-align:right}
+.ml{list-style:none;margin:6px 0 0;padding:0}
+.ml li{display:flex;align-items:center;gap:10px;padding:7px 0;border-bottom:1px solid var(--line)}
+.ml li.none{color:var(--mut);padding:18px 0;border:0}
+.ml .e{font-size:28px;width:40px;text-align:center;flex:none;line-height:1.2}
+.ml .mi{flex:1}
+.ml b{display:block;font-size:16px}
+.ml small{display:block;color:var(--mut);font-size:13px;line-height:1.35}
+.ml li.hid .e,.ml li.hid .mi{opacity:.4}
+.ic{width:44px;height:44px;border:0;background:none;font-size:23px;color:var(--star);flex:none}
+.ic2{min-height:40px;border:1.5px solid var(--line);background:none;border-radius:10px;padding:4px 10px;font-size:14px;flex:none}
+h4{margin:16px 0 0;font-size:14px;color:var(--mut)}
+.empty{padding:22px 0;color:var(--mut)}
+.empty b{color:var(--ink)}
+#toast{position:fixed;left:50%;bottom:calc(78px + env(safe-area-inset-bottom,0px));transform:translate(-50%,16px);background:var(--char);color:#fff;padding:10px 18px;border-radius:999px;font-size:15px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:50;width:max-content;max-width:calc(100% - 32px);text-align:center}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+#fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:45}
+@media(min-width:900px){
+  #v-wheel.on{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);align-items:start}
+  #v-wheel .band{position:sticky;top:0;min-height:calc(100vh - 66px);display:flex;flex-direction:column}
+  #v-wheel .band>*{margin-left:0;width:100%}
+  #v-wheel .stage{flex:1;align-content:center}
+  #v-wheel .panel{margin:0;padding-top:12px}
+  .wheel{width:min(40vw,540px,58vh)}
+}
+@media(prefers-reduced-motion:reduce){#pin.tk{animation:none}#toast{transition:none}}
+</style>
+</head>
+<body>
+<main>
+<section id="v-wheel" class="view">
+  <div class="band">
+    <h1>오늘 뭐 시켜먹지</h1>
+    <div class="mode" role="group" aria-label="돌림판 방식">
+      <button data-mode="rec">조건 추천</button><button data-mode="two">2단계</button><button data-mode="free">직접 입력</button>
+    </div>
+    <div class="stage">
+      <div class="wheel">
+        <canvas id="wc" aria-hidden="true"></canvas>
+        <svg id="pin" viewBox="0 0 44 58" aria-hidden="true"><path d="M22 56C14 42 4 32 4 20A18 18 0 0 1 40 20C40 32 30 42 22 56Z" fill="#2B2422" opacity=".3"/><path d="M22 53C14 39 4 29 4 18A18 18 0 0 1 40 18C40 29 30 39 22 53Z" fill="#fff" stroke="#2B2422" stroke-width="3"/><circle cx="22" cy="18" r="6.5" fill="#E23B26"/></svg>
+        <button id="hub" aria-label="돌림판 돌리기">돌려!</button>
+      </div>
+      <div class="meta" id="meta" aria-live="polite"></div>
+      <p class="act" id="act"></p>
+    </div>
+  </div>
+  <div class="panel" id="panel"></div>
+</section>
+
+<section id="v-cup" class="view">
+  <div class="band"><h1>메뉴 월드컵</h1><div id="cupbox"></div></div>
+  <div class="panel" id="cuplow"></div>
+</section>
+
+<section id="v-log" class="view">
+  <div class="band"><h1>먹은 기록</h1><div id="logtop"></div></div>
+  <div class="panel" id="logbox"></div>
+</section>
+
+<section id="v-menu" class="view">
+  <div class="band"><h1>메뉴 관리</h1><p class="bp">즐겨찾기한 메뉴는 돌림판에 더 자주, 숨긴 메뉴는 아예 안 나와요.</p></div>
+  <div class="panel" id="menubox"></div>
+</section>
+</main>
+
+<nav class="tabs" aria-label="화면">
+  <button data-t="wheel"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4"/></svg>돌림판</button>
+  <button data-t="cup"><svg viewBox="0 0 24 24"><path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8 20h8M9.5 17h5"/></svg>월드컵</button>
+  <button data-t="log"><svg viewBox="0 0 24 24"><path d="M6 3h12v18H6zM9.5 8h5M9.5 12h5M9.5 16h3"/></svg>기록</button>
+  <button data-t="menu"><svg viewBox="0 0 24 24"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></svg>메뉴</button>
+</nav>
+
+<div class="scrim" id="scrim"><div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="rt" tabindex="-1"></div></div>
+<div id="toast" role="status"></div>
+<canvas id="fx" aria-hidden="true"></canvas>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const clone=o=>JSON.parse(JSON.stringify(o));
+const TAU=Math.PI*2, mod=(a,b)=>((a%b)+b)%b;
+const rnd=()=>{try{const a=new Uint32Array(1);crypto.getRandomValues(a);return a[0]/4294967296}catch(e){return Math.random()}};
+const RM=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+const DISP='"Black Han Sans","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif';
+const EMO='"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+
+const CATS=[['kor','한식','🍚'],['snack','분식','🍢'],['chn','중식','🥟'],['jpn','일식','🍣'],['wes','양식','🍝'],['chk','치킨','🍗'],['pza','피자','🍕'],['fast','버거','🍔'],['asia','아시안','🍜'],['meat','고기·구이','🥩'],['jok','족발·보쌈','🐷'],['stew','찜·탕·찌개','🍲'],['sea','회·해산물','🐟'],['diet','샐러드','🥗'],['box','도시락·죽','🍱']];
+const CAT={};CATS.forEach(([id,n,e])=>CAT[id]={id,n,e});
+const TAGS=[['혼','혼밥'],['여','여럿이'],['해','해장'],['야','야식'],['술','술안주'],['가','가볍게'],['든','든든하게'],['비','비 오는 날'],['기','특별한 날']];
+const TAGN=Object.fromEntries(TAGS);
+const BASES=['밥','면','빵','고기','기타'];
+const SPICY=['안 매움','살짝 매움','매움','아주 매움'];
+const PRN=['','₩ 가성비','₩₩ 보통','₩₩₩ 플렉스'];
+const QE=['🍗','🍕','🍔','🍜','🍣','🍚','🍲','🥟','🍢','🥗','🍱','🥩','🌶️','🍝','🐷','🍳'];
+
+// 이름|그림|종류|주식|맵기0~3|국물0/1|가격1~3|상황
+const DATA=`제육볶음|🥘|kor|밥|2|0|1|혼든
+불고기백반|🍚|kor|밥|0|0|1|혼든
+비빔밥|🍚|kor|밥|1|0|1|혼가
+김치볶음밥|🍳|kor|밥|1|0|1|혼
+오징어볶음|🦑|kor|밥|2|0|1|혼든
+낙지볶음|🐙|kor|밥|3|0|2|술
+쭈꾸미볶음|🐙|kor|밥|3|0|2|술든
+물냉면|🍜|kor|면|0|1|1|혼가해
+비빔냉면|🍜|kor|면|2|0|1|혼
+칼국수|🍜|kor|면|0|1|1|혼해비
+수제비|🥣|kor|기타|0|1|1|혼비
+해물파전|🥞|kor|기타|0|0|2|비술여
+쌈밥정식|🥬|kor|밥|0|0|2|가든
+떡갈비정식|🍖|kor|고기|0|0|2|든
+육회비빔밥|🥩|kor|밥|0|0|2|혼든
+닭발|🌶️|kor|고기|3|0|2|야술
+떡볶이|🍢|snack|기타|2|0|1|혼야
+로제떡볶이|🍢|snack|기타|1|0|2|야여
+김밥|🍙|snack|밥|0|0|1|혼가
+라볶이|🍜|snack|면|2|0|1|혼
+순대|🍢|snack|기타|0|0|1|야술
+모듬튀김|🍤|snack|기타|0|0|1|야
+쫄면|🍜|snack|면|2|0|1|혼
+라면|🍜|snack|면|2|1|1|혼해야
+오므라이스|🍳|snack|밥|0|0|1|혼
+어묵탕|🍢|snack|기타|0|1|1|비술야
+참치마요덮밥|🍚|snack|밥|0|0|1|혼
+짜장면|🍜|chn|면|0|0|1|혼
+간짜장|🍜|chn|면|0|0|1|혼든
+짬뽕|🍜|chn|면|2|1|1|해비
+볶음밥|🍳|chn|밥|0|0|1|혼
+짬뽕밥|🍲|chn|밥|2|1|1|혼해
+마파두부밥|🍛|chn|밥|2|0|1|혼
+탕수육|🥟|chn|고기|0|0|2|여술
+꿔바로우|🥟|chn|고기|0|0|2|여
+깐풍기|🍗|chn|고기|1|0|3|여술
+양장피|🥗|chn|기타|1|0|3|여술
+군만두|🥟|chn|기타|0|0|1|야술
+마라탕|🌶️|chn|면|3|1|1|혼해
+마라샹궈|🌶️|chn|기타|3|0|2|여술
+양꼬치|🍢|chn|고기|1|0|3|술야
+초밥|🍣|jpn|밥|0|0|3|기가
+연어덮밥|🍣|jpn|밥|0|0|2|혼
+돈까스|🍱|jpn|고기|0|0|1|혼든
+치즈돈까스|🧀|jpn|고기|0|0|1|혼든
+일본식카레|🍛|jpn|밥|1|0|1|혼
+규동|🍚|jpn|밥|0|0|1|혼
+가츠동|🍚|jpn|밥|0|0|1|혼든
+텐동|🍤|jpn|밥|0|0|2|혼든
+라멘|🍜|jpn|면|0|1|2|혼해비
+우동|🍜|jpn|면|0|1|1|혼비
+냉모밀|🍜|jpn|면|0|0|1|혼가
+장어덮밥|🍱|jpn|밥|0|0|3|기든
+오코노미야키|🥞|jpn|기타|0|0|2|술여
+타코야끼|🐙|jpn|기타|0|0|1|야술
+토마토파스타|🍝|wes|면|0|0|2|혼
+크림파스타|🍝|wes|면|0|0|2|든
+알리오올리오|🍝|wes|면|1|0|2|가
+리조또|🍚|wes|밥|0|0|2|혼
+스테이크|🥩|wes|고기|0|0|3|기
+함박스테이크|🍖|wes|고기|0|0|2|혼든
+감바스|🦐|wes|기타|1|0|2|술기
+바베큐플래터|🍖|wes|고기|0|0|3|여기술
+브런치플레이트|🍳|wes|빵|0|0|2|가
+후라이드치킨|🍗|chk|고기|0|0|2|야여술
+양념치킨|🍗|chk|고기|1|0|2|야여술
+간장치킨|🍗|chk|고기|0|0|2|야여술
+마늘치킨|🧄|chk|고기|0|0|2|야여술
+파닭|🍗|chk|고기|0|0|2|야술
+매운치킨|🔥|chk|고기|3|0|2|야술
+닭강정|🍗|chk|고기|1|0|2|야
+오븐구이치킨|🍗|chk|고기|0|0|2|야가
+치킨텐더|🍗|chk|고기|0|0|1|혼야
+페퍼로니피자|🍕|pza|빵|0|0|2|여야
+콤비네이션피자|🍕|pza|빵|0|0|2|여
+포테이토피자|🍕|pza|빵|0|0|2|여
+고르곤졸라피자|🍕|pza|빵|0|0|2|술
+불고기피자|🍕|pza|빵|0|0|2|여
+화덕피자|🍕|pza|빵|0|0|3|기
+시카고피자|🍕|pza|빵|0|0|3|여든
+햄버거|🍔|fast|빵|0|0|1|혼야
+수제버거|🍔|fast|빵|0|0|2|혼든
+치킨버거|🍔|fast|빵|0|0|1|혼
+샌드위치|🥪|fast|빵|0|0|1|혼가
+핫도그|🌭|fast|빵|0|0|1|야
+감자튀김·너겟|🍟|fast|기타|0|0|1|야술
+쌀국수|🍜|asia|면|0|1|1|혼해가
+분짜|🥢|asia|면|0|0|2|가
+팟타이|🍜|asia|면|1|0|2|혼
+나시고랭|🍛|asia|밥|1|0|2|혼
+똠얌꿍|🍲|asia|기타|2|1|2|해
+인도커리·난|🍛|asia|빵|1|0|2|든
+반미|🥖|asia|빵|1|0|1|혼가
+타코|🌮|asia|빵|1|0|2|술여
+부리또|🌯|asia|빵|1|0|1|혼든
+케밥|🥙|asia|빵|1|0|1|혼
+삼겹살|🥓|meat|고기|0|0|3|여술
+곱창|🔥|meat|고기|1|0|3|야술
+막창|🔥|meat|고기|1|0|3|야술
+닭갈비|🍗|meat|고기|2|0|2|여술
+양념갈비|🍖|meat|고기|0|0|3|여기
+훈제오리|🦆|meat|고기|0|0|3|여
+닭꼬치|🍢|meat|고기|1|0|2|야술
+족발|🐷|jok|고기|0|0|3|야여술
+불족발|🔥|jok|고기|3|0|3|야술
+보쌈|🥬|jok|고기|0|0|3|여술
+냉채족발|🥒|jok|고기|1|0|3|여술
+족발보쌈세트|🐷|jok|고기|0|0|3|여술기
+김치찌개|🍲|stew|밥|2|1|1|혼해든
+된장찌개|🍲|stew|밥|0|1|1|혼가
+부대찌개|🍲|stew|밥|2|1|2|여든비
+순두부찌개|🍲|stew|밥|2|1|1|혼해
+감자탕|🍲|stew|밥|1|1|2|여해술
+뼈해장국|🍲|stew|밥|1|1|1|혼해
+순대국|🍲|stew|밥|0|1|1|혼해든
+설렁탕|🍲|stew|밥|0|1|1|혼해
+갈비탕|🍲|stew|밥|0|1|2|혼든
+삼계탕|🐔|stew|밥|0|1|2|든기
+육개장|🍲|stew|밥|2|1|1|혼해
+찜닭|🍗|stew|밥|1|0|2|여든
+닭볶음탕|🍗|stew|밥|2|1|2|여든
+김치찜|🍲|stew|밥|1|1|2|든
+갈비찜|🍖|stew|고기|0|0|3|여기
+곱창전골|🍲|stew|기타|2|1|3|여술비
+샤브샤브|🍲|stew|기타|0|1|2|가여비
+알탕|🍲|stew|밥|2|1|2|해
+모듬회|🐟|sea|기타|0|0|3|여술기
+연어회|🍣|sea|기타|0|0|3|술
+물회|🥣|sea|기타|2|1|2|가해
+회덮밥|🐟|sea|밥|1|0|2|혼가
+조개찜|🦪|sea|기타|0|0|3|여술
+아귀찜|🐟|sea|기타|2|0|3|여술
+해물찜|🦞|sea|기타|2|0|3|여술기
+꼬막비빔밥|🐚|sea|밥|1|0|2|혼
+샐러드|🥗|diet|기타|0|0|1|가혼
+포케|🥗|diet|밥|0|0|2|가혼
+닭가슴살도시락|🍱|diet|밥|0|0|1|가혼
+월남쌈|🥬|diet|기타|0|0|2|가여
+전복죽|🥣|box|밥|0|1|2|가해혼
+야채죽|🥣|box|밥|0|1|1|가해혼
+한식도시락|🍱|box|밥|0|0|1|혼
+불고기도시락|🍱|box|밥|0|0|1|혼든`;
+const MENUS=DATA.split('\n').map(l=>{const [n,e,c,b,sp,so,pr,t]=l.split('|');return{id:n,n,e,c,b,sp:+sp,so:+so,pr:+pr,t:t||''}});
+
+const PAL=[['#FFC23D','#2A1A0E'],['#FFF3DD','#2A1A0E'],['#F2762E','#2A1A0E'],['#3F8A55','#FFFFFF'],['#F4A9A0','#2A1A0E'],['#6B3A24','#FFFFFF'],['#FFFFFF','#2A1A0E'],['#2B2422','#FFE7A3']];
+const PRE=[['배달 4대장',['치킨','피자','족발','중국집']],['한·중·일·양',['한식','중식','일식','양식']],['밥 · 면 · 빵',['밥','면','빵']],['오늘 기분',['매운 거','국물','기름진 거','가벼운 거','달달한 거']]];
+
+// ---------- 저장 ----------
+const KEY='menu:v1';
+const DEF={mode:'rec',f:{cats:CATS.map(c=>c[0]),sp:'any',b:[],so:'any',pr:[],sit:'',rc:0,fb:true},slots:8,fav:[],block:[],custom:[],hist:[],free:['치킨','피자','족발','중국집','분식','햄버거'],snd:true,vib:true};
+let S;
+function load(){let o=null;try{o=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+  S=Object.assign(clone(DEF),o&&typeof o==='object'?o:{});S.f=Object.assign(clone(DEF.f),S.f||{});
+  ['fav','block','custom','hist','free'].forEach(k=>{if(!Array.isArray(S[k]))S[k]=clone(DEF[k])})}
+load();
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const toggle=(a,v)=>{const i=a.indexOf(v);i<0?a.push(v):a.splice(i,1)};
+const allMenus=()=>MENUS.concat(S.custom);
+
+// ---------- 조건 ----------
+function pool(){
+  const f=S.f, cut=Date.now()-f.rc*864e5;
+  const recent=new Set(f.rc?S.hist.filter(h=>h.t>=cut).map(h=>h.id):[]);
+  return allMenus().filter(m=>!S.block.includes(m.id)&&f.cats.includes(m.c)
+    &&(f.sp==='any'||(f.sp==='no'&&m.sp===0)||(f.sp==='mild'&&m.sp<=1)||(f.sp==='hot'&&m.sp>=2))
+    &&(!f.b.length||f.b.includes(m.b))
+    &&(f.so==='any'||(f.so==='y')===(m.so===1))
+    &&(!f.pr.length||f.pr.includes(m.pr))
+    &&(!f.sit||m.t.includes(f.sit))
+    &&!recent.has(m.id));
+}
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(rnd()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const sample=(a,k,w)=>a.map(x=>({x,key:rnd()**(1/w(x))})).sort((p,q)=>q.key-p.key).slice(0,k).map(p=>p.x);
+function activeText(){
+  const f=S.f,a=[];
+  if(f.cats.length<CATS.length)a.push(f.cats.length&&f.cats.length<=2?f.cats.map(c=>CAT[c].n).join('·'):`종류 ${f.cats.length}/${CATS.length}`);
+  if(f.sit)a.push(TAGN[f.sit]);
+  if(f.sp!=='any')a.push({no:'안 맵게',mild:'살짝까지',hot:'매운 것만'}[f.sp]);
+  if(f.b.length)a.push(f.b.join('·'));
+  if(f.so!=='any')a.push(f.so==='y'?'국물 있게':'국물 없이');
+  if(f.pr.length)a.push(f.pr.slice().sort().map(p=>'₩'.repeat(p)).join('·'));
+  if(f.rc)a.push(`최근 ${f.rc===1?'24시간':f.rc+'일'} 먹은 것 빼기`);
+  return a.length?'조건 · '+a.join(' · '):'조건 없음 · 전체 메뉴에서 골라요';
+}
+const desc=m=>[CAT[m.c]?.n,m.b,SPICY[m.sp],'₩'.repeat(m.pr),m.so?'국물':''].filter(Boolean).join(' · ')+(m.t?' · '+[...m.t].map(k=>TAGN[k]).filter(Boolean).join(', '):'');
+
+// ---------- 돌림판 ----------
+let W={kind:'menu',items:[],total:0}, two={step:1,cat:null}, rot=0, spinning=false, cur=null, dirty=false;
+const cv=$('#wc'), ctx=cv.getContext('2d');
+function build(){
+  const p=pool();
+  if(S.mode==='free'){W={kind:'free',items:S.free.map(n=>({id:'free:'+n,n,e:'',c:'free'})),total:S.free.length}}
+  else if(S.mode==='two'&&two.step===2&&!p.some(m=>m.c===two.cat)){two={step:1,cat:null}}
+  if(S.mode==='two'&&two.step===1){
+    W={kind:'cat',items:shuffle(CATS.filter(c=>p.some(m=>m.c===c[0])).map(([id,n,e])=>({id:'cat:'+id,n,e,c:id,cnt:p.filter(m=>m.c===id).length}))),total:p.length};
+  }else if(S.mode!=='free'){
+    const q=S.mode==='two'?p.filter(m=>m.c===two.cat):p;
+    W={kind:'menu',items:shuffle(sample(q,Math.min(q.length,S.slots),m=>S.f.fb&&S.fav.includes(m.id)?2.5:1)),total:q.length};
+  }
+  dirty=false;draw();meta();
+}
+function draw(){
+  const px=cv.clientWidth;if(!px)return;
+  const d=Math.min(window.devicePixelRatio||1,3), N=Math.round(px*d);
+  if(cv.width!==N){cv.width=N;cv.height=N}
+  const R=N/2, r=R*0.9, it=W.items, n=it.length;
+  ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,N,N);ctx.translate(R,R);
+  ctx.beginPath();ctx.arc(0,0,R,0,TAU);ctx.fillStyle='#2B2422';ctx.fill();
+  ctx.textBaseline='middle';
+  if(!n){
+    ctx.beginPath();ctx.arc(0,0,r,0,TAU);ctx.fillStyle='#F3E9E1';ctx.fill();
+    ctx.fillStyle='#8A7B72';ctx.textAlign='center';ctx.font=`${r*0.1}px ${DISP}`;
+    ctx.fillText(S.mode==='free'?'아래에서 추가해 주세요':'조건에 맞는 메뉴가 없어요',0,-r*0.55,r*1.5);
+  }
+  const seg=TAU/Math.max(n,1), sw=Math.sin(Math.min(seg,3)/2);
+  for(let i=0;i<n;i++){
+    let pi=i%PAL.length;if(i===n-1&&n>1&&pi===0)pi=4;
+    const [bg,fg]=PAL[pi], a0=-Math.PI/2+i*seg, m=it[i];
+    ctx.beginPath();ctx.moveTo(0,0);ctx.arc(0,0,r,a0,a0+seg);ctx.closePath();ctx.fillStyle=bg;ctx.fill();
+    ctx.strokeStyle='rgba(43,36,34,.28)';ctx.lineWidth=R*0.006;ctx.stroke();
+    // 멈춰 있을 때 읽기 쉽게: 화면 왼쪽에 오는 칸은 글자를 뒤집고, 그림은 늘 똑바로
+    const ca=a0+seg/2, sa=ca+rot, flip=Math.cos(sa)<0;
+    ctx.save();ctx.rotate(ca);
+    const outer=m.e?r*0.72:r*0.9, inner=r*0.33, len=Math.max([...m.n].length,1);
+    const fs=Math.min(r*0.13,(outer-inner)/len*1.08,2*r*0.55*sw*0.8);
+    ctx.fillStyle=fg;ctx.font=`${fs}px ${DISP}`;
+    if(flip){ctx.save();ctx.rotate(Math.PI);ctx.textAlign='left';ctx.fillText(m.n,-outer,fs*0.05,outer-inner);ctx.restore()}
+    else{ctx.textAlign='right';ctx.fillText(m.n,outer,fs*0.05,outer-inner)}
+    if(m.e){
+      const es=Math.min(r*0.15,2*r*0.85*sw*0.62);
+      ctx.save();ctx.translate(r*0.85,0);ctx.rotate(-sa);ctx.textAlign='center';ctx.font=`${es}px ${EMO}`;ctx.fillText(m.e,0,es*0.05);ctx.restore();
+    }
+    ctx.restore();
+  }
+  for(let j=0;j<24;j++){const a=j/24*TAU;ctx.beginPath();ctx.arc(Math.cos(a)*R*0.95,Math.sin(a)*R*0.95,R*0.022,0,TAU);ctx.fillStyle=j%2?'#FFE7A3':'#FFFFFF';ctx.fill()}
+  $('#hub').disabled=!n;
+}
+function meta(){
+  const n=W.items.length;let h='';
+  if(W.kind==='free')h=`<span>직접 입력 ${n}칸</span>`;
+  else if(W.kind==='cat')h=n?`<span class=st><b>1 종류</b> → 2 메뉴</span><span>먼저 종류 ${n}개 중에서</span>`:`<span>조건에 맞는 메뉴가 없어요</span><button class=ghost data-w=reset>조건 초기화</button>`;
+  else{
+    if(S.mode==='two')h=`<span class=st>1 종류 → <b>2 메뉴</b></span><button class=ghost data-w=back>종류 다시</button>`;
+    h+=W.total?`<span>${S.mode==='two'?esc(CAT[two.cat]?.n||'')+' ':'조건에 맞는 '}${W.total}개 중 ${n}칸</span>`+(W.total>n?`<button class=ghost data-w=shuf>다시 섞기</button>`:''):`<span>조건에 맞는 메뉴가 없어요</span><button class=ghost data-w=reset>조건 초기화</button>`;
+  }
+  $('#meta').innerHTML=h;
+  $('#act').textContent=S.mode==='free'?'':activeText();
+}
+const idxAt=r=>{const n=W.items.length;return Math.floor(mod(-r,TAU)/(TAU/n))%n};
+function spin(){
+  if(spinning||!W.items.length)return;
+  audioInit();
+  const n=W.items.length, seg=TAU/n, idx=Math.floor(rnd()*n);
+  const t=mod(-(idx+0.5)*seg+(rnd()-0.5)*seg*0.7,TAU);
+  const rm=RM(), turns=rm?1:5+Math.floor(rnd()*3), dur=rm?700:4200+rnd()*1200;
+  const from=rot, to=rot+turns*TAU+mod(t-rot,TAU);
+  spinning=true;document.body.classList.add('busy');$('#hub').disabled=true;
+  let last=idxAt(rot);const t0=performance.now();
+  const step=now=>{
+    const p=Math.min(1,(now-t0)/dur), e=1-(1-p)**4;
+    rot=from+(to-from)*e;cv.style.transform=`rotate(${rot}rad)`;
+    const k=idxAt(rot);if(k!==last){last=k;tick()}
+    if(p<1){requestAnimationFrame(step);return}
+    rot=mod(rot,TAU);cv.style.transform=`rotate(${rot}rad)`;draw();
+    spinning=false;document.body.classList.remove('busy');$('#hub').disabled=false;
+    done(W.items[idx]);
+  };
+  requestAnimationFrame(step);
+}
+
+// ---------- 소리·효과 ----------
+let AC=null;
+function audioInit(){if(!S.snd)return;try{if(!AC)AC=new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume()}catch(e){}}
+function blip(f,d,v){if(!S.snd||!AC)return;try{const o=AC.createOscillator(),g=AC.createGain(),t=AC.currentTime;o.type='triangle';o.frequency.value=f;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(0.001,t+d);o.connect(g);g.connect(AC.destination);o.start(t);o.stop(t+d)}catch(e){}}
+function tick(){blip(1500,0.035,0.12);if(S.vib&&navigator.vibrate){try{navigator.vibrate(6)}catch(e){}}const p=$('#pin');p.classList.remove('tk');void p.offsetWidth;p.classList.add('tk')}
+function ding(){blip(880,0.18,0.2);setTimeout(()=>blip(1320,0.3,0.2),120)}
+const fx=$('#fx'),fc=fx.getContext('2d');let fxId=0;
+function confetti(){
+  if(RM())return;
+  const d=Math.min(window.devicePixelRatio||1,2),w=innerWidth,h=innerHeight;fx.width=w*d;fx.height=h*d;fc.setTransform(d,0,0,d,0,0);
+  const r=$('.wheel').getBoundingClientRect(),cx=r.width?r.left+r.width/2:w/2,cy=r.width?r.top+r.height/2:h/3;
+  const cols=['#E23B26','#FFC23D','#3F8A55','#FFFFFF','#F2762E','#F4A9A0'];
+  const P=Array.from({length:110},()=>{const a=rnd()*TAU,v=4+rnd()*9;return{x:cx,y:cy,vx:Math.cos(a)*v,vy:Math.sin(a)*v-5,r:rnd()*TAU,vr:(rnd()-0.5)*0.4,w:5+rnd()*6,h:8+rnd()*8,c:cols[Math.floor(rnd()*cols.length)]}});
+  const t0=performance.now(),id=++fxId;
+  const f=now=>{if(id!==fxId)return;const el=now-t0;fc.clearRect(0,0,w,h);fc.globalAlpha=Math.max(0,1-el/1800);
+    P.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=0.35;p.vx*=0.985;p.r+=p.vr;fc.save();fc.translate(p.x,p.y);fc.rotate(p.r);fc.fillStyle=p.c;fc.fillRect(-p.w/2,-p.h/2,p.w,p.h);fc.restore()});
+    if(el<1800)requestAnimationFrame(f);else fc.clearRect(0,0,w,h)};
+  requestAnimationFrame(f);
+}
+let tt;function toast(s){const t=$('#toast');t.textContent=s;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2400)}
+async function copy(s,msg){try{await navigator.clipboard.writeText(s);toast(msg||'복사했어요')}catch(e){toast('복사가 막혀 있어요. 길게 눌러 직접 복사해 주세요')}}
+function twoTap(b,msg,fn){if(b.dataset.arm){fn();return}b.dataset.arm='1';const o=b.textContent;b.textContent=msg;setTimeout(()=>{if(b.isConnected){delete b.dataset.arm;b.textContent=o}},3000)}
+
+// ---------- 결과 ----------
+const scrim=$('#scrim'),sheet=$('#sheet');
+function openSheet(){scrim.classList.add('on');sheet.scrollTop=0;sheet.focus({preventScroll:true})}
+function closeSheet(){scrim.classList.remove('on')}
+function done(m){ding();confetti();showResult(m)}
+function showResult(m){
+  cur=m;const isCat=W.kind==='cat',isFree=W.kind==='free';
+  const tags=isCat?`<span class=tag>조건에 맞는 메뉴 ${m.cnt}개</span>`:isFree?'':[CAT[m.c]?.n,m.b,SPICY[m.sp],PRN[m.pr],m.so?'국물':'',...[...m.t].map(k=>TAGN[k])].filter(Boolean).map(x=>`<span class=tag>${esc(x)}</span>`).join('');
+  sheet.innerHTML=`<button class=x data-x=close aria-label=닫기>×</button><div class=res>${m.e?`<div class=em>${esc(m.e)}</div>`:''}<p class=lab>${isCat?'오늘은 이 종류':'오늘의 메뉴'}</p><h2 id=rt>${esc(m.n)}</h2><div class=tags>${tags}</div>
+  <div class=acts>${isCat?`<button class="btn p" data-a=pickcat>이 종류에서 메뉴 돌리기</button><button class="btn s" data-a=again>종류 다시 돌리기</button>`
+  :`<button class="btn p" data-a=eat>이걸로 결정!</button><div class=acts2><button class="btn s" data-a=again>다시 돌리기</button><button class="btn s" data-a=drop>이거 빼고 다시</button></div>`}</div>
+  ${isCat?'':`<div class=mini><button data-a=copy>이름 복사</button><a href="https://map.naver.com/p/search/${encodeURIComponent(m.n)}" target=_blank rel=noopener>지도에서 찾기</a>${isFree?'':`<button data-a=fav>${S.fav.includes(m.id)?'★ 즐겨찾기 해제':'☆ 즐겨찾기'}</button><button data-a=block>다시 안 나오게</button>`}</div>`}</div>`;
+  openSheet();
+}
+function record(m,s){S.hist.unshift({id:m.id,n:m.n,e:m.e||'',c:m.c,t:Date.now(),s});if(S.hist.length>1000)S.hist.length=1000;save()}
+function resultAct(a,b){
+  const m=cur;if(!m)return;
+  if(a==='eat'){record(m,W.kind==='free'?'free':'wheel');closeSheet();toast('기록했어요. 맛있게 드세요!');if(S.mode==='two'){two={step:1,cat:null};build()}else if(S.f.rc&&S.mode==='rec')build()}
+  else if(a==='again'){closeSheet();setTimeout(spin,250)}
+  else if(a==='drop'){W.items=W.items.filter(x=>x.id!==m.id);draw();meta();closeSheet();if(W.items.length>1)setTimeout(spin,300)}
+  else if(a==='pickcat'){two={step:2,cat:m.c};closeSheet();build()}
+  else if(a==='copy')copy(m.n,`「${m.n}」 복사했어요`);
+  else if(a==='fav'){toggle(S.fav,m.id);save();b.textContent=S.fav.includes(m.id)?'★ 즐겨찾기 해제':'☆ 즐겨찾기'}
+  else if(a==='block'){if(!S.block.includes(m.id))S.block.push(m.id);save();W.items=W.items.filter(x=>x.id!==m.id);draw();meta();closeSheet();toast('숨겼어요 · 메뉴 탭에서 되돌릴 수 있어요')}
+  else if(a==='cupeat'){record(m,'cup');cup=null;closeSheet();renderCup();toast('기록했어요. 맛있게 드세요!')}
+}
+
+// ---------- 조건 패널 ----------
+const chip=(on,attrs,label)=>`<button class=chip aria-pressed=${on?'true':'false'} ${attrs}>${label}</button>`;
+function renderPanel(){
+  const p=$('#panel'),f=S.f;
+  if(S.mode==='free'){
+    p.innerHTML=`<div class=row><h3>돌림판에 올릴 것 <small>${S.free.length}개 · 최대 30</small></h3>
+    <form id=ff class=add><input type=text id=fi maxlength=20 placeholder="예: 동네 김밥집, 엄마표 카레" autocomplete=off enterkeyhint=done aria-label="추가할 항목"><button class="btn p">추가</button></form>
+    <div class=chips>${S.free.map((x,i)=>`<span class=fchip>${esc(x)}<button data-k=fdel data-v=${i} aria-label="${esc(x)} 빼기">×</button></span>`).join('')||'<p class=note>아직 비어 있어요.</p>'}</div></div>
+    <div class=row><h3>빠르게 채우기</h3><div class=chips>${PRE.map((x,i)=>chip(false,`data-k=fpre data-v=${i}`,x[0])).join('')}${chip(false,'data-k=fpool','추천 조건에서 8개')}${chip(false,'data-k=fclr','모두 비우기')}</div>
+    <p class=note>친구들이 말한 메뉴, 단골 가게 이름 등 아무거나 넣어 돌릴 수 있어요.</p></div>`;
+    return;
+  }
+  const seg=(k,o,v)=>o.map(([x,l])=>chip(String(x)===String(v),`data-k=${k} data-v=${x}`,l)).join('');
+  const multi=(k,o,arr)=>o.map(([x,l])=>chip(arr.includes(x),`data-k=${k} data-v=${x}`,l)).join('');
+  p.innerHTML=`<div class=row><h3>종류 <span><button class=lnk data-k=catall>전체 선택</button> <button class=lnk data-k=catnone>모두 해제</button></span></h3><div class=chips>${CATS.map(([id,n,e])=>chip(f.cats.includes(id),`data-k=cat data-v=${id}`,`${e} ${n}`)).join('')}</div></div>
+  <div class=row><h3>상황 <small>하나만 · 다시 누르면 해제</small></h3><div class=chips>${TAGS.map(([k,l])=>chip(f.sit===k,`data-k=sit data-v=${k}`,l)).join('')}</div></div>
+  <div class=row><h3>맵기</h3><div class=chips>${seg('sp',[['any','상관없음'],['no','안 매운 것만'],['mild','살짝까지'],['hot','매운 것만']],f.sp)}</div></div>
+  <div class=row><h3>주식 <small>안 고르면 전부</small></h3><div class=chips>${multi('b',BASES.map(x=>[x,x]),f.b)}</div></div>
+  <div class=row><h3>국물</h3><div class=chips>${seg('so',[['any','상관없음'],['y','국물 있게'],['n','국물 없이']],f.so)}</div></div>
+  <div class=row><h3>가격대 <small>대략 · 안 고르면 전부</small></h3><div class=chips>${multi('pr',[[1,'₩ 가성비'],[2,'₩₩ 보통'],[3,'₩₩₩ 플렉스']],f.pr)}</div></div>
+  <div class=row><h3>최근 먹은 것 빼기 <small>기록 탭 기준</small></h3><div class=chips>${seg('rc',[[0,'안 함'],[1,'24시간'],[3,'3일'],[7,'7일']],f.rc)}</div></div>
+  <div class=row><h3>즐겨찾기 더 자주 <small>켜면 2.5배 잘 뽑힘</small></h3><div class=chips>${seg('fb',[[1,'켬'],[0,'끔']],f.fb?1:0)}</div></div>
+  <div class=row><h3>칸 수</h3><div class=chips>${seg('slots',[[6,'6칸'],[8,'8칸'],[12,'12칸'],[16,'16칸'],[24,'24칸']],S.slots)}</div></div>
+  <div class=row><button class="btn s wide" data-k=reset>조건 초기화</button></div>`;
+}
+function syncMode(){document.querySelectorAll('.mode button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===S.mode))}
+
+$('#panel').addEventListener('click',e=>{
+  const b=e.target.closest('[data-k]');if(!b||spinning)return;
+  const k=b.dataset.k,v=b.dataset.v,f=S.f;
+  if(k==='cat')toggle(f.cats,v);
+  else if(k==='catall')f.cats=CATS.map(c=>c[0]);
+  else if(k==='catnone')f.cats=[];
+  else if(k==='sit')f.sit=f.sit===v?'':v;
+  else if(k==='sp')f.sp=v;
+  else if(k==='b')toggle(f.b,v);
+  else if(k==='so')f.so=v;
+  else if(k==='pr')toggle(f.pr,+v);
+  else if(k==='rc')f.rc=+v;
+  else if(k==='fb')f.fb=v==='1';
+  else if(k==='slots')S.slots=+v;
+  else if(k==='reset'){S.f=clone(DEF.f);S.slots=DEF.slots}
+  else if(k==='fdel')S.free.splice(+v,1);
+  else if(k==='fpre')S.free=PRE[+v][1].slice();
+  else if(k==='fpool'){const p=sample(pool(),8,()=>1).map(m=>m.n);if(!p.length){toast('추천 조건에 맞는 메뉴가 없어요');return}S.free=p}
+  else if(k==='fclr')S.free=[];
+  else return;
+  save();build();renderPanel();
+});
+$('#panel').addEventListener('submit',e=>{
+  e.preventDefault();const i=$('#fi'),v=i.value.trim();
+  if(!v)return;if(S.free.includes(v)){toast('이미 있어요');return}if(S.free.length>=30){toast('최대 30개까지예요');return}
+  S.free.push(v);save();build();renderPanel();$('#fi').focus();
+});
+$('#meta').addEventListener('click',e=>{
+  const b=e.target.closest('[data-w]');if(!b||spinning)return;const w=b.dataset.w;
+  if(w==='back')two={step:1,cat:null};
+  else if(w==='reset'){S.f=clone(DEF.f);save();renderPanel()}
+  build();
+});
+document.querySelector('.mode').addEventListener('click',e=>{
+  const b=e.target.closest('[data-mode]');if(!b||spinning)return;
+  S.mode=b.dataset.mode;two={step:1,cat:null};save();syncMode();build();renderPanel();
+});
+$('#hub').addEventListener('click',spin);
+
+// ---------- 월드컵 ----------
+let cup=null;
+const ccard=(m,v)=>`<button class=card data-c=pick data-v=${v}><span class=em>${esc(m.e||'🍽️')}</span><b>${esc(m.n)}</b><small>${esc([CAT[m.c]?.n,m.sp?SPICY[m.sp]:'',PRN[m.pr]].filter(Boolean).join(' · '))}</small></button>`;
+function renderCup(){
+  const top=$('#cupbox'),low=$('#cuplow');
+  if(!cup){
+    const p=pool(),sizes=[4,8,16,32].filter(s=>s<=p.length);
+    top.innerHTML=`<p class=bp>둘 중 더 끌리는 걸 계속 고르면 마지막 하나가 남아요.</p>`+(sizes.length?`<div class=sizes>${sizes.map(s=>`<button class=big data-c=start data-v=${s}>${s}강<small>${s-1}번 고르기</small></button>`).join('')}</div>`:`<p class=bp>지금 조건에 맞는 메뉴가 ${p.length}개라 월드컵을 열 수 없어요.</p>`);
+    low.innerHTML=`<div class=row><h3>후보 고르는 기준</h3><p class=note style="margin-top:0">돌림판 탭의 조건(종류·상황·맵기·국물·가격·최근 먹은 것 빼기)에 맞는 메뉴 ${p.length}개 중에서 무작위로 뽑아요.</p><p class=note>${esc(activeText())}</p></div>`;
+    return;
+  }
+  if(cup.win){
+    const m=cup.win;
+    top.innerHTML=`<div class=win><div class=em>${esc(m.e||'🍽️')}</div><p class=lab>${cup.size}강 우승</p><b>${esc(m.n)}</b><button class="btn p wide" data-c=eat>이걸로 결정!</button><div class=acts2><button class="btn s" data-c=again>다시 하기</button><button class="btn s" data-c=undo>마지막 판 되돌리기</button></div></div>`;
+    low.innerHTML=`<div class=row><h3>우승까지 이긴 메뉴</h3><div class=chips>${cup.beat.map(x=>`<span class=fchip style="padding-right:13px">${esc(x)}</span>`).join('')}</div></div>`;
+    return;
+  }
+  const L=cup.round.length,a=cup.round[cup.i],b=cup.round[cup.i+1];
+  top.innerHTML=`<p class=round>${L===2?'결승':L+'강'} <span>${cup.i/2+1} / ${L/2}</span></p><div class=duel>${ccard(a,0)}<span class=vs>VS</span>${ccard(b,1)}</div>
+  <div class=cupctl><button class=ghost data-c=undo ${cup.undo.length?'':'disabled'}>되돌리기</button><button class=ghost data-c=quit>그만하기</button></div>`;
+  const left=cup.next.concat(cup.round.slice(cup.i));
+  low.innerHTML=`<div class=row><h3>남은 후보 <small>${left.length}개</small></h3><div class=chips>${left.map(m=>`<span class=fchip style="padding-right:13px">${esc((m.e||'')+' '+m.n)}</span>`).join('')}</div></div>`;
+}
+$('#v-cup').addEventListener('click',e=>{
+  const b=e.target.closest('[data-c]');if(!b)return;const c=b.dataset.c;
+  if(c==='start'){audioInit();cup={size:+b.dataset.v,round:shuffle(pool()).slice(0,+b.dataset.v),next:[],i:0,undo:[]}}
+  else if(c==='pick'&&cup&&!cup.win){
+    cup.undo.push(JSON.stringify({round:cup.round,next:cup.next,i:cup.i}));
+    cup.next.push(cup.round[cup.i+ +b.dataset.v]);cup.i+=2;blip(990,0.06,0.12);
+    if(cup.i>=cup.round.length){if(cup.next.length===1){cup.win=cup.next[0];ding();confetti()}else{cup.round=cup.next;cup.next=[];cup.i=0}}
+  }
+  else if(c==='undo'&&cup&&cup.undo.length){const s=JSON.parse(cup.undo.pop());Object.assign(cup,s);cup.win=null}
+  else if(c==='quit'||c==='again')cup=null;
+  else if(c==='eat'&&cup&&cup.win){cur=cup.win;resultAct('cupeat');return}
+  else return;
+  if(cup&&cup.win)cup.beat=beatenBy(cup);
+  renderCup();scrollTo(0,0);
+});
+function beatenBy(c){
+  // 판마다 남긴 되돌리기 기록에서 우승 메뉴와 맞붙은 상대를 찾는다
+  const out=[],w=c.win;
+  c.undo.forEach(s=>{const o=JSON.parse(s),a=o.round[o.i],b=o.round[o.i+1];if(a&&b){if(a.id===w.id)out.push(b.n);else if(b.id===w.id)out.push(a.n)}});
+  return out;
+}
+
+// ---------- 기록 ----------
+const dk=t=>{const d=new Date(t);return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
+const WD='일월화수목금토';
+const bar=(l,k,mx)=>`<div class=bar><span>${esc(l)}</span><div class=tr><i style="width:${Math.max(4,k/mx*100)}%"></i></div><em>${k}</em></div>`;
+function renderLog(){
+  const h=S.hist,top=$('#logtop'),box=$('#logbox');
+  if(!h.length){top.innerHTML='<p class=bp>아직 기록이 없어요.</p>';
+    box.innerHTML=`<div class=empty><p>돌림판이나 월드컵에서 <b>이걸로 결정!</b>을 누르면 여기 쌓여요.</p><p>쌓이면 자주 먹은 메뉴와 종류별 비율을 보여주고, 돌림판의 <b>최근 먹은 것 빼기</b>로 같은 메뉴가 연달아 나오지 않게 할 수 있어요.</p></div>`;return}
+  const now=Date.now(),wk=h.filter(x=>now-x.t<7*864e5).length,cnt={},cc={};
+  h.forEach(x=>{(cnt[x.id]=cnt[x.id]||{n:x.n,e:x.e,k:0}).k++;cc[x.c]=(cc[x.c]||0)+1});
+  const tops=Object.values(cnt).sort((a,b)=>b.k-a.k).slice(0,5),cats=Object.entries(cc).sort((a,b)=>b[1]-a[1]);
+  top.innerHTML=`<div class=figs><div><b>${h.length}번</b><span>전체 기록</span></div><div><b>${wk}번</b><span>최근 7일</span></div><div><b>${esc(tops[0].e)} ${esc(tops[0].n)}</b><span>가장 많이 먹은 메뉴 · ${tops[0].k}번</span></div></div>`;
+  const today=dk(now),yest=dk(now-864e5);
+  const dl=t=>{const k=dk(t);if(k===today)return'오늘';if(k===yest)return'어제';const d=new Date(t);return`${d.getMonth()+1}월 ${d.getDate()}일 (${WD[d.getDay()]})`};
+  const hm=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+  let days='',lk='';
+  h.slice(0,100).forEach(x=>{const k=dk(x.t);if(k!==lk){days+=(lk?'</ul>':'')+`<h4>${dl(x.t)}</h4><ul class=ml>`;lk=k}
+    days+=`<li><span class=e>${esc(x.e||'🍽️')}</span><div class=mi><b>${esc(x.n)}</b><small>${hm(x.t)} · ${esc(x.c==='free'?'직접 입력':CAT[x.c]?.n||'')}${x.s==='cup'?' · 월드컵':''}</small></div><button class=ic2 data-l=del data-v=${x.t}>지우기</button></li>`});
+  days+='</ul>';
+  box.innerHTML=`<div class=row><h3>자주 먹은 메뉴</h3>${tops.map(t=>bar(`${t.e} ${t.n}`,t.k,tops[0].k)).join('')}</div>
+  <div class=row><h3>종류별</h3>${cats.map(([c,k])=>bar(c==='free'?'직접 입력':CAT[c]?.n||c,k,cats[0][1])).join('')}</div>
+  <div class=row><h3>최근 기록 <button class="lnk" data-l=clear>전체 지우기</button></h3>${days}</div>`;
+}
+$('#logbox').addEventListener('click',e=>{
+  const b=e.target.closest('[data-l]');if(!b)return;
+  if(b.dataset.l==='del'){S.hist=S.hist.filter(x=>x.t!==+b.dataset.v);save();dirty=true;renderLog()}
+  else if(b.dataset.l==='clear')twoTap(b,'한 번 더 누르면 모두 지워요',()=>{S.hist=[];save();dirty=true;renderLog()});
+});
+
+// ---------- 메뉴 관리 ----------
+let mf='all',mq='',editing=null;
+function renderMenu(){
+  const opts=[['all','전체'],['fav','★ 즐겨찾기'],['hid','숨긴 것'],['mine','내 메뉴'],...CATS.map(c=>[c[0],c[1]])];
+  $('#menubox').innerHTML=`<div class=row><input type=search id=q placeholder="메뉴 이름으로 찾기" value="${esc(mq)}" autocomplete=off aria-label="메뉴 찾기">
+  <div class=chips id=mfc style="margin-top:10px">${opts.map(([k,l])=>chip(mf===k,`data-m=mf data-v=${k}`,esc(l))).join('')}</div>
+  <button class="btn p wide" style="margin-top:12px" data-m=new>내 메뉴 추가</button><ul class=ml id=ml></ul></div>
+  <div class=row><h3>소리 · 진동</h3><div class=chips>${chip(S.snd,'data-m=snd','소리 '+(S.snd?'켬':'끔'))}${chip(S.vib,'data-m=vib','진동 '+(S.vib?'켬':'끔'))}</div><p class=note>진동은 지원하는 폰(주로 안드로이드)에서만 울려요.</p></div>
+  <div class=row><h3>백업 · 다른 폰으로 옮기기</h3><p class=note style="margin-top:0">즐겨찾기·숨김·내 메뉴·기록·조건을 글자로 복사해 다른 폰에 붙여넣을 수 있어요.</p>
+  <button class="btn s wide" style="margin-top:10px" data-m=export>백업 글자 복사</button><textarea id=imp rows=3 placeholder="백업 글자를 여기 붙여넣고 아래 버튼" aria-label="백업 글자"></textarea><button class="btn s wide" style="margin-top:8px" data-m=import>붙여넣은 백업 불러오기</button></div>
+  <div class=row><button class="btn s wide danger" data-m=wipe>모든 데이터 지우기</button></div>`;
+  renderList();
+}
+function renderList(){
+  let a=allMenus();const q=mq.trim();
+  if(mf==='fav')a=a.filter(m=>S.fav.includes(m.id));else if(mf==='hid')a=a.filter(m=>S.block.includes(m.id));else if(mf==='mine')a=a.filter(m=>m.id.startsWith('c:'));else if(mf!=='all')a=a.filter(m=>m.c===mf);
+  if(q)a=a.filter(m=>m.n.includes(q));
+  $('#ml').innerHTML=a.length?a.map(m=>{const fav=S.fav.includes(m.id),hid=S.block.includes(m.id),mine=m.id.startsWith('c:'),id=esc(m.id);
+    return`<li class="${hid?'hid':''}"><span class=e>${esc(m.e||'🍽️')}</span><div class=mi><b>${esc(m.n)}</b><small>${esc(desc(m))}</small></div><button class=ic data-m=fav data-v="${id}" aria-pressed=${fav} aria-label="${esc(m.n)} 즐겨찾기">${fav?'★':'☆'}</button>${mine?`<button class=ic2 data-m=edit data-v="${id}">고치기</button>`:''}<button class=ic2 data-m=hide data-v="${id}" aria-pressed=${hid}>${hid?'보이기':'숨기기'}</button></li>`}).join('')
+    :`<li class=none>${mf==='mine'&&!q?'아직 내 메뉴가 없어요. 단골집이나 집밥 메뉴를 추가해 보세요.':'해당하는 메뉴가 없어요.'}</li>`;
+}
+$('#menubox').addEventListener('input',e=>{if(e.target.id==='q'){mq=e.target.value;renderList()}});
+$('#menubox').addEventListener('click',e=>{
+  const b=e.target.closest('[data-m]');if(!b)return;const m=b.dataset.m,v=b.dataset.v;
+  if(m==='mf'){mf=v;document.querySelectorAll('#mfc .chip').forEach(x=>x.setAttribute('aria-pressed',x.dataset.v===v));renderList()}
+  else if(m==='fav'){toggle(S.fav,v);save();dirty=true;renderList()}
+  else if(m==='hide'){toggle(S.block,v);save();dirty=true;renderList()}
+  else if(m==='edit')openForm(v);
+  else if(m==='new')openForm(null);
+  else if(m==='snd'){S.snd=!S.snd;save();renderMenu()}
+  else if(m==='vib'){S.vib=!S.vib;save();renderMenu()}
+  else if(m==='export'){const o={v:1,fav:S.fav,block:S.block,custom:S.custom,hist:S.hist,free:S.free,f:S.f,slots:S.slots};copy(JSON.stringify(o),'백업 글자를 복사했어요')}
+  else if(m==='import'){
+    try{const o=JSON.parse($('#imp').value);if(!o||o.v!==1)throw 0;
+      ['fav','block','custom','hist','free'].forEach(k=>{if(Array.isArray(o[k]))S[k]=o[k]});
+      if(o.f&&typeof o.f==='object')S.f=Object.assign(clone(DEF.f),o.f);if(o.slots)S.slots=+o.slots||8;
+      save();dirty=true;renderPanel();renderMenu();toast('불러왔어요')}catch(err){toast('백업 글자가 올바르지 않아요')}
+  }
+  else if(m==='wipe')twoTap(b,'한 번 더 누르면 모두 지워요',()=>{try{localStorage.removeItem(KEY)}catch(err){}load();cup=null;two={step:1,cat:null};mf='all';mq='';syncMode();renderPanel();renderMenu();dirty=true;toast('모두 지웠어요')});
+});
+function openForm(id){
+  const m=id?S.custom.find(x=>x.id===id):{n:'',e:'',c:'kor',b:'밥',sp:0,so:0,pr:1,t:''};if(!m)return;
+  editing=id;
+  const g=(name,o,val)=>o.map(([x,l])=>`<button type=button class=chip data-g=${name} data-v=${x} aria-pressed=${String(x)===String(val)}>${l}</button>`).join('');
+  sheet.innerHTML=`<button class=x data-x=close aria-label=닫기>×</button><form id=cf class=form><h2 class=fh id=rt>${id?'내 메뉴 고치기':'내 메뉴 추가'}</h2>
+  <label for=cn>이름</label><input type=text id=cn required maxlength=20 value="${esc(m.n)}" placeholder="예: 동네 반점 짬뽕" autocomplete=off>
+  <label for=ce>이모지 <small>비워 두면 🍽️</small></label><input type=text id=ce maxlength=8 value="${esc(m.e)}" autocomplete=off>
+  <div class=chips style="margin-top:8px">${QE.map(x=>`<button type=button class=chip data-e="${x}" aria-label="${x} 넣기">${x}</button>`).join('')}</div>
+  <div class=two><div><label for=cc>종류</label><select id=cc>${CATS.map(([x,l])=>`<option value=${x}${m.c===x?' selected':''}>${l}</option>`).join('')}</select></div><div><label for=cb>주식</label><select id=cb>${BASES.map(x=>`<option${m.b===x?' selected':''}>${x}</option>`).join('')}</select></div></div>
+  <p class=fl>맵기</p><div class=chips>${g('sp',SPICY.map((l,i)=>[i,l]),m.sp)}</div>
+  <p class=fl>국물</p><div class=chips>${g('so',[[0,'없음'],[1,'있음']],m.so)}</div>
+  <p class=fl>가격대</p><div class=chips>${g('pr',[[1,'₩ 가성비'],[2,'₩₩ 보통'],[3,'₩₩₩ 플렉스']],m.pr)}</div>
+  <p class=fl>어울리는 상황 <small>여러 개 가능</small></p><div class=chips>${TAGS.map(([k,l])=>`<button type=button class=chip data-g=t data-v=${k} aria-pressed=${m.t.includes(k)}>${l}</button>`).join('')}</div>
+  <div class=acts2><button type=button class="btn s" data-x=close>취소</button><button class="btn p">저장</button></div>
+  ${id?'<button type=button class="btn s wide danger" data-x=del>이 메뉴 지우기</button>':''}</form>`;
+  openSheet();
+}
+sheet.addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+  if(d.x==='close'){closeSheet();return}
+  if(d.a){resultAct(d.a,b);return}
+  if(d.e){$('#ce').value=d.e;return}
+  if(d.g){if(d.g==='t')b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true');else sheet.querySelectorAll(`[data-g=${d.g}]`).forEach(x=>x.setAttribute('aria-pressed',x===b));return}
+  if(d.x==='del')twoTap(b,'한 번 더 누르면 지워요',()=>{S.custom=S.custom.filter(x=>x.id!==editing);S.fav=S.fav.filter(x=>x!==editing);S.block=S.block.filter(x=>x!==editing);save();dirty=true;closeSheet();renderMenu();toast('지웠어요')});
+});
+sheet.addEventListener('submit',e=>{
+  e.preventDefault();const n=$('#cn').value.trim();if(!n){$('#cn').focus();return}
+  const pv=g=>sheet.querySelector(`[data-g=${g}][aria-pressed=true]`)?.dataset.v;
+  const m={id:editing||'c:'+Date.now().toString(36),n,e:$('#ce').value.trim()||'🍽️',c:$('#cc').value,b:$('#cb').value,sp:+(pv('sp')||0),so:+(pv('so')||0),pr:+(pv('pr')||1),t:[...sheet.querySelectorAll('[data-g=t][aria-pressed=true]')].map(x=>x.dataset.v).join('')};
+  if(editing){const i=S.custom.findIndex(x=>x.id===editing);if(i>=0)S.custom[i]=m}else{S.custom.push(m);mf='mine';mq=''}
+  save();dirty=true;closeSheet();renderMenu();toast(editing?'고쳤어요':'추가했어요 · 돌림판에도 나와요');
+});
+scrim.addEventListener('click',e=>{if(e.target===scrim)closeSheet()});
+addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
+
+// ---------- 화면 전환 ----------
+const TABS=['wheel','cup','log','menu'];
+function go(t){
+  if(!TABS.includes(t))t='wheel';
+  TABS.forEach(x=>{$('#v-'+x).classList.toggle('on',x===t);const b=$(`nav [data-t=${x}]`);x===t?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current')});
+  if(t==='wheel'){if(dirty)build();else requestAnimationFrame(draw)}
+  else if(t==='cup')renderCup();else if(t==='log')renderLog();else renderMenu();
+  if(location.hash.slice(1)!==t)location.hash=t;
+  scrollTo(0,0);
+}
+document.querySelector('nav.tabs').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(b&&!spinning)go(b.dataset.t)});
+addEventListener('hashchange',()=>{const t=location.hash.slice(1);if(TABS.includes(t)&&!$('#v-'+t).classList.contains('on'))go(t)});
+
+const ro=new ResizeObserver(()=>draw());ro.observe(cv);
+if(document.fonts&&document.fonts.load)document.fonts.load('40px "Black Han Sans"','가나다').then(()=>draw(),()=>{});
+try{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
+
+function start(d){
+  if(d&&d.cup)cup=d.cup;if(d&&d.two)two=d.two;
+  syncMode();build();renderPanel();go(location.hash.slice(1)||'wheel');
+}
+window.claude?.hot?.snapshot?.(()=>({cup,two}));
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>
