@@ -223,6 +223,11 @@
     <!-- 집 정보 -->
     <div class="pane hide" id="p-home">
       <div class="card">
+        <h2>평면 방향</h2>
+        <div class="btns"><button id="flipBtn">↔ 좌우 반전</button></div>
+        <div class="muted" id="flipNote"></div>
+      </div>
+      <div class="card">
         <h2>옵션 <span class="muted">· 처음 값은 계약한 옵션</span></h2>
         <div id="opts"></div>
       </div>
@@ -559,11 +564,23 @@ function measured(id) { const q = MEAS.find(m => m[0] === id), v = +measRaw(id);
 function doorH() { return mv('doorH'); }
 function applyMeas() {   // 잰 값을 평면 데이터에 반영 (창 높이, 냉장고 자리, 아일랜드)
   PLAN.windows.forEach((w, i) => { const g = i === 0 ? 'w0' : i === 1 || i === 2 ? 'w12' : i === 3 ? 'w3' : i === 4 ? 'w4' : ''; if (g) { w.sill = mv(g + 's'); w.ht = mv(g + 'h'); } });
-  const z = PLAN.zones;
+  const z = PLAN.zones, fx = (x, w) => PLAN.flipped ? PLAN.w - x - w : x;   // 좌우 반전 중이면 가로 위치를 뒤집는다
   z[0].w = mv('z0d'); z[0].h = mv('z0w'); z[1].w = mv('z1d'); z[1].h = mv('z1w'); z[1].y = z[0].y + z[0].h + 10; z[0].cap = z[1].cap = mv('zh');
+  z.forEach(q => { q.x = fx(4060, q.w); });
   const is = PLAN.fixtures.find(f => f.name === '아일랜드');
-  is.w = mv('isL'); is.h = mv('isW'); is.x = 7660 - is.w; is.y = 870 + mv('isG');
+  is.w = mv('isL'); is.h = mv('isW'); is.x = fx(7660 - is.w, is.w); is.y = 870 + mv('isG');
 }
+/* 평면 좌우 반전: 방·벽·문·창·중문·붙박이·자리 표시를 가로로 뒤집는다. 두 번 하면 처음 방향 */
+function mirrorPlan() {
+  const W = PLAN.w, fr = r => { r[0] = W - r[0] - r[2]; };
+  PLAN.rooms.forEach(r => { r.x = W - r.x - r.w; });
+  PLAN.solids.forEach(fr); PLAN.openings.forEach(o => fr(o.r)); PLAN.windows.forEach(o => fr(o.r));
+  PLAN.gates.forEach(o => { o.p[0] = W - o.p[0]; o.p[2] = W - o.p[2]; });
+  PLAN.fixtures.forEach(f => { f.x = W - f.x - f.w; if (f.upper) f.upper = f.upper.map(u => [W - u[1], W - u[0]]); });
+  PLAN.zones.forEach(f => { f.x = W - f.x - f.w; });
+  PLAN.flipped = !PLAN.flipped;
+}
+function livingCX() { const r = PLAN.rooms.find(r => r.name === '거실'); return r.x + r.w / 2; }   // 거실 가운데 (가로)
 function activeRooms() { return PLAN.rooms.filter(r => on(r.when)); }
 function fixtures() { const k = K(); return PLAN.fixtures.filter(f => on(f.when)).map(f => ({ name:f.name, x:f.x * k, y:f.y * k, w:f.w * k, h:f.h * k, rot:0 })); }
 function hitsOther(it) { return vis().some(o => o !== it && o.kind !== 'mat' && it.kind !== 'mat' && overlaps(it, o)) || fixtures().some(f => overlaps(it, f)); }
@@ -625,7 +642,7 @@ function buildGrid() {
   return { X, Y, nx, ny, type, ops, wins, rects: rects.map(q => ({ t:q.t, x0:X[q.i0], x1:X[q.i1], y0:Y[q.j0], y1:Y[q.j1] })) };
 }
 function getGrid() {
-  const key = JSON.stringify(state.opts);
+  const key = JSON.stringify(state.opts) + (PLAN.flipped ? '|반전' : '');
   if (key !== gridKey) { grid = buildGrid(); gridKey = key; }
   return grid;
 }
@@ -730,7 +747,7 @@ function render() {
     if (tall) P2.appendChild(el('text', { x:cx, y:cy + 170, 'text-anchor':'middle', 'font-size':Math.min(135, fs * 0.8), fill:'#9ca3af', 'pointer-events':'none' },
       `${m(Math.round(r.w * k / 10) * 10)} × ${m(Math.round(r.h * k / 10) * 10)} m`));
   });
-  svg.appendChild(el('text', { x:5620 * k, y:8260 * k + 330, 'text-anchor':'middle', 'font-size':150, fill:'#9ca3af' }, '▼ 거실 창'));
+  svg.appendChild(el('text', { x:livingCX() * k, y:8260 * k + 330, 'text-anchor':'middle', 'font-size':150, fill:'#9ca3af' }, '▼ 거실 창'));
 
   // 가구
   vis().forEach(it => {
@@ -926,7 +943,7 @@ function addItem(name, w, h, z, kind, color, extra) {
     side: extra && extra.side === 'R' ? 'R' : 'L', sd: extra && extra.sd > 0 ? extra.sd : 0, cw: extra && extra.cw > 0 ? extra.cw : 0,
     mw: extra && extra.mw > 0 ? extra.mw : 0, ph: extra && extra.ph > 0 ? extra.ph : 0, slat: !!(extra && extra.slat),
     st: extra && KST[extra.st] ? extra.st : 'keep', model: extra && typeof extra.model === 'string' ? extra.model : '',
-    x: Math.round((5620 * K() - w / 2) / SNAP) * SNAP, y: Math.round((6400 * K() - h / 2) / SNAP) * SNAP };
+    x: Math.round((livingCX() * K() - w / 2) / SNAP) * SNAP, y: Math.round((6400 * K() - h / 2) / SNAP) * SNAP };
   clamp(it); state.items.push(it); selId = it.id; save(); render();
   if (window.innerWidth <= 860) $('stageCol').scrollIntoView({ behavior:'smooth', block:'start' });
   return it;
@@ -1094,7 +1111,19 @@ $('sSide').onclick = () => { const it = cur(); if (it) { it.side = it.side === '
 $('sDup').onclick = dupSel;
 $('sDel').onclick = $('sbDel').onclick = delSel;
 // 저장·공유
-$('exp').onclick = () => { $('ioBox').classList.remove('hide'); $('io').value = JSON.stringify({ plan: PLAN.id, k: K(), ceil: state.ceil, meas: state.meas, look: state.look, opts: state.opts, plans: state.plans, pi: state.pi, pins: state.pins, mine: state.mine, hideSell: !!state.hideSell }); $('io').select(); };
+/* 평면 좌우 반전 단추: 평면과 함께 모든 배치안의 가구 · 메모 핀도 뒤집힌 같은 자리로 옮긴다.
+   가구 자체(카우치 넓은 쪽, 서랍 위치 등)는 실물 그대로 두고 자리와 바라보는 방향만 뒤집는다 */
+function renderFlip() { $('flipNote').textContent = state.flip ? '지금: 반전됨 (도면 원래 방향). 놓아 둔 가구·메모도 같이 옮겨져요.' : '지금: 처음 방향 (도면을 좌우로 뒤집은 배치). 놓아 둔 가구·메모도 같이 옮겨져요.'; }
+function flipAll() {
+  const W = PW();
+  state.plans.forEach(p => p.items.forEach(it => { it.x = W - it.x - ew(it); if (it.rot & 1) it.rot ^= 2; clamp(it); }));   // 왼쪽을 보던 가구는 오른쪽을 보게 (90° ↔ 270°)
+  state.pins.forEach(q => { q.x = W - q.x; });
+  mirrorPlan(); applyMeas(); state.flip = !!PLAN.flipped;
+  cam.tx = W - cam.tx; cam.px = W - cam.px; cam.yaw = -cam.yaw; cam.wyaw = -cam.wyaw;
+  view = null; meas = null; save(); renderFlip(); render(); touch3d();
+}
+$('flipBtn').onclick = flipAll;
+$('exp').onclick = () => { $('ioBox').classList.remove('hide'); $('io').value = JSON.stringify({ plan: PLAN.id, flip: !!state.flip, k: K(), ceil: state.ceil, meas: state.meas, look: state.look, opts: state.opts, plans: state.plans, pi: state.pi, pins: state.pins, mine: state.mine, hideSell: !!state.hideSell }); $('io').select(); };
 $('imp').onclick = () => { $('ioBox').classList.remove('hide'); $('io').value = ''; $('io').placeholder = '받은 내용을 여기에 붙여 넣으세요'; $('io').focus(); };
 $('ioClose').onclick = () => $('ioBox').classList.add('hide');
 $('ioCopy').onclick = () => { $('io').select(); try { navigator.clipboard.writeText($('io').value); } catch (e) { document.execCommand('copy'); } };
@@ -1116,7 +1145,8 @@ $('ioLoad').onclick = () => {
     if (d.ceil >= 2000 && d.ceil <= 3000) state.ceil = d.ceil; else delete state.ceil;
     state.meas = {}; if (d.meas && typeof d.meas === 'object') MEAS.forEach(q => { if (isFinite(d.meas[q[0]]) && q[0] !== 'ceil') state.meas[q[0]] = +d.meas[q[0]]; });
     state.look = {}; if (d.look && typeof d.look === 'object') ['floor', 'tile', 'wall'].forEach(k => { if (typeof d.look[k] === 'string') state.look[k] = d.look[k]; });
-    applyMeas(); renderMeas(); fillLook();
+    state.flip = !!d.flip; if (state.flip !== !!PLAN.flipped) mirrorPlan();   // 불러온 가구 좌표는 그 평면 방향 기준
+    applyMeas(); renderMeas(); fillLook(); renderFlip();
     selId = null; selPin = null; view = null; save(); renderMine(); renderPins(); render(); $('ioBox').classList.add('hide');
   } catch (e) { note('내용을 읽을 수 없어요. 내보내기로 만든 글자를 그대로 붙여 넣었는지 확인해 주세요.'); }
 };
@@ -1635,8 +1665,8 @@ function setMode(mo) {
   if (mo !== '2d' && !glInit()) { note('이 기기(브라우저)에서는 3D를 켤 수 없어요. 평면(2D)은 그대로 쓸 수 있어요.'); mo = '2d'; }
   mode = mo; tool = null; meas = null; $('zMeas').classList.remove('on'); $('pinAdd').classList.remove('on');
   const k = K();
-  if (!cam.init) { cam.init = true; cam.tx = PW() / 2; cam.tz = PH() / 2 + 400; cam.px = 5620 * k; cam.pz = 5000 * k; }
-  if (!okPos(cam.px, cam.pz)) { cam.px = 5620 * k; cam.pz = 5000 * k; }
+  if (!cam.init) { cam.init = true; cam.tx = PW() / 2; cam.tz = PH() / 2 + 400; cam.px = livingCX() * k; cam.pz = 5000 * k; }
+  if (!okPos(cam.px, cam.pz)) { cam.px = livingCX() * k; cam.pz = 5000 * k; }
   $('m2d').classList.toggle('on', mo === '2d'); $('mOrbit').classList.toggle('on', mo === 'orbit'); $('mWalk').classList.toggle('on', mo === 'walk');
   svg.classList.toggle('hide', mo !== '2d'); $('zoomBox').classList.toggle('hide', mo !== '2d');
   $('gl').classList.toggle('hide', mo === '2d'); $('bar3').classList.toggle('hide', mo === '2d');
@@ -1668,7 +1698,9 @@ fillLook();
 $('warnText').textContent = PLAN.note;
 PLAN.assume.forEach(t => { const li = document.createElement('li'); li.textContent = t; $('assume').appendChild(li); });
 $('ver').textContent = '· 일부 치수는 가정값 (집 정보 탭)';
+state.flip = !!state.flip; if (state.flip) mirrorPlan();   // 반전해 둔 채 저장했으면 평면도 뒤집어서 연다
 applyMeas();
+renderFlip();
 renderMine();
 renderPins();
 renderMeas();
