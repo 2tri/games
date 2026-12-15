@@ -2,7 +2,7 @@
 // 인터넷이 있으면 새 파일을 먼저 받아오고(3초 안에), 없으면 저장해 둔 것을 씁니다.
 // 글꼴(Google Fonts)은 한 번 받으면 저장해 두고 그다음부터 저장본을 씁니다.
 // 파일을 고친 뒤에는 VERSION 을 바꿔야 옛 캐시가 지워집니다.
-const VERSION = 'menu-2026-12-12a';
+const VERSION = 'menu-2026-12-15a';
 const FILES = ['./', './index.html', './manifest.json', './icon-180.png', './icon-192.png', './icon-512.png'];
 const FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
 

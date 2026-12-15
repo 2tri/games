@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>배달 메뉴 돌림판</title>
-<meta name="claude:search" content="저녁 배달 메뉴를 정하는 돌림판. 종류, 상황, 맵기, 주식, 국물, 가격대, 최근 먹은 것 빼기 같은 조건을 고르면 맞는 메뉴로 빨간 바탕 위 알록달록한 룰렛이 채워지고, 가운데를 눌러 돌린다. 종류부터 고르는 2단계 돌림판, 직접 입력 돌림판, 두 메뉴 중 고르는 메뉴 월드컵, 먹은 기록과 통계, 내 메뉴 추가가 있다. 룰렛, wheel of names, food picker, 메뉴 추천기, 오늘 뭐 먹지.">
+<meta name="claude:search" content="저녁 배달 메뉴를 정하는 돌림판. 종류, 상황, 맵기, 주식, 국물, 가격대, 최근 먹은 것 빼기 같은 조건을 고르면 맞는 메뉴로 빨간 바탕 위 알록달록한 룰렛이 채워지고, 가운데를 눌러 돌린다. 종류부터 고르는 2단계 돌림판, 직접 입력 돌림판, 두 메뉴 중 고르는 메뉴 월드컵, 먹은 기록과 통계, 내 메뉴 추가가 있다. 배달앱 주문 기록으로 만든 단골 목록 파일을 불러오면 자주 시킨 가게와 늘 시키던 메뉴로 돌리는 내 단골 돌림판(단골, 오랜만에, 한 번 가 본 곳)도 있다. 룰렛, wheel of names, food picker, 메뉴 추천기, 오늘 뭐 먹지.">
 <meta name="theme-color" content="#E23B26">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
@@ -31,9 +31,10 @@ h1{font:400 clamp(32px,8.5vw,44px)/1.05 var(--d);margin:0}
 .band{background:var(--band) radial-gradient(circle at 50% 60%,rgba(255,214,150,.30),transparent 62%);color:#fff;padding:calc(16px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) 22px max(16px,env(safe-area-inset-left,0px))}
 .band>*{max-width:760px;margin-left:auto;margin-right:auto}
 .bp{margin-top:6px;margin-bottom:0;color:#FFE6DF;font-size:15px}
-.mode{display:flex;gap:4px;background:rgba(0,0,0,.2);border-radius:999px;padding:4px;margin-top:12px;max-width:420px;margin-left:0}
-.mode button{flex:1;border:0;background:none;color:#fff;padding:8px 6px;border-radius:999px;font-weight:700;min-height:44px}
+.mode{display:flex;gap:4px;background:rgba(0,0,0,.2);border-radius:999px;padding:4px;margin-top:12px;max-width:480px;margin-left:0}
+.mode button{flex:1;border:0;background:none;color:#fff;padding:8px 4px;border-radius:999px;font-weight:700;min-height:44px;white-space:nowrap}
 .mode button[aria-pressed=true]{background:#fff;color:var(--red)}
+@media(max-width:374px){.mode button{font-size:14px;padding:8px 2px;letter-spacing:-.02em}}
 .stage{display:grid;justify-items:center;gap:10px;margin-top:22px}
 .wheel{position:relative;width:min(86vw,460px,56vh);aspect-ratio:1/1}
 #wc{width:100%;height:100%;display:block;border-radius:50%;box-shadow:0 16px 30px rgba(70,8,0,.38)}
@@ -149,6 +150,20 @@ h4{margin:16px 0 0;font-size:14px;color:var(--mut)}
   #v-wheel .panel{margin:0;padding-top:12px}
   .wheel{width:min(40vw,540px,58vh)}
 }
+.usual{margin:16px auto 0;text-align:left;max-width:380px;background:var(--soft);border-radius:16px;padding:12px 14px}
+.usual>p{margin:0 0 4px;font-size:13px;color:var(--mut);font-weight:700}
+.usual ol{margin:0;padding:0;list-style:none}
+.usual li{display:flex;gap:10px;align-items:baseline;padding:6px 0;border-top:1px solid var(--line);font-size:15px;line-height:1.35}
+.usual li:first-child{border-top:0}
+.usual li span{flex:1}
+.usual li em{font-style:normal;color:var(--mut);font-size:13px;flex:none}
+.usual .note{margin:8px 0 0;font-size:13px}
+.res h2.long{font-size:clamp(25px,7vw,34px)}
+.vh{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden;pointer-events:none}
+.filebtn{display:flex;align-items:center;justify-content:center;position:relative}
+.filebtn:focus-within{outline:3px solid var(--mus);outline-offset:2px}
+details.imp summary{cursor:pointer;color:var(--acc);font-weight:700;font-size:14px;padding:10px 0;min-height:44px}
+pre.fmt{white-space:pre-wrap;word-break:break-all;background:var(--soft);border-radius:12px;padding:10px 12px;font-size:12px;margin:8px 0 0}
 @media(prefers-reduced-motion:reduce){#pin.tk{animation:none}#toast{transition:none}}
 </style>
 </head>
@@ -158,7 +173,7 @@ h4{margin:16px 0 0;font-size:14px;color:var(--mut)}
   <div class="band">
     <h1>오늘 뭐 시켜먹지</h1>
     <div class="mode" role="group" aria-label="돌림판 방식">
-      <button data-mode="rec">조건 추천</button><button data-mode="two">2단계</button><button data-mode="free">직접 입력</button>
+      <button data-mode="rec">조건 추천</button><button data-mode="two">2단계</button><button data-mode="free">직접 입력</button><button data-mode="store">내 단골</button>
     </div>
     <div class="stage">
       <div class="wheel">
@@ -370,11 +385,14 @@ const PRE=[['배달 4대장',['치킨','피자','족발','중국집']],['한·�
 
 // ---------- 저장 ----------
 const KEY='menu:v1';
-const DEF={mode:'rec',f:{cats:CATS.map(c=>c[0]),sp:'any',b:[],so:'any',pr:[],sit:'',rc:0,fb:true},slots:8,fav:[],block:[],custom:[],hist:[],free:['치킨','피자','족발','중국집','분식','햄버거'],snd:true,vib:true};
+const DEF={mode:'rec',f:{cats:CATS.map(c=>c[0]),sp:'any',b:[],so:'any',pr:[],sit:'',rc:0,fb:true},slots:8,fav:[],block:[],custom:[],hist:[],free:['치킨','피자','족발','중국집','분식','햄버거'],snd:true,vib:true,
+  st:{name:'',asof:'',list:[]},sf:{g:'reg',cx:['cafe'],rc:0,w:true}};
 let S;
 function load(){let o=null;try{o=JSON.parse(localStorage.getItem(KEY))}catch(e){}
   S=Object.assign(clone(DEF),o&&typeof o==='object'?o:{});S.f=Object.assign(clone(DEF.f),S.f||{});
-  ['fav','block','custom','hist','free'].forEach(k=>{if(!Array.isArray(S[k]))S[k]=clone(DEF[k])})}
+  ['fav','block','custom','hist','free'].forEach(k=>{if(!Array.isArray(S[k]))S[k]=clone(DEF[k])});
+  if(!S.st||!Array.isArray(S.st.list))S.st=clone(DEF.st);
+  S.sf=Object.assign(clone(DEF.sf),S.sf&&typeof S.sf==='object'?S.sf:{});if(!Array.isArray(S.sf.cx))S.sf.cx=[]}
 load();
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const toggle=(a,v)=>{const i=a.indexOf(v);i<0?a.push(v):a.splice(i,1)};
@@ -407,10 +425,53 @@ function activeText(){
 }
 const desc=m=>[CAT[m.c]?.n,m.b,SPICY[m.sp],'₩'.repeat(m.pr),m.so?'국물':''].filter(Boolean).join(' · ')+(m.t?' · '+[...m.t].map(k=>TAGN[k]).filter(Boolean).join(', '):'');
 
+// ---------- 내 단골 ----------
+// 배달앱 주문 기록으로 만든 목록(JSON)을 불러와 이 기기에만 저장한다. 가게마다 n 이름, s 지점(지도 검색용),
+// c 종류, k 주문 횟수, d 마지막 주문일, m [메뉴, 횟수], x 같이 시킨 곁들이.
+const XCAT={bar:{n:'술안주',e:'🍺'},cafe:{n:'카페·디저트',e:'🍰'}};
+const cinfo=c=>CAT[c]||XCAT[c]||{n:'기타',e:'🍽️'};
+const short=s=>{let t=String(s).replace(/™/g,'');for(let i=0;i<3;i++){const u=t.replace(/^\s*(\[\[?[^\]]*\]\]?|\([^)]*\)|new\))\s*/i,'');if(!u.trim())break;t=u}
+  t=t.replace(/\s*\([^)]*\)\s*$/,'').trim()||t.trim();const a=[...t];return a.length>11?a.slice(0,10).join('')+'…':t};
+const DAY=864e5, LONG=60;
+const parseD=s=>{const [y,m,d]=String(s).split('-').map(Number);return y?new Date(y,m-1,d).getTime():0};
+function lastT(x){let t=parseD(x.d);const id='st:'+x.n;for(const h of S.hist)if(h.id===id){t=Math.max(t,h.t);break}return t}
+const ago=t=>t?Math.max(0,Math.floor((Date.now()-t)/DAY)):null;
+const agoText=a=>a==null?'':a===0?'오늘':a===1?'어제':a<60?`${a}일 전`:`${Math.round(a/30)}달 전`;
+const SG=[['reg','단골',x=>x.k>=2,'2번 이상 시킨 곳'],['long','오랜만에',x=>x.k>=2&&ago(lastT(x))>=LONG,`2번 이상 시켰는데 ${LONG}일 넘게 안 시킨 곳`],['once','한 번 가 본 곳',x=>x.k===1,'한 번만 시킨 곳 · 다시 가 볼지 정하기'],['all','전체',()=>true,'목록의 모든 가게']];
+function normStores(o){
+  if(!o||typeof o!=='object'||!Array.isArray(o.stores))throw 0;
+  const seen=new Set(),pair=a=>Array.isArray(a)&&a[0]!=null&&String(a[0]).trim();
+  const list=o.stores.filter(x=>x&&typeof x.n==='string'&&x.n.trim()).map(x=>({n:x.n.trim().slice(0,30),s:String(x.s||x.n).trim().slice(0,40),c:String(x.c||''),k:Math.max(1,Math.floor(+x.k)||1),
+    d:/^\d{4}-\d{2}-\d{2}$/.test(x.d)?x.d:'',m:(Array.isArray(x.m)?x.m:[]).filter(pair).slice(0,8).map(a=>[String(a[0]).trim().slice(0,60),Math.max(1,Math.floor(+a[1])||1)]),
+    x:(Array.isArray(x.x)?x.x:[]).filter(v=>typeof v==='string'&&v.trim()).slice(0,5).map(v=>v.trim().slice(0,40))})).filter(x=>!seen.has(x.n)&&seen.add(x.n));
+  if(!list.length)throw 0;
+  return{name:String(o.name||'단골 목록').slice(0,30),asof:/^\d{4}-\d{2}-\d{2}$/.test(o.asof)?o.asof:'',list};
+}
+const sItem=x=>({id:'st:'+x.n,n:x.n,w:short(x.n),e:cinfo(x.c).e,c:x.c,st:x});
+function spool(){
+  const g=SG.find(x=>x[0]===S.sf.g)||SG[0],cut=S.sf.rc?Date.now()-S.sf.rc*DAY:0;
+  return S.st.list.filter(x=>!S.block.includes('st:'+x.n)&&!S.sf.cx.includes(x.c)&&g[2](x)&&!(cut&&lastT(x)>=cut)).map(sItem);
+}
+const stCats=()=>{const c={};S.st.list.forEach(x=>c[x.c]=(c[x.c]||0)+1);return Object.entries(c).sort((a,b)=>b[1]-a[1])};
+const md=s=>{const t=parseD(s);if(!t)return'';const d=new Date(t);return`${d.getMonth()+1}월 ${d.getDate()}일`};
+const stSrc=()=>S.st.name+(S.st.asof?` · ${md(S.st.asof)}까지`:'');
+function stText(){
+  if(!S.st.list.length)return'';const g=SG.find(x=>x[0]===S.sf.g)||SG[0],a=[g[1]];
+  const cx=S.sf.cx.filter(c=>S.st.list.some(x=>x.c===c));if(cx.length)a.push(cx.length<=2?cx.map(c=>cinfo(c).n).join('·')+' 빼고':`종류 ${cx.length}개 빼고`);
+  if(S.sf.rc)a.push(`최근 ${S.sf.rc}일 먹은 곳 빼기`);
+  return a.join(' · ')+' · '+stSrc();
+}
+
 // ---------- 돌림판 ----------
-let W={kind:'menu',items:[],total:0}, two={step:1,cat:null}, rot=0, spinning=false, cur=null, dirty=false;
+let W={kind:'menu',items:[],total:0}, two={step:1,cat:null}, sm=null, rot=0, spinning=false, cur=null, dirty=false;
 const cv=$('#wc'), ctx=cv.getContext('2d');
 function build(){
+  if(S.mode==='store'){
+    if(sm){const x=S.st.list.find(y=>y.n===sm.n);sm=x&&x.m.length>1?x:null}
+    if(sm)W={kind:'smenu',items:shuffle(sm.m.map(([n,k],i)=>({id:`sm:${i}:${n}`,n,w:short(n),e:'',c:sm.c,k,st:sm}))),total:sm.m.length};
+    else{const q=spool();W={kind:'store',items:shuffle(sample(q,Math.min(q.length,S.slots),x=>S.sf.w?Math.sqrt(x.st.k):1)),total:q.length}}
+    dirty=false;draw();meta();return;
+  }
   const p=pool();
   if(S.mode==='free'){W={kind:'free',items:S.free.map(n=>({id:'free:'+n,n,e:'',c:'free'})),total:S.free.length}}
   else if(S.mode==='two'&&two.step===2&&!p.some(m=>m.c===two.cat)){two={step:1,cat:null}}
@@ -433,7 +494,7 @@ function draw(){
   if(!n){
     ctx.beginPath();ctx.arc(0,0,r,0,TAU);ctx.fillStyle='#F3E9E1';ctx.fill();
     ctx.fillStyle='#8A7B72';ctx.textAlign='center';ctx.font=`${r*0.1}px ${DISP}`;
-    ctx.fillText(S.mode==='free'?'아래에서 추가해 주세요':'조건에 맞는 메뉴가 없어요',0,-r*0.55,r*1.5);
+    ctx.fillText(S.mode==='free'?'아래에서 추가해 주세요':S.mode==='store'?(S.st.list.length?'조건에 맞는 가게가 없어요':'아래에서 단골 목록을 불러와 주세요'):'조건에 맞는 메뉴가 없어요',0,-r*0.55,r*1.5);
   }
   const seg=TAU/Math.max(n,1), sw=Math.sin(Math.min(seg,3)/2);
   for(let i=0;i<n;i++){
@@ -444,11 +505,11 @@ function draw(){
     // 멈춰 있을 때 읽기 쉽게: 화면 왼쪽에 오는 칸은 글자를 뒤집고, 그림은 늘 똑바로
     const ca=a0+seg/2, sa=ca+rot, flip=Math.cos(sa)<0;
     ctx.save();ctx.rotate(ca);
-    const outer=m.e?r*0.72:r*0.9, inner=r*0.33, len=Math.max([...m.n].length,1);
+    const lb=m.w||m.n, outer=m.e?r*0.72:r*0.9, inner=r*0.33, len=Math.max([...lb].length,1);
     const fs=Math.min(r*0.13,(outer-inner)/len*1.08,2*r*0.55*sw*0.8);
     ctx.fillStyle=fg;ctx.font=`${fs}px ${DISP}`;
-    if(flip){ctx.save();ctx.rotate(Math.PI);ctx.textAlign='left';ctx.fillText(m.n,-outer,fs*0.05,outer-inner);ctx.restore()}
-    else{ctx.textAlign='right';ctx.fillText(m.n,outer,fs*0.05,outer-inner)}
+    if(flip){ctx.save();ctx.rotate(Math.PI);ctx.textAlign='left';ctx.fillText(lb,-outer,fs*0.05,outer-inner);ctx.restore()}
+    else{ctx.textAlign='right';ctx.fillText(lb,outer,fs*0.05,outer-inner)}
     if(m.e){
       const es=Math.min(r*0.15,2*r*0.85*sw*0.62);
       ctx.save();ctx.translate(r*0.85,0);ctx.rotate(-sa);ctx.textAlign='center';ctx.font=`${es}px ${EMO}`;ctx.fillText(m.e,0,es*0.05);ctx.restore();
@@ -461,13 +522,15 @@ function draw(){
 function meta(){
   const n=W.items.length;let h='';
   if(W.kind==='free')h=`<span>직접 입력 ${n}칸</span>`;
+  else if(W.kind==='smenu')h=`<span class=st><b>${esc(sm?.n||'')}</b> 메뉴 ${n}개</span><button class=ghost data-w=sback>가게 다시</button>`;
+  else if(W.kind==='store')h=!S.st.list.length?`<span>단골 목록이 아직 없어요</span>`:W.total?`<span>${esc((SG.find(x=>x[0]===S.sf.g)||SG[0])[1])} ${W.total}곳 중 ${n}칸</span>`+(W.total>n?`<button class=ghost data-w=shuf>다시 섞기</button>`:''):`<span>조건에 맞는 가게가 없어요</span><button class=ghost data-w=sreset>조건 초기화</button>`;
   else if(W.kind==='cat')h=n?`<span class=st><b>1 종류</b> → 2 메뉴</span><span>먼저 종류 ${n}개 중에서</span>`:`<span>조건에 맞는 메뉴가 없어요</span><button class=ghost data-w=reset>조건 초기화</button>`;
   else{
     if(S.mode==='two')h=`<span class=st>1 종류 → <b>2 메뉴</b></span><button class=ghost data-w=back>종류 다시</button>`;
     h+=W.total?`<span>${S.mode==='two'?esc(CAT[two.cat]?.n||'')+' ':'조건에 맞는 '}${W.total}개 중 ${n}칸</span>`+(W.total>n?`<button class=ghost data-w=shuf>다시 섞기</button>`:''):`<span>조건에 맞는 메뉴가 없어요</span><button class=ghost data-w=reset>조건 초기화</button>`;
   }
   $('#meta').innerHTML=h;
-  $('#act').textContent=S.mode==='free'?'':activeText();
+  $('#act').textContent=S.mode==='free'?'':S.mode==='store'?stText():activeText();
 }
 const idxAt=r=>{const n=W.items.length;return Math.floor(mod(-r,TAU)/(TAU/n))%n};
 function spin(){
@@ -519,7 +582,17 @@ const scrim=$('#scrim'),sheet=$('#sheet');
 function openSheet(){scrim.classList.add('on');sheet.scrollTop=0;sheet.focus({preventScroll:true})}
 function closeSheet(){scrim.classList.remove('on')}
 function done(m){ding();confetti();showResult(m)}
+function showStore(m){
+  const x=m.st,a=ago(lastT(x)),ci=cinfo(x.c),isM=W.kind==='smenu',nm=isM?short(m.n):m.n;
+  const tags=(isM?[`${m.k}번 시킴`,`가게 주문 ${x.k}번`]:[ci.n,`${x.k}번 주문`,a==null?'':a===0?'오늘 먹음':`마지막 ${agoText(a)}`]).filter(Boolean).map(t=>`<span class=tag>${esc(t)}</span>`).join('');
+  const usual=!isM&&x.m.length?`<div class=usual><p>늘 시키던 메뉴</p><ol>${x.m.slice(0,5).map(([n,k])=>`<li><span>${esc(n)}</span><em>${k}번</em></li>`).join('')}</ol>${x.x.length?`<p class=note>같이 시킨 것 · ${x.x.map(esc).join(', ')}</p>`:''}</div>`:'';
+  sheet.innerHTML=`<button class=x data-x=close aria-label=닫기>×</button><div class=res><div class=em>${esc(ci.e)}</div><p class=lab>${isM?esc(x.n)+'에서 오늘은':'오늘은 이 가게'}</p><h2 id=rt${[...m.n].length>9?' class=long':''}>${esc(isM?m.n:nm)}</h2><div class=tags>${tags}</div>${usual}
+  <div class=acts><button class="btn p" data-a=eat>이걸로 결정!</button>${!isM&&x.m.length>1?`<button class="btn s" data-a=smenu>이 가게 메뉴도 돌리기</button>`:''}<div class=acts2><button class="btn s" data-a=again>다시 돌리기</button><button class="btn s" data-a=drop>이거 빼고 다시</button></div></div>
+  <div class=mini><button data-a=copy>가게 이름 복사</button><a href="https://map.naver.com/p/search/${encodeURIComponent(x.s||x.n)}" target=_blank rel=noopener>지도에서 찾기</a>${isM?'':`<button data-a=block>다시 안 나오게</button>`}</div></div>`;
+  openSheet();
+}
 function showResult(m){
+  if(W.kind==='store'||W.kind==='smenu'){cur=m;showStore(m);return}
   cur=m;const isCat=W.kind==='cat',isFree=W.kind==='free';
   const tags=isCat?`<span class=tag>조건에 맞는 메뉴 ${m.cnt}개</span>`:isFree?'':[CAT[m.c]?.n,m.b,SPICY[m.sp],PRN[m.pr],m.so?'국물':'',...[...m.t].map(k=>TAGN[k])].filter(Boolean).map(x=>`<span class=tag>${esc(x)}</span>`).join('');
   sheet.innerHTML=`<button class=x data-x=close aria-label=닫기>×</button><div class=res>${m.e?`<div class=em>${esc(m.e)}</div>`:''}<p class=lab>${isCat?'오늘은 이 종류':'오늘의 메뉴'}</p><h2 id=rt>${esc(m.n)}</h2><div class=tags>${tags}</div>
@@ -528,9 +601,18 @@ function showResult(m){
   ${isCat?'':`<div class=mini><button data-a=copy>이름 복사</button><a href="https://map.naver.com/p/search/${encodeURIComponent(m.n)}" target=_blank rel=noopener>지도에서 찾기</a>${isFree?'':`<button data-a=fav>${S.fav.includes(m.id)?'★ 즐겨찾기 해제':'☆ 즐겨찾기'}</button><button data-a=block>다시 안 나오게</button>`}</div>`}</div>`;
   openSheet();
 }
-function record(m,s){S.hist.unshift({id:m.id,n:m.n,e:m.e||'',c:m.c,t:Date.now(),s});if(S.hist.length>1000)S.hist.length=1000;save()}
+function record(m,s,d){const h={id:m.id,n:m.n,e:m.e||'',c:m.c,t:Date.now(),s};if(d)h.d=d;S.hist.unshift(h);if(S.hist.length>1000)S.hist.length=1000;save()}
 function resultAct(a,b){
   const m=cur;if(!m)return;
+  if(m.st&&(a==='eat'||a==='smenu'||a==='copy'||a==='cupeat'||a==='block')){
+    const x=m.st,isM=m.id.startsWith('sm:');
+    if(a==='copy'){copy(x.n,`「${x.n}」 복사했어요`);return}
+    if(a==='block'){if(!S.block.includes(m.id))S.block.push(m.id);save();closeSheet();build();renderPanel();toast('숨겼어요 · 아래 「목록 보기」에서 되돌릴 수 있어요');return}
+    if(a==='smenu'){sm=x;closeSheet();build();toast(`${x.n} 메뉴로 바꿨어요 · 가운데를 눌러 돌려요`);return}
+    record(isM?sItem(x):m,a==='cupeat'?'cup':'store',isM?m.n:'');sm=null;closeSheet();toast('기록했어요. 맛있게 드세요!');
+    if(a==='cupeat'){cup=null;renderCup();dirty=true}else build();
+    return;
+  }
   if(a==='eat'){record(m,W.kind==='free'?'free':'wheel');closeSheet();toast('기록했어요. 맛있게 드세요!');if(S.mode==='two'){two={step:1,cat:null};build()}else if(S.f.rc&&S.mode==='rec')build()}
   else if(a==='again'){closeSheet();setTimeout(spin,250)}
   else if(a==='drop'){W.items=W.items.filter(x=>x.id!==m.id);draw();meta();closeSheet();if(W.items.length>1)setTimeout(spin,300)}
@@ -554,6 +636,26 @@ function renderPanel(){
     return;
   }
   const seg=(k,o,v)=>o.map(([x,l])=>chip(String(x)===String(v),`data-k=${k} data-v=${x}`,l)).join('');
+  if(S.mode==='store'){
+    const imp=`<label class="btn p wide filebtn">목록 파일 고르기 (.json)<input type=file id=sfile class=vh accept=".json,application/json,text/plain"></label>
+    <textarea id=simp rows=3 placeholder="또는 파일 내용을 통째로 여기 붙여넣기" aria-label="단골 목록 글자"></textarea><button class="btn s wide" style="margin-top:8px" data-k=simp>붙여넣은 목록 불러오기</button>
+    <details class=imp><summary>목록 파일 모양 보기</summary><pre class=fmt>{"v":1,"kind":"stores","name":"배달 주문 2026","asof":"2026-12-13",
+ "stores":[{"n":"동네치킨","s":"동네치킨 OO점","c":"chk","k":5,"d":"2026-11-30",
+  "m":[["후라이드",4],["양념반반",1]],"x":["콜라"]}]}</pre><p class=note>n 가게 이름 · s 지점(지도 검색) · c 종류(${CATS.map(c=>c[0]).join(', ')}, bar, cafe) · k 주문 횟수 · d 마지막 주문일 · m 메뉴와 횟수 · x 같이 시킨 것</p></details>`;
+    if(!S.st.list.length){
+      p.innerHTML=`<div class=row><h3>내 단골 돌림판</h3><p class=note style="margin-top:0">배달앱 주문 기록으로 만든 <b>단골 목록 파일</b>을 불러오면, 자주 시킨 가게와 그 가게에서 늘 시키던 메뉴로 돌림판을 채워요. 목록은 이 기기에만 저장돼요.</p></div><div class=row>${imp}</div>`;
+      return;
+    }
+    const L=S.st.list,cats=stCats(),hid=L.filter(x=>S.block.includes('st:'+x.n)).length,g=SG.find(x=>x[0]===S.sf.g)||SG[0];
+    p.innerHTML=`<div class=row><h3>어떤 가게에서 <small>${esc(g[3])}</small></h3><div class=chips>${SG.map(([k,l,fn])=>chip(S.sf.g===k,`data-k=sg data-v=${k}`,`${l} ${L.filter(fn).length}`)).join('')}</div></div>
+    <div class=row><h3>종류 <span><button class=lnk data-k=scall>전체 선택</button> <button class=lnk data-k=scnone>모두 해제</button></span></h3><div class=chips>${cats.map(([c,k])=>chip(!S.sf.cx.includes(c),`data-k=scx data-v=${esc(c)}`,`${cinfo(c).e} ${esc(cinfo(c).n)} ${k}`)).join('')}</div></div>
+    <div class=row><h3>최근 먹은 곳 빼기 <small>목록의 마지막 주문일 + 기록 탭</small></h3><div class=chips>${seg('src',[[0,'안 함'],[3,'3일'],[7,'7일'],[14,'14일']],S.sf.rc)}</div></div>
+    <div class=row><h3>많이 시킨 곳 더 자주 <small>켜면 횟수가 많을수록 칸에 잘 올라옴</small></h3><div class=chips>${seg('sw',[[1,'켬'],[0,'끔']],S.sf.w?1:0)}</div></div>
+    <div class=row><h3>칸 수</h3><div class=chips>${seg('slots',[[6,'6칸'],[8,'8칸'],[12,'12칸'],[16,'16칸'],[24,'24칸']],S.slots)}</div></div>
+    <div class=row><h3>단골 목록 <small>${esc(stSrc())} · ${L.length}곳${hid?` · 숨김 ${hid}`:''}</small></h3><div class=acts2><button class="btn s" data-k=slist>목록 보기</button><button class="btn s danger" data-k=sclr>목록 지우기</button></div>
+    <details class=imp><summary>새 목록으로 바꾸기</summary>${imp}</details></div>`;
+    return;
+  }
   const multi=(k,o,arr)=>o.map(([x,l])=>chip(arr.includes(x),`data-k=${k} data-v=${x}`,l)).join('');
   p.innerHTML=`<div class=row><h3>종류 <span><button class=lnk data-k=catall>전체 선택</button> <button class=lnk data-k=catnone>모두 해제</button></span></h3><div class=chips>${CATS.map(([id,n,e])=>chip(f.cats.includes(id),`data-k=cat data-v=${id}`,`${e} ${n}`)).join('')}</div></div>
   <div class=row><h3>상황 <small>하나만 · 다시 누르면 해제</small></h3><div class=chips>${TAGS.map(([k,l])=>chip(f.sit===k,`data-k=sit data-v=${k}`,l)).join('')}</div></div>
@@ -587,9 +689,33 @@ $('#panel').addEventListener('click',e=>{
   else if(k==='fpre')S.free=PRE[+v][1].slice();
   else if(k==='fpool'){const p=sample(pool(),8,()=>1).map(m=>m.n);if(!p.length){toast('추천 조건에 맞는 메뉴가 없어요');return}S.free=p}
   else if(k==='fclr')S.free=[];
+  else if(k==='sg')S.sf.g=v;
+  else if(k==='scx')toggle(S.sf.cx,v);
+  else if(k==='scall')S.sf.cx=[];
+  else if(k==='scnone')S.sf.cx=stCats().map(c=>c[0]);
+  else if(k==='src')S.sf.rc=+v;
+  else if(k==='sw')S.sf.w=v==='1';
+  else if(k==='simp'){importStores($('#simp').value);return}
+  else if(k==='slist'){openStores();return}
+  else if(k==='sclr'){twoTap(b,'한 번 더 누르면 지워요',()=>{S.st=clone(DEF.st);sm=null;save();build();renderPanel();toast('단골 목록을 지웠어요')});return}
   else return;
   save();build();renderPanel();
 });
+function importStores(txt){
+  let r;try{r=normStores(JSON.parse(String(txt||'').trim()))}catch(e){toast('단골 목록 글자가 올바르지 않아요');return}
+  S.st=r;S.sf.g=r.list.some(x=>x.k>=2)?'reg':'all';sm=null;save();build();renderPanel();toast(`단골 ${r.list.length}곳을 불러왔어요`);
+}
+$('#panel').addEventListener('change',e=>{
+  if(e.target.id!=='sfile')return;const f=e.target.files&&e.target.files[0];e.target.value='';if(!f)return;
+  if(f.size>2e6){toast('파일이 너무 커요 (2MB까지)');return}
+  const rd=new FileReader();rd.onload=()=>importStores(rd.result);rd.onerror=()=>toast('파일을 읽지 못했어요');rd.readAsText(f,'utf-8');
+});
+function openStores(){
+  const L=S.st.list.slice().sort((a,b)=>b.k-a.k||lastT(b)-lastT(a));
+  sheet.innerHTML=`<button class=x data-x=close aria-label=닫기>×</button><h2 class=fh id=rt>단골 목록</h2><p class=note>${esc(stSrc())} · ${L.length}곳 · 숨긴 가게는 돌림판에 안 나와요</p>
+  <ul class=ml>${L.map(x=>{const id='st:'+x.n,hid=S.block.includes(id);return`<li class="${hid?'hid':''}"><span class=e>${esc(cinfo(x.c).e)}</span><div class=mi><b>${esc(x.n)}</b><small>${x.k}번 · ${esc(agoText(ago(lastT(x))))}${x.m[0]?' · '+esc(short(x.m[0][0])):''}</small></div><button class=ic2 data-s=hide data-v="${esc(id)}" aria-pressed=${hid}>${hid?'보이기':'숨기기'}</button></li>`}).join('')}</ul>`;
+  openSheet();
+}
 $('#panel').addEventListener('submit',e=>{
   e.preventDefault();const i=$('#fi'),v=i.value.trim();
   if(!v)return;if(S.free.includes(v)){toast('이미 있어요');return}if(S.free.length>=30){toast('최대 30개까지예요');return}
@@ -598,24 +724,28 @@ $('#panel').addEventListener('submit',e=>{
 $('#meta').addEventListener('click',e=>{
   const b=e.target.closest('[data-w]');if(!b||spinning)return;const w=b.dataset.w;
   if(w==='back')two={step:1,cat:null};
+  else if(w==='sback')sm=null;
   else if(w==='reset'){S.f=clone(DEF.f);save();renderPanel()}
+  else if(w==='sreset'){S.sf=clone(DEF.sf);save();renderPanel()}
   build();
 });
 document.querySelector('.mode').addEventListener('click',e=>{
   const b=e.target.closest('[data-mode]');if(!b||spinning)return;
-  S.mode=b.dataset.mode;two={step:1,cat:null};save();syncMode();build();renderPanel();
+  S.mode=b.dataset.mode;two={step:1,cat:null};sm=null;save();syncMode();build();renderPanel();
 });
 $('#hub').addEventListener('click',spin);
 
 // ---------- 월드컵 ----------
 let cup=null;
-const ccard=(m,v)=>`<button class=card data-c=pick data-v=${v}><span class=em>${esc(m.e||'🍽️')}</span><b>${esc(m.n)}</b><small>${esc([CAT[m.c]?.n,m.sp?SPICY[m.sp]:'',PRN[m.pr]].filter(Boolean).join(' · '))}</small></button>`;
+const ccard=(m,v)=>`<button class=card data-c=pick data-v=${v}><span class=em>${esc(m.e||'🍽️')}</span><b>${esc(m.n)}</b><small>${esc((m.st?[cinfo(m.c).n,m.st.k+'번 주문']:[CAT[m.c]?.n,m.sp?SPICY[m.sp]:'',PRN[m.pr]]).filter(Boolean).join(' · '))}</small></button>`;
+const cpool=()=>S.mode==='store'?spool():pool();
 function renderCup(){
   const top=$('#cupbox'),low=$('#cuplow');
   if(!cup){
-    const p=pool(),sizes=[4,8,16,32].filter(s=>s<=p.length);
-    top.innerHTML=`<p class=bp>둘 중 더 끌리는 걸 계속 고르면 마지막 하나가 남아요.</p>`+(sizes.length?`<div class=sizes>${sizes.map(s=>`<button class=big data-c=start data-v=${s}>${s}강<small>${s-1}번 고르기</small></button>`).join('')}</div>`:`<p class=bp>지금 조건에 맞는 메뉴가 ${p.length}개라 월드컵을 열 수 없어요.</p>`);
-    low.innerHTML=`<div class=row><h3>후보 고르는 기준</h3><p class=note style="margin-top:0">돌림판 탭의 조건(종류·상황·맵기·국물·가격·최근 먹은 것 빼기)에 맞는 메뉴 ${p.length}개 중에서 무작위로 뽑아요.</p><p class=note>${esc(activeText())}</p></div>`;
+    const p=cpool(),sizes=[4,8,16,32].filter(s=>s<=p.length),isS=S.mode==='store';
+    top.innerHTML=`<p class=bp>둘 중 더 끌리는 걸 계속 고르면 마지막 하나가 남아요.</p>`+(sizes.length?`<div class=sizes>${sizes.map(s=>`<button class=big data-c=start data-v=${s}>${s}강<small>${s-1}번 고르기</small></button>`).join('')}</div>`:`<p class=bp>지금 조건에 맞는 ${isS?'가게가 '+p.length+'곳이라':'메뉴가 '+p.length+'개라'} 월드컵을 열 수 없어요.</p>`);
+    low.innerHTML=isS?`<div class=row><h3>후보 고르는 기준</h3><p class=note style="margin-top:0">돌림판 탭이 「내 단골」이라, 그 조건에 맞는 가게 ${p.length}곳 중에서 무작위로 뽑아요.</p><p class=note>${esc(stText())}</p></div>`
+      :`<div class=row><h3>후보 고르는 기준</h3><p class=note style="margin-top:0">돌림판 탭의 조건(종류·상황·맵기·국물·가격·최근 먹은 것 빼기)에 맞는 메뉴 ${p.length}개 중에서 무작위로 뽑아요.</p><p class=note>${esc(activeText())}</p></div>`;
     return;
   }
   if(cup.win){
@@ -632,7 +762,7 @@ function renderCup(){
 }
 $('#v-cup').addEventListener('click',e=>{
   const b=e.target.closest('[data-c]');if(!b)return;const c=b.dataset.c;
-  if(c==='start'){audioInit();cup={size:+b.dataset.v,round:shuffle(pool()).slice(0,+b.dataset.v),next:[],i:0,undo:[]}}
+  if(c==='start'){audioInit();cup={size:+b.dataset.v,round:shuffle(cpool()).slice(0,+b.dataset.v),next:[],i:0,undo:[]}}
   else if(c==='pick'&&cup&&!cup.win){
     cup.undo.push(JSON.stringify({round:cup.round,next:cup.next,i:cup.i}));
     cup.next.push(cup.round[cup.i+ +b.dataset.v]);cup.i+=2;blip(990,0.06,0.12);
@@ -669,10 +799,10 @@ function renderLog(){
   const hm=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
   let days='',lk='';
   h.slice(0,100).forEach(x=>{const k=dk(x.t);if(k!==lk){days+=(lk?'</ul>':'')+`<h4>${dl(x.t)}</h4><ul class=ml>`;lk=k}
-    days+=`<li><span class=e>${esc(x.e||'🍽️')}</span><div class=mi><b>${esc(x.n)}</b><small>${hm(x.t)} · ${esc(x.c==='free'?'직접 입력':CAT[x.c]?.n||'')}${x.s==='cup'?' · 월드컵':''}</small></div><button class=ic2 data-l=del data-v=${x.t}>지우기</button></li>`});
+    days+=`<li><span class=e>${esc(x.e||'🍽️')}</span><div class=mi><b>${esc(x.n)}</b><small>${hm(x.t)} · ${esc(x.c==='free'?'직접 입력':cinfo(x.c).n)}${x.d?' · '+esc(short(x.d)):''}${x.s==='cup'?' · 월드컵':x.s==='store'?' · 단골':''}</small></div><button class=ic2 data-l=del data-v=${x.t}>지우기</button></li>`});
   days+='</ul>';
   box.innerHTML=`<div class=row><h3>자주 먹은 메뉴</h3>${tops.map(t=>bar(`${t.e} ${t.n}`,t.k,tops[0].k)).join('')}</div>
-  <div class=row><h3>종류별</h3>${cats.map(([c,k])=>bar(c==='free'?'직접 입력':CAT[c]?.n||c,k,cats[0][1])).join('')}</div>
+  <div class=row><h3>종류별</h3>${cats.map(([c,k])=>bar(c==='free'?'직접 입력':cinfo(c).n,k,cats[0][1])).join('')}</div>
   <div class=row><h3>최근 기록 <button class="lnk" data-l=clear>전체 지우기</button></h3>${days}</div>`;
 }
 $('#logbox').addEventListener('click',e=>{
@@ -689,7 +819,7 @@ function renderMenu(){
   <div class=chips id=mfc style="margin-top:10px">${opts.map(([k,l])=>chip(mf===k,`data-m=mf data-v=${k}`,esc(l))).join('')}</div>
   <button class="btn p wide" style="margin-top:12px" data-m=new>내 메뉴 추가</button><ul class=ml id=ml></ul></div>
   <div class=row><h3>소리 · 진동</h3><div class=chips>${chip(S.snd,'data-m=snd','소리 '+(S.snd?'켬':'끔'))}${chip(S.vib,'data-m=vib','진동 '+(S.vib?'켬':'끔'))}</div><p class=note>진동은 지원하는 폰(주로 안드로이드)에서만 울려요.</p></div>
-  <div class=row><h3>백업 · 다른 폰으로 옮기기</h3><p class=note style="margin-top:0">즐겨찾기·숨김·내 메뉴·기록·조건을 글자로 복사해 다른 폰에 붙여넣을 수 있어요.</p>
+  <div class=row><h3>백업 · 다른 폰으로 옮기기</h3><p class=note style="margin-top:0">즐겨찾기·숨김·내 메뉴·기록·조건·단골 목록을 글자로 복사해 다른 폰에 붙여넣을 수 있어요.</p>
   <button class="btn s wide" style="margin-top:10px" data-m=export>백업 글자 복사</button><textarea id=imp rows=3 placeholder="백업 글자를 여기 붙여넣고 아래 버튼" aria-label="백업 글자"></textarea><button class="btn s wide" style="margin-top:8px" data-m=import>붙여넣은 백업 불러오기</button></div>
   <div class=row><button class="btn s wide danger" data-m=wipe>모든 데이터 지우기</button></div>`;
   renderList();
@@ -712,14 +842,16 @@ $('#menubox').addEventListener('click',e=>{
   else if(m==='new')openForm(null);
   else if(m==='snd'){S.snd=!S.snd;save();renderMenu()}
   else if(m==='vib'){S.vib=!S.vib;save();renderMenu()}
-  else if(m==='export'){const o={v:1,fav:S.fav,block:S.block,custom:S.custom,hist:S.hist,free:S.free,f:S.f,slots:S.slots};copy(JSON.stringify(o),'백업 글자를 복사했어요')}
+  else if(m==='export'){const o={v:1,fav:S.fav,block:S.block,custom:S.custom,hist:S.hist,free:S.free,f:S.f,slots:S.slots,st:S.st,sf:S.sf};copy(JSON.stringify(o),'백업 글자를 복사했어요')}
   else if(m==='import'){
     try{const o=JSON.parse($('#imp').value);if(!o||o.v!==1)throw 0;
       ['fav','block','custom','hist','free'].forEach(k=>{if(Array.isArray(o[k]))S[k]=o[k]});
       if(o.f&&typeof o.f==='object')S.f=Object.assign(clone(DEF.f),o.f);if(o.slots)S.slots=+o.slots||8;
+      if(o.st&&Array.isArray(o.st.list)){try{S.st=o.st.list.length?normStores({name:o.st.name,asof:o.st.asof,stores:o.st.list}):clone(DEF.st)}catch(err){}}
+      if(o.sf&&typeof o.sf==='object'){S.sf=Object.assign(clone(DEF.sf),o.sf);if(!Array.isArray(S.sf.cx))S.sf.cx=[]}sm=null;build();
       save();dirty=true;renderPanel();renderMenu();toast('불러왔어요')}catch(err){toast('백업 글자가 올바르지 않아요')}
   }
-  else if(m==='wipe')twoTap(b,'한 번 더 누르면 모두 지워요',()=>{try{localStorage.removeItem(KEY)}catch(err){}load();cup=null;two={step:1,cat:null};mf='all';mq='';syncMode();renderPanel();renderMenu();dirty=true;toast('모두 지웠어요')});
+  else if(m==='wipe')twoTap(b,'한 번 더 누르면 모두 지워요',()=>{try{localStorage.removeItem(KEY)}catch(err){}load();cup=null;two={step:1,cat:null};sm=null;mf='all';mq='';syncMode();renderPanel();renderMenu();dirty=true;toast('모두 지웠어요')});
 });
 function openForm(id){
   const m=id?S.custom.find(x=>x.id===id):{n:'',e:'',c:'kor',b:'밥',sp:0,so:0,pr:1,t:''};if(!m)return;
@@ -741,6 +873,7 @@ function openForm(id){
 sheet.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;const d=b.dataset;
   if(d.x==='close'){closeSheet();return}
+  if(d.s==='hide'){toggle(S.block,d.v);save();const h=S.block.includes(d.v);b.textContent=h?'보이기':'숨기기';b.setAttribute('aria-pressed',h);b.closest('li').classList.toggle('hid',h);build();renderPanel();return}
   if(d.a){resultAct(d.a,b);return}
   if(d.e){$('#ce').value=d.e;return}
   if(d.g){if(d.g==='t')b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!=='true');else sheet.querySelectorAll(`[data-g=${d.g}]`).forEach(x=>x.setAttribute('aria-pressed',x===b));return}
@@ -774,10 +907,10 @@ if(document.fonts&&document.fonts.load)document.fonts.load('40px "Black Han Sans
 try{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
 
 function start(d){
-  if(d&&d.cup)cup=d.cup;if(d&&d.two)two=d.two;
+  if(d&&d.cup)cup=d.cup;if(d&&d.two)two=d.two;if(d&&d.sm)sm=d.sm;
   syncMode();build();renderPanel();go(location.hash.slice(1)||'wheel');
 }
-window.claude?.hot?.snapshot?.(()=>({cup,two}));
+window.claude?.hot?.snapshot?.(()=>({cup,two,sm}));
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 }
 </script>
