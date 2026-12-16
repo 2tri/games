@@ -11,12 +11,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="뭐 먹지">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&display=swap" rel="stylesheet">
 <style>
 :root{--red:#E23B26;--mus:#FFC23D;--char:#2B2422;--bg:#FFFFFF;--ink:#1E1714;--mut:#6E625C;--line:#EBE1D9;--soft:#F8F0EA;--band:#E23B26;--acc:#C8301C;--star:#D99A00;--tint:#FDE6E1;--tink:#A3200F;color-scheme:light;
-  --f:"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif;--d:"Black Han Sans","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif}
+  --f:"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",system-ui,sans-serif}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#17110F;--ink:#F6EEE8;--mut:#B3A69E;--line:#3A2E29;--soft:#241B18;--band:#A82A1B;--acc:#FF8A73;--star:#FFC23D;--tint:#4A1D15;--tink:#FFD9D0;color-scheme:dark}}
 :root[data-theme=dark]{--bg:#17110F;--ink:#F6EEE8;--mut:#B3A69E;--line:#3A2E29;--soft:#241B18;--band:#A82A1B;--acc:#FF8A73;--star:#FFC23D;--tint:#4A1D15;--tink:#FFD9D0;color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -26,7 +23,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 button:disabled{cursor:default}
 :focus-visible{outline:3px solid var(--mus);outline-offset:2px}
-h1{font:400 clamp(32px,8.5vw,44px)/1.05 var(--d);margin:0}
+h1{font:800 clamp(32px,8.5vw,44px)/1.05 var(--f);margin:0}
 .view{display:none}.view.on{display:block}
 .band{background:var(--band) radial-gradient(circle at 50% 60%,rgba(255,214,150,.30),transparent 62%);color:#fff;padding:calc(16px + env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) 22px max(16px,env(safe-area-inset-left,0px))}
 .band>*{max-width:760px;margin-left:auto;margin-right:auto}
@@ -41,7 +38,7 @@ h1{font:400 clamp(32px,8.5vw,44px)/1.05 var(--d);margin:0}
 #pin{position:absolute;left:50%;top:-16px;width:44px;height:58px;margin-left:-22px;transform-origin:50% 30%;pointer-events:none;z-index:2}
 #pin.tk{animation:tk .13s ease-out}
 @keyframes tk{35%{transform:rotate(-18deg)}}
-#hub{position:absolute;left:50%;top:50%;width:27%;aspect-ratio:1/1;transform:translate(-50%,-50%);border-radius:50%;border:5px solid var(--char);background:var(--mus);color:var(--char);font:400 clamp(18px,5.4vw,28px)/1 var(--d);box-shadow:0 5px 0 rgba(0,0,0,.28);padding:0}
+#hub{position:absolute;left:50%;top:50%;width:27%;aspect-ratio:1/1;transform:translate(-50%,-50%);border-radius:50%;border:5px solid var(--char);background:var(--mus);color:var(--char);font:800 clamp(18px,5.4vw,28px)/1 var(--f);box-shadow:0 5px 0 rgba(0,0,0,.28);padding:0}
 #hub:active:not(:disabled){transform:translate(-50%,-46%);box-shadow:0 2px 0 rgba(0,0,0,.28)}
 #hub:disabled{background:#E9D9B0}
 .meta{display:flex;gap:8px 10px;align-items:center;flex-wrap:wrap;justify-content:center;font-size:15px;min-height:44px}
@@ -84,7 +81,7 @@ nav.tabs svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2
 .res{text-align:center}
 .res .em{font-size:76px;line-height:1.1}
 .res .lab{margin:4px 0 0;color:var(--mut);font-size:14px}
-.res h2{font:400 clamp(36px,10vw,48px)/1.05 var(--d);margin:6px 0 10px}
+.res h2{font:800 clamp(36px,10vw,48px)/1.05 var(--f);margin:6px 0 10px}
 .tags{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}
 .tag{background:var(--soft);border-radius:999px;padding:3px 11px;font-size:13px;color:var(--mut)}
 .acts{display:grid;gap:8px;margin-top:20px}
@@ -94,32 +91,32 @@ nav.tabs svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2
 .form label,.fl{display:block;font-weight:700;font-size:14px;margin:14px 0 6px}
 .form small{font-weight:400;color:var(--mut)}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
-.fh{font:400 30px/1.1 var(--d);margin:0;padding-right:40px}
+.fh{font:800 30px/1.1 var(--f);margin:0;padding-right:40px}
 .form .acts2{margin-top:20px}
 .form .wide{margin-top:8px}
 .sizes{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:10px;margin-top:16px}
-.big{border:0;border-radius:18px;background:#fff;color:var(--char);font:400 30px/1 var(--d);min-height:88px;box-shadow:0 5px 0 rgba(0,0,0,.22)}
+.big{border:0;border-radius:18px;background:#fff;color:var(--char);font:800 30px/1 var(--f);min-height:88px;box-shadow:0 5px 0 rgba(0,0,0,.22)}
 .big small{display:block;font:500 13px/1.4 var(--f);color:#6E625C;margin-top:4px}
-.round{font:400 24px/1.2 var(--d);margin:16px 0 0;display:flex;justify-content:space-between;align-items:baseline}
+.round{font:800 24px/1.2 var(--f);margin:16px 0 0;display:flex;justify-content:space-between;align-items:baseline}
 .round span{font:500 15px var(--f);color:#FFE1D8}
 .duel{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:center;margin-top:12px}
-.vs{font:400 24px var(--d);color:var(--mus)}
+.vs{font:800 24px var(--f);color:var(--mus)}
 .card{border:0;border-radius:20px;background:#fff;color:#1E1714;padding:18px 8px;display:grid;justify-items:center;align-content:center;gap:6px;min-height:220px;box-shadow:0 6px 0 rgba(0,0,0,.22);text-align:center}
 .card:active{transform:translateY(3px);box-shadow:0 3px 0 rgba(0,0,0,.22)}
 .card .em{font-size:64px;line-height:1.1}
-.card b{font:400 clamp(21px,5.6vw,30px)/1.1 var(--d)}
+.card b{font:800 clamp(21px,5.6vw,30px)/1.1 var(--f)}
 .card small{color:#6E625C;font-size:13px}
 .cupctl{display:flex;gap:8px;justify-content:center;margin-top:16px}
 .win{background:#fff;color:#1E1714;border-radius:24px;padding:22px 18px;text-align:center;margin-top:16px}
 .win .em{font-size:84px;line-height:1.1}
 .win .lab{margin:0;color:#6E625C;font-size:14px}
-.win b{display:block;font:400 clamp(36px,10vw,50px)/1.05 var(--d);margin:6px 0 14px}
+.win b{display:block;font:800 clamp(36px,10vw,50px)/1.05 var(--f);margin:6px 0 14px}
 .win .acts2{margin-top:8px}
 .win .btn.s{background:#F8F0EA;color:#1E1714}
 .figs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:16px}
 .figs div{background:rgba(0,0,0,.17);border-radius:16px;padding:12px 14px}
 .figs div:last-child{grid-column:1/-1}
-.figs b{display:block;font:400 clamp(26px,7vw,36px)/1.1 var(--d)}
+.figs b{display:block;font:800 clamp(26px,7vw,36px)/1.1 var(--f)}
 .figs span{font-size:13px;color:#FFE1D8}
 .bar{display:grid;grid-template-columns:minmax(0,8.5em) minmax(0,1fr) 2.4em;gap:10px;align-items:center;padding:5px 0;font-size:15px}
 .bar span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -223,7 +220,7 @@ const clone=o=>JSON.parse(JSON.stringify(o));
 const TAU=Math.PI*2, mod=(a,b)=>((a%b)+b)%b;
 const rnd=()=>{try{const a=new Uint32Array(1);crypto.getRandomValues(a);return a[0]/4294967296}catch(e){return Math.random()}};
 const RM=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
-const DISP='"Black Han Sans","Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif';
+const FONT=getComputedStyle(document.documentElement).getPropertyValue('--f').trim()||'sans-serif';
 const EMO='"Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
 
 const CATS=[['kor','한식','🍚'],['snack','분식','🍢'],['chn','중식','🥟'],['jpn','일식','🍣'],['wes','양식','🍝'],['chk','치킨','🍗'],['pza','피자','🍕'],['fast','버거','🍔'],['asia','아시안','🍜'],['meat','고기·구이','🥩'],['jok','족발·보쌈','🐷'],['stew','찜·탕·찌개','🍲'],['sea','회·해산물','🐟'],['diet','샐러드','🥗'],['box','도시락·죽','🍱']];
@@ -483,6 +480,26 @@ function build(){
   }
   dirty=false;draw();meta();
 }
+// 칸 글자 배치: 한 줄, 또는 두 줄(띄어쓰기·& 뒤·음식 이름 앞에서 나눔) 중 고름
+// fw=가로로 들어가는 크기, fh=칸 폭(세로)으로 들어가는 크기
+const SUF=/(전문점|칼국수|쌀국수|떡볶이|해장국|감자탕|비빔밥|도시락|돈까스|돈가스|마라탕|순대|국밥|국수|찌개|치킨|피자|족발|보쌈|초밥|김밥|반점|식당|갈비|닭발|버거|짬뽕|냉면|덮밥|곱창|찜닭|분식|한식|세트|정식)$/;
+function cuts(lb){
+  const c=[];
+  for(let i=1;i<lb.length-1;i++){
+    if(lb[i]===' ')c.push([lb.slice(0,i),lb.slice(i+1)]);
+    else if('&·,/'.includes(lb[i]))c.push([lb.slice(0,i+1),lb.slice(i+1)]);
+  }
+  const m=lb.match(SUF);if(m&&m.index>=2)c.push([lb.slice(0,m.index),lb.slice(m.index)]);
+  return c.filter(([x,y])=>x.trim()&&y.trim());
+}
+function fitLabel(lb,avail,r,sw){
+  ctx.font=`800 100px ${FONT}`;
+  const w=t=>Math.max(ctx.measureText(t).width/100,0.01), mk=(lines,fh)=>{const fw=avail/Math.max(...lines.map(w));return {lines,fw,fh,fs:Math.min(r*0.12,fw,fh)}};
+  const one=mk([lb],r*0.88*sw);
+  let two=null;
+  for(const t of cuts(lb)){const o=mk(t,r*0.34*sw);if(!two||o.fw>two.fw)two=o}
+  return {one,two,fs:Math.max(one.fs,two?two.fs:0)};
+}
 function draw(){
   const px=cv.clientWidth;if(!px)return;
   const d=Math.min(window.devicePixelRatio||1,3), N=Math.round(px*d);
@@ -493,10 +510,20 @@ function draw(){
   ctx.textBaseline='middle';
   if(!n){
     ctx.beginPath();ctx.arc(0,0,r,0,TAU);ctx.fillStyle='#F3E9E1';ctx.fill();
-    ctx.fillStyle='#8A7B72';ctx.textAlign='center';ctx.font=`${r*0.1}px ${DISP}`;
+    ctx.fillStyle='#8A7B72';ctx.textAlign='center';ctx.font=`700 ${r*0.1}px ${FONT}`;
     ctx.fillText(S.mode==='free'?'아래에서 추가해 주세요':S.mode==='store'?(S.st.list.length?'조건에 맞는 가게가 없어요':'아래에서 단골 목록을 불러와 주세요'):'조건에 맞는 메뉴가 없어요',0,-r*0.55,r*1.5);
   }
   const seg=TAU/Math.max(n,1), sw=Math.sin(Math.min(seg,3)/2);
+  // 글자 크기: 한 돌림판 안에서는 같은 크기로 맞춤
+  // 긴 이름 때문에 모두가 너무 작아지지 않게 바닥(0.08r)을 두고, 그보다 긴 이름은 글자 폭을 70%까지 좁혀서 넣음
+  const lay=it.map(m=>fitLabel(m.w||m.n,(m.e?r*0.72:r*0.9)-r*0.33,r,sw));
+  const uni=n?Math.min(r*0.12,Math.max(r*0.08,Math.min(...lay.map(l=>l.fs)))):0;
+  const pick=o=>{const s=Math.min(uni,o.fw/0.7,o.fh);return {o,s,q:Math.min(1,o.fw/s)}};
+  lay.forEach(l=>{
+    let c=pick(l.one);
+    if(l.two){const t=pick(l.two);if(t.s>c.s*1.01||(t.s>=c.s*0.99&&t.q>c.q+0.05))c=t}
+    l.lines=c.o.lines;l.fs=c.s;
+  });
   for(let i=0;i<n;i++){
     let pi=i%PAL.length;if(i===n-1&&n>1&&pi===0)pi=4;
     const [bg,fg]=PAL[pi], a0=-Math.PI/2+i*seg, m=it[i];
@@ -505,11 +532,11 @@ function draw(){
     // 멈춰 있을 때 읽기 쉽게: 화면 왼쪽에 오는 칸은 글자를 뒤집고, 그림은 늘 똑바로
     const ca=a0+seg/2, sa=ca+rot, flip=Math.cos(sa)<0;
     ctx.save();ctx.rotate(ca);
-    const lb=m.w||m.n, outer=m.e?r*0.72:r*0.9, inner=r*0.33, len=Math.max([...lb].length,1);
-    const fs=Math.min(r*0.13,(outer-inner)/len*1.08,2*r*0.55*sw*0.8);
-    ctx.fillStyle=fg;ctx.font=`${fs}px ${DISP}`;
-    if(flip){ctx.save();ctx.rotate(Math.PI);ctx.textAlign='left';ctx.fillText(lb,-outer,fs*0.05,outer-inner);ctx.restore()}
-    else{ctx.textAlign='right';ctx.fillText(lb,outer,fs*0.05,outer-inner)}
+    const L=lay[i], outer=m.e?r*0.72:r*0.9, inner=r*0.33, fs=L.fs, lines=L.lines, lh=fs*1.12;
+    ctx.fillStyle=fg;ctx.font=`800 ${fs}px ${FONT}`;
+    if(flip){ctx.save();ctx.rotate(Math.PI);ctx.textAlign='left'}else ctx.textAlign='right';
+    lines.forEach((t,j)=>ctx.fillText(t,flip?-outer:outer,fs*0.05+(j-(lines.length-1)/2)*lh,outer-inner));
+    if(flip)ctx.restore();
     if(m.e){
       const es=Math.min(r*0.15,2*r*0.85*sw*0.62);
       ctx.save();ctx.translate(r*0.85,0);ctx.rotate(-sa);ctx.textAlign='center';ctx.font=`${es}px ${EMO}`;ctx.fillText(m.e,0,es*0.05);ctx.restore();
@@ -903,7 +930,6 @@ document.querySelector('nav.tabs').addEventListener('click',e=>{const b=e.target
 addEventListener('hashchange',()=>{const t=location.hash.slice(1);if(TABS.includes(t)&&!$('#v-'+t).classList.contains('on'))go(t)});
 
 const ro=new ResizeObserver(()=>draw());ro.observe(cv);
-if(document.fonts&&document.fonts.load)document.fonts.load('40px "Black Han Sans"','가나다').then(()=>draw(),()=>{});
 try{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
 
 function start(d){

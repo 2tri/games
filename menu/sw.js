@@ -1,10 +1,8 @@
 // 인터넷이 없어도 열리게 하는 캐시.
 // 인터넷이 있으면 새 파일을 먼저 받아오고(3초 안에), 없으면 저장해 둔 것을 씁니다.
-// 글꼴(Google Fonts)은 한 번 받으면 저장해 두고 그다음부터 저장본을 씁니다.
 // 파일을 고친 뒤에는 VERSION 을 바꿔야 옛 캐시가 지워집니다.
-const VERSION = 'menu-2026-12-15a';
+const VERSION = 'menu-2026-12-16a';
 const FILES = ['./', './index.html', './manifest.json', './icon-180.png', './icon-192.png', './icon-512.png'];
-const FONT_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com'];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES)));
@@ -30,15 +28,6 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  if (FONT_HOSTS.includes(url.hostname)) {
-    e.respondWith(
-      caches.match(req).then((hit) => hit || fetch(req).then((res) => {
-        if (res.ok || res.type === 'opaque') { const copy = res.clone(); caches.open(VERSION).then((c) => c.put(req, copy)); }
-        return res;
-      }))
-    );
-    return;
-  }
   if (url.origin !== self.location.origin) return;
   e.respondWith(
     fromNetwork(req, 3000)
