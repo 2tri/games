@@ -6,3 +6,6 @@ nds_art/
 nds_art_prev/
 최종_*.nds
 최종_*.bps
+
+# 개인 단골 목록: 아티팩트에만 올리고 공개 저장소에는 올리지 않음
+menu/stores.json

@@ -679,7 +679,7 @@ function renderPanel(){
     <div class=row><h3>최근 먹은 곳 빼기 <small>목록의 마지막 주문일 + 기록 탭</small></h3><div class=chips>${seg('src',[[0,'안 함'],[3,'3일'],[7,'7일'],[14,'14일']],S.sf.rc)}</div></div>
     <div class=row><h3>많이 시킨 곳 더 자주 <small>켜면 횟수가 많을수록 칸에 잘 올라옴</small></h3><div class=chips>${seg('sw',[[1,'켬'],[0,'끔']],S.sf.w?1:0)}</div></div>
     <div class=row><h3>칸 수</h3><div class=chips>${seg('slots',[[6,'6칸'],[8,'8칸'],[12,'12칸'],[16,'16칸'],[24,'24칸']],S.slots)}</div></div>
-    <div class=row><h3>단골 목록 <small>${esc(stSrc())} · ${L.length}곳${hid?` · 숨김 ${hid}`:''}</small></h3><div class=acts2><button class="btn s" data-k=slist>목록 보기</button><button class="btn s danger" data-k=sclr>목록 지우기</button></div>
+    <div class=row><h3>단골 목록 <small>${esc(stSrc())} · ${L.length}곳${hid?` · 숨김 ${hid}`:''}</small></h3><div class=acts2><button class="btn s" data-k=slist>목록 보기</button>${S.st.fixed?'':'<button class="btn s danger" data-k=sclr>목록 지우기</button>'}</div>${S.st.fixed?'<p class=note>앱에 들어 있는 목록이라 열 때마다 자동으로 불러와요.</p>':''}
     <details class=imp><summary>새 목록으로 바꾸기</summary>${imp}</details></div>`;
     return;
   }
@@ -932,9 +932,20 @@ addEventListener('hashchange',()=>{const t=location.hash.slice(1);if(TABS.includ
 const ro=new ResizeObserver(()=>draw());ro.observe(cv);
 try{if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}
 
+// 페이지와 같이 올린 단골 목록(stores.json)이 있으면 열 때마다 자동으로 씀(고정 목록).
+// 파일이 없으면(공개 저장소 등) 조용히 넘어가고, 직접 불러온 더 새 목록이 있으면 그것을 둠.
+async function loadFixed(){
+  let r;try{const res=await fetch('stores.json',{cache:'no-cache'});if(!res.ok)return;r=normStores(await res.json())}catch(e){return}
+  const cur=S.st, empty=!cur.list.length;
+  const same=cur.fixed&&cur.name===r.name&&cur.asof===r.asof&&cur.list.length===r.list.length;
+  if(!empty&&!cur.fixed&&!(r.asof&&r.asof>cur.asof))return;
+  if(same)return;
+  S.st=Object.assign(r,{fixed:true});if(empty)S.sf.g=r.list.some(x=>x.k>=2)?'reg':'all';
+  sm=null;save();build();renderPanel();
+}
 function start(d){
   if(d&&d.cup)cup=d.cup;if(d&&d.two)two=d.two;if(d&&d.sm)sm=d.sm;
-  syncMode();build();renderPanel();go(location.hash.slice(1)||'wheel');
+  syncMode();build();renderPanel();go(location.hash.slice(1)||'wheel');loadFixed();
 }
 window.claude?.hot?.snapshot?.(()=>({cup,two,sm}));
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
