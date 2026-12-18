@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>배치 시뮬레이터</title>
+<meta name="claude:search" content="새집에 가구를 어떻게 놓을지 평면도와 3D로 미리 해 보는 배치 시뮬레이터. 가구를 끌어 옮기고 돌리며 배치안을 여러 개 만들어 비교하고, 메모 핀을 찍고, 말로 시키면 클로드가 가구를 옮겨 준다. 회색 벽 평면도와 상자를 쌓은 3D 가구로 보인다. 인테리어 플래너, 가구 배치 도구, 평면도 꾸미기.">
 <style>
   :root { --ink:#1f2933; --sub:#6b7280; --line:#d9dde3; --bg:#f4f5f7; --card:#fff; --accent:#2563eb; --warn:#b45309; }
   * { box-sizing:border-box; }
@@ -75,6 +76,14 @@
   .muted { color:var(--sub); font-size:13px; line-height:1.5; }
   textarea { width:100%; height:120px; font:12px/1.4 Consolas,monospace; border:1px solid var(--line); border-radius:6px; padding:6px; }
   .hide { display:none !important; }
+  #ptabs button { font-size:13px; padding:8px 1px; }
+  .tabN { display:inline-block; min-width:16px; padding:0 4px; margin-left:2px; border-radius:8px; background:#ea580c; color:#fff; font-size:11px; line-height:16px; }
+  .chk { display:flex; gap:8px; align-items:flex-start; padding:7px 0; border-top:1px solid var(--line); font-size:13.5px; line-height:1.45; cursor:pointer; }
+  .chk:first-child { border-top:0; }
+  .chk i { flex:none; width:8px; height:8px; border-radius:50%; background:#ea580c; margin-top:6px; }
+  .chk.bad i { background:#dc2626; }
+  #aiAsk, #aiPaste { font:inherit; font-size:14px; height:72px; margin-top:6px; }
+  .aiLog { font-size:14px; line-height:1.55; white-space:pre-wrap; background:#f8fafc; border:1px solid var(--line); border-radius:8px; padding:8px 10px; margin-top:8px; }
 </style>
 </head>
 <body>
@@ -131,6 +140,7 @@
       <button data-p="pin">메모</button>
       <button data-p="home">집 정보</button>
       <button data-p="io">저장</button>
+      <button data-p="ai">클로드<span id="chkN" class="tabN hide"></span></button>
     </div>
 
     <!-- 가구 -->
@@ -264,6 +274,32 @@
             <button id="ioClose">닫기</button>
           </div>
         </div>
+      </div>
+    </div>
+
+    <!-- 클로드: 확인할 것 + 말로 시키기 -->
+    <div class="pane hide" id="p-ai">
+      <div class="card">
+        <h2>확인할 것 <span class="muted" id="chkSum"></span></h2>
+        <div id="chkList"></div>
+        <div class="muted hide" id="chkNone">지금 배치에서는 걸리는 게 없어요.</div>
+      </div>
+      <div class="card">
+        <h2>말로 시키기</h2>
+        <div class="muted" id="aiMode"></div>
+        <textarea id="aiAsk" placeholder="예: 침실2에 컴퓨터 책상이랑 스텝밀 넣어 줘"></textarea>
+        <div class="chips" id="aiEx" style="margin-top:6px"></div>
+        <div class="btns">
+          <button id="aiGo" class="pri">시키기</button>
+          <button id="aiUndo" disabled>되돌리기</button>
+        </div>
+        <div id="aiCopyBox" class="hide">
+          <div class="muted" style="margin-top:8px">① 클로드에게 보낼 글이 복사됐어요. 클로드 앱의 새 채팅에 붙여 넣으세요.<br>② 클로드의 답을 통째로 복사해 아래 칸에 붙여 넣고 「적용」을 누르세요.</div>
+          <div class="btns"><button id="aiCopyAgain">다시 복사</button></div>
+          <textarea id="aiPaste" placeholder="클로드의 답을 여기에 붙여 넣으세요"></textarea>
+          <div class="btns"><button id="aiApply" class="pri">적용</button><button id="aiCancel">닫기</button></div>
+        </div>
+        <div id="aiOut" class="aiLog hide"></div>
       </div>
     </div>
   </div>
@@ -780,7 +816,7 @@ function render() {
     svg.appendChild(g);
   });
   drawClear(); drawMeasure(); drawPins();
-  if (!drag) { renderOpts(); renderPlans(); renderStatus(); }
+  if (!drag) { renderOpts(); renderPlans(); renderStatus(); renderChecks(); }
   renderSel();
   touch3d();
 }
@@ -937,16 +973,19 @@ function renderSel() {
 let idSeq = 0;
 function newId() { return 'i' + Date.now().toString(36) + (idSeq++).toString(36) + Math.floor(Math.random() * 1e4); }
 function addItem(name, w, h, z, kind, color, extra) {
+  const it = makeItem(name, w, h, z, kind, color, extra);
+  clamp(it); state.items.push(it); selId = it.id; save(); render();
+  if (window.innerWidth <= 860) $('stageCol').scrollIntoView({ behavior:'smooth', block:'start' });
+  return it;
+}
+function makeItem(name, w, h, z, kind, color, extra) {
   kind = DEFZ[kind] ? kind : guessKind(name);
-  const it = { id:newId(), name, w, h, z: z > 0 ? z : DEFZ[kind], kind, color: color || KCOLOR[kind], rot:0,
+  return { id:newId(), name, w, h, z: z > 0 ? z : DEFZ[kind], kind, color: color || KCOLOR[kind], rot:0,
     lift: extra && extra.lift > 0 ? extra.lift : 0, round: !!(extra && extra.round),
     side: extra && extra.side === 'R' ? 'R' : 'L', sd: extra && extra.sd > 0 ? extra.sd : 0, cw: extra && extra.cw > 0 ? extra.cw : 0,
     mw: extra && extra.mw > 0 ? extra.mw : 0, ph: extra && extra.ph > 0 ? extra.ph : 0, slat: !!(extra && extra.slat),
     st: extra && KST[extra.st] ? extra.st : 'keep', model: extra && typeof extra.model === 'string' ? extra.model : '',
     x: Math.round((livingCX() * K() - w / 2) / SNAP) * SNAP, y: Math.round((6400 * K() - h / 2) / SNAP) * SNAP };
-  clamp(it); state.items.push(it); selId = it.id; save(); render();
-  if (window.innerWidth <= 860) $('stageCol').scrollIntoView({ behavior:'smooth', block:'start' });
-  return it;
 }
 
 /* 끌 때 벽·붙박이·다른 가구의 변에 가까우면 딱 붙인다 */
@@ -1102,7 +1141,7 @@ function dupSel() { const it = cur(); if (it) { const n = Object.assign({}, it, 
 function delSel() { setItems(state.items.filter(i => i.id !== selId)); selId = null; save(); render(); }
 $('sRot').onclick = $('sbRot').onclick = rotSel;
 // 오른쪽 탭
-const PANES = ['furn', 'plan', 'pin', 'home', 'io'];
+const PANES = ['furn', 'plan', 'pin', 'home', 'io', 'ai'];
 function setPane(q) { document.querySelectorAll('#ptabs button').forEach(b => b.classList.toggle('on', b.dataset.p === q)); PANES.forEach(k => $('p-' + k).classList.toggle('hide', k !== q)); }
 document.querySelectorAll('#ptabs button').forEach(b => { b.onclick = () => setPane(b.dataset.p); });
 setPane('furn');
@@ -1695,6 +1734,186 @@ function fillLook() {
 }
 fillLook();
 
+/* ============================================================
+   클로드 탭 — ① 확인할 것: 규칙으로 찾는 점검(AI 없음)  ② 말로 시키기
+   말로 시키기 연결 방식
+   · 클로드 아티팩트로 열면(capabilities {sample:{}} 선언) 앱 안에서 바로 클로드가 가구를 옮긴다.
+   · 그 밖(깃허브 페이지 등)에서는 「복사 방식」: 보낼 글을 복사 → 클로드 앱에 붙여 넣기 → 답을 다시 붙여 넣어 적용.
+   두 방식 모두 같은 명령(move · add · status · remove)을 aiApply 로 적용하고, 되돌리기가 된다.
+   ============================================================ */
+function hitR(r, z) { return r.x < z.x + z.w && r.x + r.w > z.x && r.y < z.y + z.h && r.y + r.h > z.y; }
+function roomAt(x, y) { const k = K(), r = activeRooms().find(q => inR(x / k, y / k, [q.x, q.y, q.w, q.h])); return r ? r.name : ''; }
+function roomOf(it) { return roomAt(it.x + ew(it) / 2, it.y + eh(it) / 2); }
+function nearRoom(rc, pref) {   // 문·창 사각형에 맞닿은 방 이름 (pref 가 있으면 거실·복도 말고 방을 먼저)
+  const z = { x:rc[0] - 200, y:rc[1] - 200, w:rc[2] + 400, h:rc[3] + 400 };
+  const list = activeRooms().filter(r => hitR({ x:r.x, y:r.y, w:r.w, h:r.h }, z));
+  const r = (pref && list.find(q => !q.ldk && !q.wet)) || list.find(q => !q.ldk) || list[0];
+  return r ? r.name : '';
+}
+function doorName(o) { return o.entrance ? '현관문' : (nearRoom(o.r, true) || '방') + ' 문'; }
+function checks() {
+  const out = [], seen = {}, k = K(), list = vis().filter(i => i.kind !== 'mat');
+  const add = (id, t, bad, key) => { key = key || t; if (seen[key]) return; seen[key] = 1; out.push({ id, t, bad:!!bad }); };
+  list.forEach(it => {
+    if (hitsWall(it)) add(it.id, `${it.name}: 벽에 걸치거나 집 밖으로 나가 있어요.`, true);
+    else if (hitsOther(it)) add(it.id, `${it.name}: 다른 가구나 붙박이와 겹쳐요.`, true);
+  });
+  list.forEach(it => {   // 지나가기엔 좁고 버리기엔 아까운 틈 (10~60cm)
+    if (blocked(it)) return;
+    const c = clearances(it), a = c.a;
+    [['왼쪽', c.l, 'x', a.x - c.l, a.x], ['오른쪽', c.r, 'x', a.x + a.w, a.x + a.w + c.r], ['위쪽', c.u, 'y', a.y - c.u, a.y], ['아래쪽', c.d, 'y', a.y + a.h, a.y + a.h + c.d]]
+      .forEach(s => { if (s[1] >= 100 && s[1] < 600) add(it.id, `${it.name} ${s[0]} 틈이 ${Math.round(s[1] / 10)}cm예요. 지나다니려면 60~90cm는 있어야 해요.`, false, s[2] + Math.round(s[3] / 20) + ':' + Math.round(s[4] / 20)); });
+  });
+  PLAN.openings.filter(o => on(o.when) && o.door).forEach(o => {   // 문 앞 60cm
+    const r = o.r.map(v => v * k), D = 600, z = r[2] >= r[3] ? { x:r[0], y:r[1] - D, w:r[2], h:r[3] + D * 2 } : { x:r[0] - D, y:r[1], w:r[2] + D * 2, h:r[3] };
+    list.forEach(it => { if (rectsOf(it).some(q => hitR(q, z))) add(it.id, `${it.name}: ${doorName(o)} 앞 60cm 안에 있어 문 여닫기·지나가기가 불편할 수 있어요.`); });
+  });
+  PLAN.windows.forEach(w0 => {   // 키 큰 가구가 창을 가림
+    if (w0.louver) return;
+    const r = w0.r.map(v => v * k), D = 150, z = r[2] >= r[3] ? { x:r[0], y:r[1] - D, w:r[2], h:r[3] + D * 2 } : { x:r[0] - D, y:r[1], w:r[2] + D * 2, h:r[3] };
+    list.forEach(it => { if (!(it.lift > 0) && it.z > Math.max((w0.sill || 0) + 100, 1000) && rectsOf(it).some(q => hitR(q, z))) add(it.id, `${it.name}: ${nearRoom(w0.r)} 창을 가려요 (높이 ${Math.round(it.z / 10)}cm).`); });
+  });
+  return out;
+}
+function renderChecks() {
+  const list = checks(), box = $('chkList'); box.textContent = '';
+  list.forEach(c => {
+    const row = document.createElement('div'); row.className = 'chk' + (c.bad ? ' bad' : '');
+    const dot = document.createElement('i'), t = document.createElement('span'); t.textContent = c.t;
+    row.append(dot, t); row.onclick = () => { selId = c.id; render(); if (window.innerWidth <= 860) $('stageCol').scrollIntoView({ behavior:'smooth', block:'start' }); };
+    box.appendChild(row);
+  });
+  $('chkNone').classList.toggle('hide', list.length > 0);
+  $('chkSum').textContent = list.length ? `· ${list.length}개 (누르면 그 가구를 골라요)` : '';
+  $('chkN').textContent = list.length; $('chkN').classList.toggle('hide', !list.length);
+}
+
+/* ---------- 말로 시키기 ---------- */
+let aiSample = null, aiUndoStack = [], aiPrompt = '', aiBusy = false;
+const AI_EX = ['확인할 것 고쳐 줘', '침실2에 컴퓨터 책상이랑 스텝밀 넣어 줘', '거실 지나다니는 길을 넓게 다시 놓아 줘', '아기침대 놓을 만한 자리 찾아 줘'];
+const AI_RULES = [
+  '너는 새집 가구 배치를 도와주는 조수야. 함께 주는 JSON이 지금 집 평면과 가구 배치야. 답은 한국어로 짧게 해.',
+  '- 좌표는 mm. 원점은 집 왼쪽 위, x는 오른쪽으로, y는 아래쪽으로 커져. 아래쪽(남쪽)이 거실 창이야.',
+  '- 가구의 x, y는 차지하는 칸의 왼쪽 위 모서리야. 회전은 0~3(90°씩)이고, 회전 1·3이면 가로와 깊이가 바뀌어 차지해(「차지하는칸」 참고).',
+  '- 등받이·머리맡·TV 뒷면 같은 뒷면은 회전 0이면 위쪽, 1이면 오른쪽, 2면 아래쪽, 3이면 왼쪽 벽을 향해.',
+  '- 가구는 방 안(방 x ~ x+가로, y ~ y+세로)에 들어가야 하고, 붙박이·다른 가구와 겹치면 안 돼. 문 앞 60cm는 비워 둬.',
+  '- 지나다니는 길은 60~90cm 이상 남겨. 「확인할것」에 있는 문제는 되도록 같이 풀어.',
+  '- 상태가 「처분 예정」인 가구는 사용자가 말하지 않으면 건드리지 마.',
+  '- 새로 놓을 수 있는 건 「아직안놓은우리집가구」에 있는 것뿐이야. 없는 가구를 지어내지 마. 정보가 부족하면 바꾸지 말고 물어봐.'
+].join('\n');
+const AI_FORMAT = [
+  '답하는 법: 위에 무엇을 왜 바꿨는지 3줄 이내로 쓰고, 맨 끝에 아래 모양의 JSON 하나를 ```json 블록으로 줘.',
+  '{"설명":"한 줄 요약","명령":[',
+  ' {"op":"move","id":"가구 id","x":0,"y":0,"rot":0},',
+  ' {"op":"add","name":"아직 안 놓은 우리 집 가구 이름 그대로","x":0,"y":0,"rot":0},',
+  ' {"op":"status","id":"가구 id","st":"keep 또는 sell 또는 buy"},',
+  ' {"op":"remove","id":"가구 id"}]}',
+  '바꿀 게 없으면 "명령":[] 으로 줘.'
+].join('\n');
+function r5(v) { return Math.round(v / 5) * 5; }   // 평면 좌표가 5mm 단위라 5로 맞춘다
+function homeList() { return MYHOME.map(q => ({ name:q.name, w:q.w, h:q.d, z:q.z, kind:q.kind, color:q.color, extra:q })).concat(state.mine.map(q => ({ name:q.name, w:q.w, h:q.h, z:q.z, kind:q.kind, color:q.color, extra:null }))); }
+function findHome(n) { n = String(n || '').trim(); const L = homeList(); return L.find(q => q.name === n) || (n && L.find(q => q.name.indexOf(n) >= 0 || n.indexOf(q.name) >= 0)); }
+function aiContext() {
+  const k = K(), rc = (x, y, w, h) => ({ x:r5(x), y:r5(y), 가로:r5(w), 세로:r5(h) });
+  return {
+    단위:'mm', 집크기:{ 가로:r5(PW()), 세로:r5(PH()) },
+    방: activeRooms().map(r => Object.assign({ 이름:r.name }, rc(r.x * k, r.y * k, r.w * k, r.h * k))),
+    붙박이: fixtures().map(f => Object.assign({ 이름:f.name }, rc(f.x, f.y, f.w, f.h))),
+    문: PLAN.openings.filter(o => on(o.when) && o.door).map(o => Object.assign({ 이름:doorName(o) }, rc(o.r[0] * k, o.r[1] * k, o.r[2] * k, o.r[3] * k))),
+    창: PLAN.windows.filter(w => !w.louver).map(w => Object.assign({ 이름:nearRoom(w.r) + ' 창', 바닥에서창까지:w.sill }, rc(w.r[0] * k, w.r[1] * k, w.r[2] * k, w.r[3] * k))),
+    놓인가구: state.items.map(i => Object.assign({ id:i.id, 이름:i.name, x:r5(i.x), y:r5(i.y), 가로:i.w, 깊이:i.h, 높이:i.z, 회전:i.rot, 차지하는칸:`${ew(i)}×${eh(i)}`, 상태:KST[i.st], 방:roomOf(i) || '방 밖' },
+      i.kind === 'couch' ? { 모양:`ㄱ자 카우치 소파, 앉았을 때 넓은 쪽 ${i.side === 'R' ? '오른쪽' : '왼쪽'}` } : {}, i.lift > 0 ? { 바닥에서띄움:i.lift } : {})),
+    아직안놓은우리집가구: homeList().filter(q => !state.items.some(i => i.name === q.name)).map(q => ({ 이름:q.name, 가로:q.w, 깊이:q.h, 높이:q.z })),
+    확인할것: checks().map(c => c.t)
+  };
+}
+function aiOut(t) { $('aiOut').textContent = t; $('aiOut').classList.toggle('hide', !t); }
+function aiUndoBtn() { $('aiUndo').disabled = !aiUndoStack.length; }
+function aiApply(cmds) {
+  if (!Array.isArray(cmds) || !cmds.length) return { 한것:[], 못한것:['바꿀 것이 없었어요'], 확인할것: checks().map(c => c.t) };
+  aiUndoStack.push({ pi:state.pi, items:JSON.stringify(state.items) }); if (aiUndoStack.length > 20) aiUndoStack.shift();
+  const done = [], skip = [], num = v => v != null && v !== '' && isFinite(+v) ? r5(+v) : null;
+  const place = (it, c) => { if (c.rot != null && isFinite(+c.rot)) it.rot = (+c.rot | 0) & 3; const x = num(c.x), y = num(c.y); if (x != null) it.x = x; if (y != null) it.y = y; clamp(it); };
+  cmds.forEach(c => {
+    if (!c || typeof c !== 'object') return;
+    const it = c.id != null && state.items.find(i => i.id === String(c.id));
+    if (c.op === 'move' && it) { place(it, c); done.push(`${it.name} 옮김`); }
+    else if (c.op === 'add') {
+      const q = findHome(c.name);
+      if (!q) { skip.push(`'${c.name}'은(는) 우리 집 가구 목록에 없어요`); return; }
+      const n = makeItem(q.name, q.w, q.h, q.z, q.kind, q.color, q.extra); place(n, c); state.items.push(n); done.push(`${n.name} 놓음`);
+    }
+    else if (c.op === 'status' && it && KST[c.st]) { it.st = c.st; done.push(`${it.name} → ${KST[c.st]}`); }
+    else if (c.op === 'remove' && it) { setItems(state.items.filter(i => i !== it)); if (selId === it.id) selId = null; done.push(`${it.name} 뺌`); }
+    else skip.push(`알아듣지 못한 명령(${c.op || '?'}${c.id ? ' ' + c.id : ''})`);
+  });
+  if (!done.length) aiUndoStack.pop();
+  save(); render(); aiUndoBtn();
+  return { 한것:done, 못한것:skip, 확인할것: checks().map(c => c.t) };
+}
+function aiParse(t) {
+  const m = String(t).match(/```(?:json)?\s*([\s\S]*?)```/i), s = m ? m[1] : String(t);
+  const a = s.indexOf('{'), b = s.lastIndexOf('}');
+  if (a < 0 || b <= a) return null;
+  try { return JSON.parse(s.slice(a, b + 1)); } catch (e) { return null; }
+}
+function aiReport(r, head) {
+  return [head || '', r.한것.length ? '바꾼 것: ' + r.한것.join(', ') : '바꾼 것이 없어요.', r.못한것.length ? '못 한 것: ' + r.못한것.join(', ') : '',
+    r.확인할것.length ? `남은 확인할 것 ${r.확인할것.length}개 — 위 목록을 보세요.` : '확인할 것이 모두 풀렸어요.', r.한것.length ? '마음에 안 들면 「되돌리기」를 누르세요.' : ''].filter(Boolean).join('\n');
+}
+function copyText(t) {
+  const fb = () => { const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch (e) {} ta.remove(); };
+  try { navigator.clipboard.writeText(t).catch(fb); } catch (e) { fb(); }
+}
+function aiModeText() {
+  $('aiMode').textContent = aiSample
+    ? '클로드와 바로 연결돼 있어요. 시키면 앱 안에서 바로 옮겨요. 바꾼 건 되돌릴 수 있어요.'
+    : '지금은 「복사 방식」이에요. 시키기를 누르면 클로드 앱에 붙여 넣을 글이 복사되고, 받은 답을 붙여 넣으면 적용돼요.';
+}
+async function aiDirect(req) {
+  aiBusy = true; $('aiGo').disabled = true; aiOut('클로드가 배치를 보는 중…');
+  const tools = [
+    { name:'get_layout', description:'지금 집 평면(방·붙박이·문·창), 놓인 가구, 아직 안 놓은 우리 집 가구, 확인할 것을 JSON으로 돌려준다. 바꾸기 전에 먼저 부른다.', inputSchema:{ type:'object', properties:{} }, execute: () => aiContext() },
+    { name:'apply_commands', description:'가구를 옮기거나(move: id,x,y,rot) 우리 집 가구를 새로 놓거나(add: name,x,y,rot) 상태를 바꾸거나(status: id, st=keep|sell|buy) 뺀다(remove: id). 바꾼 결과와 새 확인할 것을 돌려준다. 결과를 보고 문제가 남으면 다시 부를 수 있다.',
+      inputSchema:{ type:'object', properties:{ commands:{ type:'array', items:{ type:'object' } } }, required:['commands'] }, execute: inp => aiApply(inp && inp.commands) }
+  ];
+  try {
+    const r = await aiSample([{ role:'user', content: AI_RULES + '\n\n도구 get_layout 으로 배치를 보고, apply_commands 로 직접 바꿔. 다 하면 무엇을 왜 바꿨는지 3줄 이내로 말해.\n\n사용자 요청: ' + req }], { tools, cache:false, onText: ({ text }) => aiOut(text) });
+    aiOut((r && r.text) || '끝났어요.');
+  } catch (e) {
+    if (e && /^(not_granted|sampling_disabled|not_declared|capability_disabled|capability_removed|tools_unavailable)$/.test(e.code)) { aiSample = null; aiModeText(); aiOut('클로드 연결이 허락되지 않아 「복사 방식」으로 바꿨어요. 다시 시키기를 눌러 주세요.'); }
+    else if (e && e.code === 'rate_limited') aiOut('지금 클로드 사용량이 많아요. 잠시 뒤에 다시 시켜 주세요.');
+    else aiOut('클로드에게 묻다가 문제가 생겼어요: ' + ((e && e.message) || e));
+  }
+  aiBusy = false; $('aiGo').disabled = false;
+}
+AI_EX.forEach(t => chip($('aiEx'), t, '', '이 문장으로 채우기', () => { $('aiAsk').value = t; $('aiAsk').focus(); }));
+$('aiGo').onclick = () => {
+  const req = $('aiAsk').value.trim();
+  if (!req) { note('무엇을 할지 적어 주세요. (예: 침실2에 책상 넣어 줘)'); return; }
+  if (aiBusy) return;
+  if (aiSample) { $('aiCopyBox').classList.add('hide'); aiDirect(req); return; }
+  aiPrompt = AI_RULES + '\n\n' + AI_FORMAT + '\n\n지금 집과 배치(JSON):\n' + JSON.stringify(aiContext()) + '\n\n사용자 요청: ' + req;
+  copyText(aiPrompt); $('aiPaste').value = ''; $('aiCopyBox').classList.remove('hide'); aiOut('');
+};
+$('aiCopyAgain').onclick = () => copyText(aiPrompt);
+$('aiCancel').onclick = () => $('aiCopyBox').classList.add('hide');
+$('aiApply').onclick = () => {
+  const d = aiParse($('aiPaste').value);
+  const cmds = d && (d.명령 || d.commands);
+  if (!d || !Array.isArray(cmds)) { note('답에서 명령(JSON)을 찾지 못했어요. 클로드의 답을 처음부터 끝까지 통째로 붙여 넣어 주세요.'); return; }
+  const r = aiApply(cmds); $('aiCopyBox').classList.add('hide');
+  aiOut(aiReport(r, d.설명 ? '클로드: ' + d.설명 : ''));
+};
+$('aiUndo').onclick = () => {
+  const u = aiUndoStack.pop(); if (!u) return;
+  const items = JSON.parse(u.items).map(fixItem);
+  if (state.plans[u.pi]) { state.plans[u.pi].items = items; if (u.pi === state.pi) state.items = items; }
+  selId = null; save(); render(); aiUndoBtn(); aiOut('클로드가 바꾸기 전으로 되돌렸어요.');
+};
+aiModeText();
+(async () => { try { if (window.claude && typeof window.claude.use === 'function') { const s = await window.claude.use('sample'), lim = s && await s.limits().catch(() => null); aiSample = s && lim && lim.tools ? s : null; } } catch (e) { aiSample = null; } aiModeText(); })();   // 도구를 못 쓰는 화면이면 복사 방식
+
 $('warnText').textContent = PLAN.note;
 PLAN.assume.forEach(t => { const li = document.createElement('li'); li.textContent = t; $('assume').appendChild(li); });
 $('ver').textContent = '· 일부 치수는 가정값 (집 정보 탭)';
@@ -1707,5 +1926,6 @@ renderMeas();
 render();
 setMode('2d');
 </script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('#aiAsk,#aiPaste,#cName,#cW,#cH,#cZ').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
 </body>
 </html>
