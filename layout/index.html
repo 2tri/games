@@ -434,6 +434,7 @@ const OPTS_VER = 1;
    lift 바닥에서 띄운 높이(벽걸이) · round:true 원형 · st 상태(keep 가져감 / sell 처분 예정 / buy 살 예정)
    model 3D 제품 모양(아래 MODELS 의 키) — 없으면 가구 모양(kind)의 기본 그림
    n 가져가는 개수(없으면 1) — 「말로 시키기」가 같은 가구를 이 개수보다 많이 놓지 못하게 막는다
+   away 집 안에 두지 않을 곳(예: '지하 창고') — 「말로 시키기」가 집 안에 놓지 않고, 놓여 있으면 「확인할 것」에 알린다
    ============================================================ */
 const MYHOME = [
   { name:'냉장고 (4도어 키친핏)', w:912, d:697, z:1853, kind:'appl', chk:true, color:'#e6dccb', model:'bespoke4',
@@ -458,7 +459,7 @@ const MYHOME = [
     src:'우디크 위라이크 소파 3.5인 W2580×D1280×SH420×H775, 사이드 트레이 W300×D750×H70. 앉았을 때 넓은 쪽이 왼쪽, 트레이는 가운데(사용자 확인). 넓은 쪽 폭 900·일반 좌석 깊이 950은 가정' },
   { name:'스텝밀', w:700, d:1350, z:1840, kind:'gym', color:'#ebe7df', model:'midclimb',
     src:'이고진 미들클라임 설치 크기 1350×700×1840 (공식몰). 층고 230cm에서 키 185cm까지 사용 가능하다고 안내' },
-  { name:'캠핑 랙', w:1200, d:400, z:1650, kind:'shelf',
+  { name:'캠핑 랙', w:1200, d:400, z:1650, kind:'shelf', away:'지하 창고',
     src:'직접 잰 값. 지하 세대 창고에 둘 예정' },
   { name:'침대 (라지킹 프레임)', w:1800, d:2148, z:1050, kind:'bed', mw:1500, ph:355, slat:true, model:'brownie',
     src:'온어우드 브라우니 B형 수납형 LK — 상세정보 W1800×D2148×H1050. 매트리스는 퀸(1500×2000)을 올려 씀. 프레임 높이 355·매트리스 두께 250은 가정' },
@@ -1764,6 +1765,7 @@ const cm = v => Math.round(v / 10) + 'cm';
 /* ---------- 문 앞 · 창 · 가구 앞 ---------- */
 const FRONTNEED = { sofa:1, couch:1, desk:1, shelf:1, tall:1, appl:1, gym:1 };   // 앞에 서거나 앉을 자리가 있어야 하는 것
 const NOREACH = { lamp:1, panel:1, chair:1, tv:1, mat:1 };                      // 지나갈 길 검사에서 빼는 것
+const FRONTWORD = { appl:'문 여는 쪽', tall:'문 여는 쪽', shelf:'꺼내는 쪽', sofa:'앉는 쪽', couch:'앉는 쪽', desk:'앉는 쪽', gym:'올라서는 쪽' };
 const BACKW = ['위', '오른쪽', '아래', '왼쪽'];                                  // 회전별 뒷면이 향하는 벽
 function frontRect(it, d) {
   const w = ew(it), h = eh(it);
@@ -1777,6 +1779,11 @@ function frontRect(it, d) {
 function solidAt(r, skip) {   // 사각형 r 이 벽·붙박이·가구(의자 빼고)에 걸리는지
   if (hitsWall({ x:r.x, y:r.y, w:r.w, h:r.h, rot:0, kind:'box' })) return true;
   return fixtures().some(f => hitR(f, r)) || vis().some(o => o !== skip && o.kind !== 'mat' && o.kind !== 'chair' && !(o.lift >= 300) && rectsOf(o).some(q => hitR(q, r)));
+}
+function blockerAt(r, skip) {   // 사각형 r 을 막는 것의 이름 (붙박이 → 가구 → 벽, 없으면 '')
+  const f = fixtures().find(f => hitR(f, r)); if (f) return f.name;
+  const o = vis().find(o => o !== skip && o.kind !== 'mat' && o.kind !== 'chair' && !(o.lift >= 300) && rectsOf(o).some(q => hitR(q, r))); if (o) return o.name;
+  return hitsWall({ x:r.x, y:r.y, w:r.w, h:r.h, rot:0, kind:'box' }) ? '벽' : '';
 }
 function doorZones() {
   const k = K(), D = 600;
@@ -1861,8 +1868,11 @@ function reachList(wm) {   // [{id, t, w}] w: 2 = 갈 수 없음, 1 = 좁음. �
   if (narrowN.length) out.push({ id:'', t:`들어가는 길에 60cm보다 좁은 곳이 있는 방: ${narrowN.join(', ')}.`, w:narrowN.length });
   vis().forEach(it => {
     if (NOREACH[it.kind] || it.lift >= 300 || dead[roomOf(it)] || blocked(it)) return;
-    if (!accessZones(it, R45).some(z => anyIn(wm, wm.a45, z))) out.push({ id:it.id, t:`${it.name}: 앞에 설 자리까지 갈 길이 없어요 (막혔거나 45cm보다 좁아요).`, w:2 });
-    else if (!accessZones(it, R60).some(z => anyIn(wm, wm.a60, z))) out.push({ id:it.id, t:`${it.name}: 앞까지 가는 길에 60cm보다 좁은 곳이 있어요.`, w:1 });
+    const fw = FRONTNEED[it.kind] ? FRONTWORD[it.kind] : '', spot = fw ? `앞(${fw})` : it.kind === 'bed' ? '옆이나 발치' : '둘레';
+    if (!accessZones(it, R45).some(z => anyIn(wm, wm.a45, z))) {
+      const b = fw ? blockerAt(frontRect(it, 300), it) : '';
+      out.push({ id:it.id, t: b ? `${it.name}: ${spot}이 ${b}에 막혀 있어요. 돌리거나 옮겨 주세요.` : `${it.name}: 쓰려면 ${spot}에 서야 하는데, 현관에서 거기까지 걸어갈 길이 없어요 (45cm도 안 되는 곳이 있어요).`, w:2 });
+    } else if (!accessZones(it, R60).some(z => anyIn(wm, wm.a60, z))) out.push({ id:it.id, t:`${it.name}: ${spot}까지 가는 길에 60cm보다 좁은 곳이 있어요 (지나갈 수는 있어요).`, w:1 });
   });
   return out;
 }
@@ -1884,6 +1894,11 @@ function checks() {
     if (bad[it.id]) return;
     const d = doorHit(it); if (d) add(it.id, `${it.name}: ${doorName(d)} 앞 60cm 안에 있어 문 여닫기·지나가기가 불편해요.`);
     const w = winHit(it); if (w) add(it.id, `${it.name}: ${nearRoom(w.r)} 창을 가려요 (높이 ${cm(it.z)}).`);
+  });
+  MYHOME.forEach(q => {   // 주황: 가져가는 개수보다 많이 놓였거나, 집 밖에 둘 물건이 놓인 것
+    const on = vis().filter(i => i.name === q.name), n = q.n > 0 ? q.n : 1;
+    if (q.away && on.length) add(on[on.length - 1].id, `${q.name}: ${q.away}에 둘 물건인데 집 안에 놓여 있어요. 빼 주세요.`);
+    else if (on.length > n) add(on[on.length - 1].id, `${q.name}: ${n}개 가져가는데 ${on.length}개 놓여 있어요. ${on.length - n === 1 ? '하나를' : (on.length - n) + '개를'} 빼 주세요.`);
   });
   reachList(walkMap()).forEach(q => add(q.id, q.t));
   return out;
@@ -2064,8 +2079,8 @@ function placeItem(it, c, isNew) {
     const r0 = findRoom(c.room);
     if (!r0) return { err: c.room ? `'${c.room}' 방을 못 찾았어요` : `${it.name}: 어느 방에 둘지(room)가 없어요` };
     const R = { x:r0.x * k, y:r0.y * k, w:r0.w * k, h:r0.h * k }, wall = normWall(c.wall) || '가운데';
-    if (c.rot != null && c.rot !== '' && isFinite(+c.rot)) it.rot = (+c.rot | 0) & 3;
-    else if (wall !== '가운데') it.rot = wallRot(it, wall);
+    if (wall !== '가운데') it.rot = wallRot(it, wall);   // 벽을 주면 뒷면은 늘 그 벽 쪽 (rot 를 같이 보내도 무시 — 냉장고 문이 벽을 보는 일 막기)
+    else if (c.rot != null && c.rot !== '' && isFinite(+c.rot)) it.rot = (+c.rot | 0) & 3;
     else it.rot = (it.w >= it.h) === (R.w >= R.h) ? 0 : 1;
     spots = wall === '가운데' ? spotsCenter(it, R) : spotsWall(it, R, wall, normAt(c.at, wall), Math.max(0, +c.gap || 0));
     where = `${r0.name} ${wall === '가운데' ? '가운데' : wall + ' 벽'}`;
@@ -2118,7 +2133,8 @@ const AI_RULES = [
   '- 생활하기 좋게: 침대는 머리를 벽에 대고 옆이나 발치로 드나들 수 있게, 소파와 TV는 마주 보게, 옷장·가전·책상 앞은 비워 두고, 지나다니는 길은 60cm 이상.',
   '- 에어드레서(스타일러)는 집에 들어오자마자 겉옷을 거는 경우가 많아 현관에서 가까운 곳을 먼저 생각해(사용자가 다른 곳을 말하면 그쪽). 침실 안쪽 깊숙이는 피하되, 지나가는 길을 막으면 안 돼.',
   '- 문 앞 60cm는 비워 두고, 키 큰 가구로 창을 가리지 마.',
-  '- 「처분 예정」 가구는 사용자가 말하지 않으면 놓거나 옮기지 마.',
+  '- 방향 숫자(rot)나 좌표(x·y)는 보내지 마. 가구 뒷면은 앱이 붙인 벽을 보고 정해.',
+  '- 「처분 예정」 가구는 사용자가 말하지 않으면 놓거나 옮기지 마. 「집밖에둘가구」는 집 안에 놓지 마.',
   '- 새로 놓을 수 있는 건 「놓을수있는우리집가구」에 있는 것뿐이고 「남은개수」까지만이야. 목록에 없는 가구(예: 시스템행거, 아기침대)는 지어내지 말고, 어디를 얼마나 비워 두면 좋을지 말로 알려 줘.',
   '- 큰 가구부터(침대·소파·장·가전 → 책상·작은 가구 → 의자·패널) 순서대로 보내.',
   '- 「확인할것」은 앱이 찾은 문제야. 되도록 같이 풀어.'
@@ -2152,8 +2168,8 @@ const CMD_SCHEMA = { type:'object', required:['commands'], properties:{ commands
   st:{ type:'string', enum:['keep', 'sell', 'buy'] } } } } } };
 function r5(v) { return Math.round(v / 5) * 5; }   // 평면 좌표가 5mm 단위라 5로 맞춘다
 function homeList() {
-  return MYHOME.map(q => ({ name:q.name, w:q.w, h:q.d, z:q.z, kind:q.kind, color:q.color, extra:q, n:q.n > 0 ? q.n : 1, st:q.st || 'keep' }))
-    .concat(state.mine.map(q => ({ name:q.name, w:q.w, h:q.h, z:q.z, kind:q.kind, color:q.color, extra:null, n:1, st:'keep' })));
+  return MYHOME.map(q => ({ name:q.name, w:q.w, h:q.d, z:q.z, kind:q.kind, color:q.color, extra:q, n:q.n > 0 ? q.n : 1, st:q.st || 'keep', away:q.away || '' }))
+    .concat(state.mine.map(q => ({ name:q.name, w:q.w, h:q.h, z:q.z, kind:q.kind, color:q.color, extra:null, n:1, st:'keep', away:'' })));
 }
 function homeLeft(q) { return q.n - state.items.filter(i => i.name === q.name).length; }
 function findHome(n) {
@@ -2171,8 +2187,9 @@ function aiContext() {
     놓인가구: state.items.map(i => Object.assign({ id:i.id, 이름:i.name, 크기:`${i.w}×${i.h}×${i.z}`, 상태:KST[i.st], 위치:posText(itemBox(i)) },
       HASBACK[i.kind] ? { 뒷면: BACKW[i.rot & 3] + ' 쪽' } : {},
       i.kind === 'couch' ? { 모양:`ㄱ자 카우치 소파, 앉았을 때 넓은 쪽 ${i.side === 'R' ? '오른쪽' : '왼쪽'}` } : {}, i.lift > 0 ? { 바닥에서띄움:i.lift } : {})),
-    놓을수있는우리집가구: homeList().filter(q => q.st !== 'sell' && homeLeft(q) > 0).map(q => ({ 이름:q.name, 크기:`${q.w}×${q.h}×${q.z}`, 남은개수:homeLeft(q) })),
+    놓을수있는우리집가구: homeList().filter(q => q.st !== 'sell' && !q.away && homeLeft(q) > 0).map(q => ({ 이름:q.name, 크기:`${q.w}×${q.h}×${q.z}`, 남은개수:homeLeft(q) })),
     처분예정이라안놓는가구: homeList().filter(q => q.st === 'sell').map(q => q.name),
+    집밖에둘가구: homeList().filter(q => q.away).map(q => `${q.name} (${q.away})`),
     확인할것: checks().map(c => c.t)
   };
 }
@@ -2201,6 +2218,7 @@ function aiApply(cmds) {
     if (!it) {
       const q = findHome(c.name);
       if (!q) { res.push(`실패: '${c.name || '?'}'은(는) 놓을 수 있는 우리 집 가구 목록에 없어요`); return; }
+      if (q.away) { res.push(`실패: ${q.name}은(는) ${q.away}에 둘 물건이라 집 안에 놓지 않았어요`); return; }
       if (q.st === 'sell' && c.st !== 'keep') { res.push(`실패: ${q.name}은(는) 처분 예정이라 놓지 않았어요`); return; }
       if (homeLeft(q) <= 0) {   // 가진 개수를 다 놓았으면 새로 만들지 않고, 놓인 것을 옮긴다
         it = state.items.slice().reverse().find(i => i.name === q.name);
