@@ -291,8 +291,11 @@
         <div class="chips" id="aiEx" style="margin-top:6px"></div>
         <div class="btns">
           <button id="aiGo" class="pri">시키기</button>
+          <button id="aiStop" class="hide">멈추기</button>
+          <button id="aiMore" class="hide">이어서 고치기</button>
           <button id="aiUndo" disabled>되돌리기</button>
         </div>
+        <div class="muted hide" id="aiStat" style="margin-top:6px"></div>
         <div id="aiCopyBox" class="hide">
           <div class="muted" style="margin-top:8px">① 클로드에게 보낼 글이 복사됐어요. 클로드 앱의 새 채팅에 붙여 넣으세요.<br>② 클로드의 답을 통째로 복사해 아래 칸에 붙여 넣고 「적용」을 누르세요.</div>
           <div class="btns"><button id="aiCopyAgain">다시 복사</button></div>
@@ -430,6 +433,7 @@ const OPTS_VER = 1;
    src 출처·메모 · chk:true 는 같은 계열 제품의 값이라 줄자 확인이 필요한 것
    lift 바닥에서 띄운 높이(벽걸이) · round:true 원형 · st 상태(keep 가져감 / sell 처분 예정 / buy 살 예정)
    model 3D 제품 모양(아래 MODELS 의 키) — 없으면 가구 모양(kind)의 기본 그림
+   n 가져가는 개수(없으면 1) — 「말로 시키기」가 같은 가구를 이 개수보다 많이 놓지 못하게 막는다
    ============================================================ */
 const MYHOME = [
   { name:'냉장고 (4도어 키친핏)', w:912, d:697, z:1853, kind:'appl', chk:true, color:'#e6dccb', model:'bespoke4',
@@ -618,8 +622,10 @@ function mirrorPlan() {
 }
 function livingCX() { const r = PLAN.rooms.find(r => r.name === '거실'); return r.x + r.w / 2; }   // 거실 가운데 (가로)
 function activeRooms() { return PLAN.rooms.filter(r => on(r.when)); }
-function fixtures() { const k = K(); return PLAN.fixtures.filter(f => on(f.when)).map(f => ({ name:f.name, x:f.x * k, y:f.y * k, w:f.w * k, h:f.h * k, rot:0 })); }
-function hitsOther(it) { return vis().some(o => o !== it && o.kind !== 'mat' && it.kind !== 'mat' && overlaps(it, o)) || fixtures().some(f => overlaps(it, f)); }
+function fixtures() { const k = K(); return PLAN.fixtures.filter(f => on(f.when)).map(f => ({ name:f.name, x:f.x * k, y:f.y * k, w:f.w * k, h:f.h * k, z:f.z, rot:0 })); }
+/* 높이가 겹칠 때만 부딪힌 것으로 본다 (벽걸이 TV 아래 낮은 수납장은 괜찮음). z 가 없으면 천장까지 */
+function vOver(a, b) { const a0 = a.lift > 0 ? +a.lift : 0, b0 = b.lift > 0 ? +b.lift : 0, a1 = a0 + (a.z > 0 ? +a.z : 9999), b1 = b0 + (b.z > 0 ? +b.z : 9999); return a0 < b1 - 5 && b0 < a1 - 5; }
+function hitsOther(it) { return vis().some(o => o !== it && o.kind !== 'mat' && it.kind !== 'mat' && vOver(it, o) && overlaps(it, o)) || fixtures().some(f => vOver(it, f) && overlaps(it, f)); }
 function blocked(it) { return hitsOther(it) || hitsWall(it); }
 function normOpts() {
   PLAN.options.forEach(o => {
@@ -826,7 +832,7 @@ function obstacles(it) {   // 막힌 것들: 벽·창, 붙박이, 다른 가구 
   const k = K(), out = [];
   getGrid().rects.forEach(q => { if (q.t === 2 || q.t >= 1000) out.push({ x:q.x0 * k, y:q.y0 * k, w:(q.x1 - q.x0) * k, h:(q.y1 - q.y0) * k }); });
   fixtures().forEach(f => out.push({ x:f.x, y:f.y, w:f.w, h:f.h }));
-  vis().forEach(o => { if (o !== it && o.kind !== 'mat') rectsOf(o).forEach(r => out.push(r)); });
+  vis().forEach(o => { if (o !== it && o.kind !== 'mat' && !(o.lift >= 300)) rectsOf(o).forEach(r => out.push(r)); });   // 벽걸이(30cm 넘게 띄운 것)는 지나가는 데 걸리지 않음
   return out;
 }
 function clearances(it) {   // 가구의 네 변에서 가장 가까운 막힌 것까지의 거리
@@ -1739,7 +1745,10 @@ fillLook();
    말로 시키기 연결 방식
    · 클로드 아티팩트로 열면(capabilities {sample:{}} 선언) 앱 안에서 바로 클로드가 가구를 옮긴다.
    · 그 밖(깃허브 페이지 등)에서는 「복사 방식」: 보낼 글을 복사 → 클로드 앱에 붙여 넣기 → 답을 다시 붙여 넣어 적용.
-   두 방식 모두 같은 명령(move · add · status · remove)을 aiApply 로 적용하고, 되돌리기가 된다.
+   두 방식 모두 같은 명령(place · status · remove)을 aiApply 로 적용하고, 되돌리기가 된다.
+   클로드는 좌표를 계산하지 않는다: 「침실2 오른쪽 벽 시작」처럼 말하면 placeItem 이 겹침·문 앞·창·지나갈 길을 보며 빈자리를 찾는다.
+   클로드에게는 방마다 네 면이 벽·문·창·트임인지(roomSides)와, 바로 연결일 때는 평면 그림(planBlob)도 준다.
+   확인할 것의 「지나갈 길」은 현관에서 50mm 칸으로 걸어 들어가 보는 계산(walkMap)이다.
    ============================================================ */
 function hitR(r, z) { return r.x < z.x + z.w && r.x + r.w > z.x && r.y < z.y + z.h && r.y + r.h > z.y; }
 function roomAt(x, y) { const k = K(), r = activeRooms().find(q => inR(x / k, y / k, [q.x, q.y, q.w, q.h])); return r ? r.name : ''; }
@@ -1751,28 +1760,132 @@ function nearRoom(rc, pref) {   // 문·창 사각형에 맞닿은 방 이름 (p
   return r ? r.name : '';
 }
 function doorName(o) { return o.entrance ? '현관문' : (nearRoom(o.r, true) || '방') + ' 문'; }
+const cm = v => Math.round(v / 10) + 'cm';
+/* ---------- 문 앞 · 창 · 가구 앞 ---------- */
+const FRONTNEED = { sofa:1, couch:1, desk:1, shelf:1, tall:1, appl:1, gym:1 };   // 앞에 서거나 앉을 자리가 있어야 하는 것
+const NOREACH = { lamp:1, panel:1, chair:1, tv:1, mat:1 };                      // 지나갈 길 검사에서 빼는 것
+const BACKW = ['위', '오른쪽', '아래', '왼쪽'];                                  // 회전별 뒷면이 향하는 벽
+function frontRect(it, d) {
+  const w = ew(it), h = eh(it);
+  switch (it.rot & 3) {
+    case 1: return { x:it.x - d, y:it.y, w:d, h };
+    case 2: return { x:it.x, y:it.y - d, w, h:d };
+    case 3: return { x:it.x + w, y:it.y, w:d, h };
+    default: return { x:it.x, y:it.y + h, w, h:d };
+  }
+}
+function solidAt(r, skip) {   // 사각형 r 이 벽·붙박이·가구(의자 빼고)에 걸리는지
+  if (hitsWall({ x:r.x, y:r.y, w:r.w, h:r.h, rot:0, kind:'box' })) return true;
+  return fixtures().some(f => hitR(f, r)) || vis().some(o => o !== skip && o.kind !== 'mat' && o.kind !== 'chair' && !(o.lift >= 300) && rectsOf(o).some(q => hitR(q, r)));
+}
+function doorZones() {
+  const k = K(), D = 600;
+  return PLAN.openings.filter(o => on(o.when) && o.door).map(o => { const r = o.r.map(v => v * k); return { o, z: r[2] >= r[3] ? { x:r[0], y:r[1] - D, w:r[2], h:r[3] + D * 2 } : { x:r[0] - D, y:r[1], w:r[2] + D * 2, h:r[3] } }; });
+}
+function doorwayHit(it) {   // 문 구멍 자체에 가구가 들어가 있으면 그 문 (벽은 아니지만 문을 막음)
+  if (it.kind === 'mat') return null; const k = K();
+  return PLAN.openings.filter(o => on(o.when) && (o.door || o.slide)).find(o => { const r = { x:o.r[0] * k, y:o.r[1] * k, w:o.r[2] * k, h:o.r[3] * k }; return rectsOf(it).some(q => hitR(q, r)); }) || null;
+}
+function doorHit(it) { if (it.lift >= 300 || it.kind === 'mat') return null; const d = doorZones().find(q => rectsOf(it).some(r => hitR(r, q.z))); return d ? d.o : null; }
+function winHit(it) {   // 창을 가리는지: 보통 창은 창 아래 끝보다 30cm 넘게 높으면, 바닥까지 내려온 창은 120cm 이상인 가구만
+  if (it.lift > 0 || it.kind === 'mat') return null;
+  const k = K(), D = 150;
+  return PLAN.windows.find(w0 => {
+    if (w0.louver) return false;
+    const s = w0.sill || 0;
+    if (!(s >= 500 ? it.z > s + 300 : it.z >= 1200)) return false;
+    const r = w0.r.map(v => v * k), z = r[2] >= r[3] ? { x:r[0], y:r[1] - D, w:r[2], h:r[3] + D * 2 } : { x:r[0] - D, y:r[1], w:r[2] + D * 2, h:r[3] };
+    return rectsOf(it).some(q => hitR(q, z));
+  }) || null;
+}
+function hitWho(it) {
+  if (it.kind === 'mat') return null;
+  return vis().find(o => o !== it && o.kind !== 'mat' && vOver(it, o) && overlaps(it, o)) || fixtures().find(f => vOver(it, f) && overlaps(it, f)) || null;
+}
+
+/* ---------- 지나갈 길: 현관에서 걸어서 갈 수 있는지 (50mm 칸으로 계산) ---------- */
+const WC = 50, R60 = 290, R45 = 215;   // 사람 가운데에서 양옆으로 필요한 거리 (60cm 길 · 45cm 겨우 지나감)
+function walkMap() {
+  const k = K(), W = Math.ceil(PW() / WC) + 1, H = Math.ceil(PH() / WC) + 1, n = W * H, blk = new Uint8Array(n).fill(1);
+  const span = (a, len, N, inner) => inner ? [Math.max(0, Math.ceil(a / WC - 0.5)), Math.min(N, Math.floor((a + len) / WC - 0.5) + 1)] : [Math.max(0, Math.floor(a / WC)), Math.min(N, Math.ceil((a + len) / WC))];
+  const put = (x, y, w, h, v, inner) => { const [i0, i1] = span(x, w, W, inner), [j0, j1] = span(y, h, H, inner); if (i1 > i0) for (let j = j0; j < j1; j++) blk.fill(v, j * W + i0, j * W + i1); };
+  activeRooms().forEach(r => put(r.x * k, r.y * k, r.w * k, r.h * k, 0, true));
+  PLAN.openings.filter(o => on(o.when) && (o.door || o.slide)).forEach(o => put(o.r[0] * k, o.r[1] * k, o.r[2] * k, o.r[3] * k, 0, true));
+  PLAN.solids.forEach(q => put(q[0] * k, q[1] * k, q[2] * k, q[3] * k, 1, false));
+  fixtures().forEach(f => put(f.x, f.y, f.w, f.h, 1, false));
+  vis().forEach(o => { if (o.kind !== 'mat' && !(o.lift >= 300) && !blocked(o) && !doorwayHit(o)) rectsOf(o).forEach(r => put(r.x, r.y, r.w, r.h, 1, false)); });   // 이미 빨간 가구(벽·겹침·문 막음)는 길 계산에서 빼서 경고가 줄줄이 생기지 않게
+  const d = new Float32Array(n), S2 = Math.SQRT2;   // 가장 가까운 막힌 칸까지 거리 (칸 수)
+  for (let p = 0; p < n; p++) d[p] = blk[p] ? 0 : 1e9;
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+    const p = j * W + i; if (!d[p]) continue;
+    d[p] = Math.min(d[p], i > 0 ? d[p - 1] + 1 : 1, j > 0 ? d[p - W] + 1 : 1, i > 0 && j > 0 ? d[p - W - 1] + S2 : 1, i < W - 1 && j > 0 ? d[p - W + 1] + S2 : 1);
+  }
+  for (let j = H - 1; j >= 0; j--) for (let i = W - 1; i >= 0; i--) {
+    const p = j * W + i; if (!d[p]) continue;
+    d[p] = Math.min(d[p], i < W - 1 ? d[p + 1] + 1 : 1, j < H - 1 ? d[p + W] + 1 : 1, i < W - 1 && j < H - 1 ? d[p + W + 1] + S2 : 1, i > 0 && j < H - 1 ? d[p + W - 1] + S2 : 1);
+  }
+  const fits = (p, r) => (d[p] - 0.5) * WC >= r;
+  const st = activeRooms().find(r => r.name === '현관') || activeRooms()[0];
+  const flood = r => {
+    const seen = new Uint8Array(n), q = [], [i0, i1] = span(st.x * k, st.w * k, W, true), [j0, j1] = span(st.y * k, st.h * k, H, true);
+    for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) { const p = j * W + i; if (fits(p, r)) { seen[p] = 1; q.push(p); } }
+    for (let h = 0; h < q.length; h++) {
+      const p = q[h], i = p % W;
+      [i > 0 ? p - 1 : -1, i < W - 1 ? p + 1 : -1, p - W, p + W].forEach(c => { if (c >= 0 && c < n && !seen[c] && fits(c, r)) { seen[c] = 1; q.push(c); } });
+    }
+    return seen;
+  };
+  return { W, H, span, fits, a60: flood(R60), a45: flood(R45) };
+}
+function anyIn(wm, arr, r) { const [i0, i1] = wm.span(r.x, r.w, wm.W, true), [j0, j1] = wm.span(r.y, r.h, wm.H, true); for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++) if (arr[j * wm.W + i]) return true; return false; }
+function accessZones(it, rad) {   // 그 가구를 쓰려면 사람이 서야 하는 띠 (위·아래·왼쪽·오른쪽)
+  const w = ew(it), h = eh(it), dep = rad + 200;
+  const all = [{ x:it.x, y:it.y - dep, w, h:dep }, { x:it.x, y:it.y + h, w, h:dep }, { x:it.x - dep, y:it.y, w:dep, h }, { x:it.x + w, y:it.y, w:dep, h }];
+  const back = [0, 3, 1, 2][it.rot & 3], front = [1, 2, 0, 3][it.rot & 3];
+  if (FRONTNEED[it.kind]) return [all[front]];
+  if (it.kind === 'bed') return all.filter((z, i) => i !== back);
+  return all;
+}
+function reachList(wm) {   // [{id, t, w}] w: 2 = 갈 수 없음, 1 = 좁음. 방은 한 줄로 묶는다
+  const out = [], k = K(), dead = {}, deadN = [], narrowN = [];
+  activeRooms().forEach(r => {
+    if (r.name === '현관') return;
+    const R = { x:r.x * k, y:r.y * k, w:r.w * k, h:r.h * k };
+    const [i0, i1] = wm.span(R.x, R.w, wm.W, true), [j0, j1] = wm.span(R.y, R.h, wm.H, true);
+    let room45 = false; for (let j = j0; j < j1 && !room45; j++) for (let i = i0; i < i1; i++) if (wm.fits(j * wm.W + i, R45)) { room45 = true; break; }
+    if (!room45) return;   // 원래 사람이 들어갈 자리가 없는 곳
+    if (!anyIn(wm, wm.a45, R)) { dead[r.name] = 1; deadN.push(r.name); }
+    else if (!anyIn(wm, wm.a60, R)) narrowN.push(r.name);
+  });
+  if (deadN.length) out.push({ id:'', t:`현관에서 들어갈 길이 막힌 곳: ${deadN.join(', ')} (가는 길목을 가구가 막았어요).`, w:2 * deadN.length });
+  if (narrowN.length) out.push({ id:'', t:`들어가는 길에 60cm보다 좁은 곳이 있는 방: ${narrowN.join(', ')}.`, w:narrowN.length });
+  vis().forEach(it => {
+    if (NOREACH[it.kind] || it.lift >= 300 || dead[roomOf(it)] || blocked(it)) return;
+    if (!accessZones(it, R45).some(z => anyIn(wm, wm.a45, z))) out.push({ id:it.id, t:`${it.name}: 앞에 설 자리까지 갈 길이 없어요 (막혔거나 45cm보다 좁아요).`, w:2 });
+    else if (!accessZones(it, R60).some(z => anyIn(wm, wm.a60, z))) out.push({ id:it.id, t:`${it.name}: 앞까지 가는 길에 60cm보다 좁은 곳이 있어요.`, w:1 });
+  });
+  return out;
+}
+function reachCount() { return reachList(walkMap()).reduce((s, q) => s + q.w, 0); }
+
 function checks() {
-  const out = [], seen = {}, k = K(), list = vis().filter(i => i.kind !== 'mat');
-  const add = (id, t, bad, key) => { key = key || t; if (seen[key]) return; seen[key] = 1; out.push({ id, t, bad:!!bad }); };
-  list.forEach(it => {
-    if (hitsWall(it)) add(it.id, `${it.name}: 벽에 걸치거나 집 밖으로 나가 있어요.`, true);
-    else if (hitsOther(it)) add(it.id, `${it.name}: 다른 가구나 붙박이와 겹쳐요.`, true);
+  const out = [], seen = {}, list = vis().filter(i => i.kind !== 'mat'), bad = {};
+  const add = (id, t, red, key) => { key = key || t; if (seen[key]) return; seen[key] = 1; out.push({ id, t, bad:!!red }); };
+  list.forEach(it => {   // 빨강: 실제로 놓을 수 없는 것
+    if (hitsWall(it)) { bad[it.id] = 1; add(it.id, `${it.name}: 벽에 걸치거나 집 밖으로 나가 있어요.`, true); return; }
+    const dw = doorwayHit(it); if (dw) { bad[it.id] = 1; add(it.id, `${it.name}: ${dw.slide ? '가변벽' : doorName(dw)} 자리를 막고 있어요.`, true); return; }
+    const o = hitWho(it); if (!o) return;
+    bad[it.id] = 1;
+    const key = [it.id, o.id || o.name].sort().join('|'), hi = it.lift > 0 ? it : o.lift > 0 ? o : null, lo = hi === it ? o : it;
+    if (hi && !(lo.lift > 0) && lo.z > 0) add(it.id, `${hi.name} 아래에 둔 ${lo.name}의 높이(${cm(lo.z)})가 ${hi.name} 아래 끝(바닥에서 ${cm(hi.lift)})보다 높아요.`, true, key);
+    else add(it.id, `${it.name} ↔ ${o.name}: 서로 겹쳐요.`, true, key);
   });
-  list.forEach(it => {   // 지나가기엔 좁고 버리기엔 아까운 틈 (10~60cm)
-    if (blocked(it)) return;
-    const c = clearances(it), a = c.a;
-    [['왼쪽', c.l, 'x', a.x - c.l, a.x], ['오른쪽', c.r, 'x', a.x + a.w, a.x + a.w + c.r], ['위쪽', c.u, 'y', a.y - c.u, a.y], ['아래쪽', c.d, 'y', a.y + a.h, a.y + a.h + c.d]]
-      .forEach(s => { if (s[1] >= 100 && s[1] < 600) add(it.id, `${it.name} ${s[0]} 틈이 ${Math.round(s[1] / 10)}cm예요. 지나다니려면 60~90cm는 있어야 해요.`, false, s[2] + Math.round(s[3] / 20) + ':' + Math.round(s[4] / 20)); });
+  list.forEach(it => {   // 주황: 쓰기 불편한 것
+    if (bad[it.id]) return;
+    const d = doorHit(it); if (d) add(it.id, `${it.name}: ${doorName(d)} 앞 60cm 안에 있어 문 여닫기·지나가기가 불편해요.`);
+    const w = winHit(it); if (w) add(it.id, `${it.name}: ${nearRoom(w.r)} 창을 가려요 (높이 ${cm(it.z)}).`);
   });
-  PLAN.openings.filter(o => on(o.when) && o.door).forEach(o => {   // 문 앞 60cm
-    const r = o.r.map(v => v * k), D = 600, z = r[2] >= r[3] ? { x:r[0], y:r[1] - D, w:r[2], h:r[3] + D * 2 } : { x:r[0] - D, y:r[1], w:r[2] + D * 2, h:r[3] };
-    list.forEach(it => { if (rectsOf(it).some(q => hitR(q, z))) add(it.id, `${it.name}: ${doorName(o)} 앞 60cm 안에 있어 문 여닫기·지나가기가 불편할 수 있어요.`); });
-  });
-  PLAN.windows.forEach(w0 => {   // 키 큰 가구가 창을 가림
-    if (w0.louver) return;
-    const r = w0.r.map(v => v * k), D = 150, z = r[2] >= r[3] ? { x:r[0], y:r[1] - D, w:r[2], h:r[3] + D * 2 } : { x:r[0] - D, y:r[1], w:r[2] + D * 2, h:r[3] };
-    list.forEach(it => { if (!(it.lift > 0) && it.z > Math.max((w0.sill || 0) + 100, 1000) && rectsOf(it).some(q => hitR(q, z))) add(it.id, `${it.name}: ${nearRoom(w0.r)} 창을 가려요 (높이 ${Math.round(it.z / 10)}cm).`); });
-  });
+  reachList(walkMap()).forEach(q => add(q.id, q.t));
   return out;
 }
 function renderChecks() {
@@ -1780,7 +1893,8 @@ function renderChecks() {
   list.forEach(c => {
     const row = document.createElement('div'); row.className = 'chk' + (c.bad ? ' bad' : '');
     const dot = document.createElement('i'), t = document.createElement('span'); t.textContent = c.t;
-    row.append(dot, t); row.onclick = () => { selId = c.id; render(); if (window.innerWidth <= 860) $('stageCol').scrollIntoView({ behavior:'smooth', block:'start' }); };
+    row.append(dot, t);
+    if (c.id) row.onclick = () => { selId = c.id; render(); if (window.innerWidth <= 860) $('stageCol').scrollIntoView({ behavior:'smooth', block:'start' }); };
     box.appendChild(row);
   });
   $('chkNone').classList.toggle('hide', list.length > 0);
@@ -1788,68 +1902,332 @@ function renderChecks() {
   $('chkN').textContent = list.length; $('chkN').classList.toggle('hide', !list.length);
 }
 
+/* ---------- 방 네 면 읽기: 벽 · 문 · 창 · 트임 ---------- */
+function roomAtP(x, y) { const L = activeRooms(), r = L.find(q => inR(x, y, [q.x, q.y, q.w, q.h])) || L.find(q => x >= q.x && x <= q.x + q.w && y >= q.y && y <= q.y + q.h); return r ? r.name : ''; }
+function gridType(x, y) {
+  const g = getGrid(); let i = -1, j = -1;
+  for (let a = 0; a < g.nx; a++) if (x >= g.X[a] && x < g.X[a + 1]) { i = a; break; }
+  for (let b = 0; b < g.ny; b++) if (y >= g.Y[b] && y < g.Y[b + 1]) { j = b; break; }
+  return i < 0 || j < 0 ? 0 : g.type[j * g.nx + i];
+}
+function roomSides(r) {   // { 위:[{kind, a, b}], ... } a·b 는 그 면의 왼쪽(위쪽) 끝에서 mm
+  const g = getGrid(), k = K(), out = {}, S = 50, off = 40;
+  [['위', 0], ['아래', 1], ['왼쪽', 2], ['오른쪽', 3]].forEach(([nm, s]) => {
+    const len = s < 2 ? r.w : r.h, segs = [];
+    for (let t = S / 2; t < len; t += S) {
+      const px = d => s < 2 ? r.x + t : (s === 2 ? r.x - d : r.x + r.w + d), py = d => s < 2 ? (s === 0 ? r.y - d : r.y + r.h + d) : r.y + t;
+      const ty = gridType(px(off), py(off));
+      let kind;
+      if (ty === 1) { const to = roomAtP(px(off), py(off)); kind = to ? `트임(→${to})` : '트임'; }
+      else if (ty >= 1000) { const w0 = g.wins[ty - 1000]; kind = w0.louver ? '벽' : `창(바닥에서 ${cm(w0.sill || 0)}부터)`; }
+      else if (ty >= 10) {   // 문 건너편 방은 문 한가운데에서 바깥쪽으로 한 번만 본다
+        const o = g.ops[ty - 10], q = o.r, cx = q[0] + q[2] / 2, cy = q[1] + q[3] / 2;
+        const to = roomAtP(s < 2 ? cx : (s === 2 ? q[0] - 80 : q[0] + q[2] + 80), s < 2 ? (s === 0 ? q[1] - 80 : q[1] + q[3] + 80) : cy);
+        kind = o.entrance ? '현관문' : `${o.slide ? '가변벽' : '문'}${to ? '(→' + to + ')' : ''}`;
+      }
+      else kind = '벽';
+      const last = segs[segs.length - 1];
+      if (last && last.kind === kind) last.b = Math.min(len, t + S / 2); else segs.push({ kind, a:Math.max(0, t - S / 2), b:Math.min(len, t + S / 2) });
+    }
+    for (let i = 0; i < segs.length && segs.length > 1; i++) {   // 10cm 안 되는 조각은 옆 조각에 붙인다
+      if (segs[i].b - segs[i].a >= 100) continue;
+      const j = i > 0 ? i - 1 : i + 1; segs[j].a = Math.min(segs[j].a, segs[i].a); segs[j].b = Math.max(segs[j].b, segs[i].b); segs.splice(i, 1); i = -1;
+      for (let m = segs.length - 1; m > 0; m--) if (segs[m].kind === segs[m - 1].kind) { segs[m - 1].b = segs[m].b; segs.splice(m, 1); }
+    }
+    out[nm] = segs.map(q => ({ kind:q.kind, a:Math.round(q.a * k / 10) * 10, b:Math.round(q.b * k / 10) * 10 }));
+  });
+  return out;
+}
+function sideText(segs) { return segs.length === 1 ? segs[0].kind : segs.map(q => `${q.a}~${q.b} ${q.kind}`).join(', '); }
+function posText(b) {   // 사각형 b 가 어느 방, 어느 벽에 붙었는지
+  const k = K(), cx = b.x + b.w / 2, cy = b.y + b.h / 2, r = activeRooms().find(q => inR(cx / k, cy / k, [q.x, q.y, q.w, q.h]));
+  if (!r) return '방 밖';
+  const R = { x:r.x * k, y:r.y * k, w:r.w * k, h:r.h * k }, e = 60, t = [];
+  if (Math.abs(b.y - R.y) <= e) t.push('위'); if (Math.abs(b.y + b.h - R.y - R.h) <= e) t.push('아래');
+  if (Math.abs(b.x - R.x) <= e) t.push('왼쪽'); if (Math.abs(b.x + b.w - R.x - R.w) <= e) t.push('오른쪽');
+  return `${r.name} · ${t.length ? t.join('·') + ' 벽에 붙음' : '벽에서 떨어짐'} (방 왼쪽에서 ${Math.round((b.x - R.x) / 10) * 10}, 위에서 ${Math.round((b.y - R.y) / 10) * 10})`;
+}
+function itemBox(it) { return { x:it.x, y:it.y, w:ew(it), h:eh(it) }; }
+
+/* ---------- 자리 찾기: 클로드는 「침실2 오른쪽 벽」처럼 말하고, 정확한 자리는 앱이 계산 ---------- */
+function normWall(s) {
+  s = String(s == null ? '' : s);
+  if (/가운|중앙|center|middle/i.test(s)) return '가운데';
+  if (/북|위|top|north|up/i.test(s)) return '위';
+  if (/남|아래|밑|bottom|south|down/i.test(s)) return '아래';
+  if (/서|왼|left|west/i.test(s)) return '왼쪽';
+  if (/동|오른|right|east/i.test(s)) return '오른쪽';
+  return '';
+}
+function normAt(s, wall) {   // 0 시작 · 1 끝 · 0.5 가운데 · {mm}
+  if (s == null || s === '') return 0.5;
+  if (typeof s === 'number' || /^\s*-?\d+(\.\d+)?\s*(mm)?\s*$/.test(String(s))) return { mm: parseFloat(s) };
+  s = String(s);
+  if (/시작|처음|start|first/i.test(s)) return 0;
+  if (/끝|end|last/i.test(s)) return 1;
+  if (/가운|중앙|center|middle/i.test(s)) return 0.5;
+  const hz = wall === '위' || wall === '아래';
+  if (hz ? /왼|서|left|west/i.test(s) : /위|북|top|north/i.test(s)) return 0;
+  if (hz ? /오른|동|right|east/i.test(s) : /아래|남|bottom|south/i.test(s)) return 1;
+  return 0.5;
+}
+function findRoom(s) {
+  const z = v => String(v || '').replace(/\s/g, ''), q = z(s), L = activeRooms();
+  if (!q) return null;
+  return L.find(r => z(r.name) === q) || L.find(r => z(r.name).startsWith(q)) || L.find(r => q.indexOf(z(r.name)) >= 0) || L.find(r => z(r.name).indexOf(q) >= 0) || null;
+}
+function findPlaced(s) {   // 가구 id, 없으면 이름(같은 이름이면 마지막에 놓은 것)
+  if (s == null || s === '') return null;
+  s = String(s).trim();
+  return state.items.find(i => i.id === s) || state.items.slice().reverse().find(i => i.name === s) || state.items.slice().reverse().find(i => i.name.indexOf(s) >= 0) || null;
+}
+function wallRot(it, wall) {
+  if (HASBACK[it.kind]) return { 위:0, 오른쪽:1, 아래:2, 왼쪽:3 }[wall];
+  const hz = wall === '위' || wall === '아래';
+  return hz ? (it.w >= it.h ? 0 : 1) : (it.w >= it.h ? 1 : 0);
+}
+function spotsWall(it, R, wall, at, gap) {
+  const w = ew(it), h = eh(it), hz = wall === '위' || wall === '아래', len = (hz ? R.w : R.h) - (hz ? w : h);
+  if (len < -5) return [];
+  const L = Math.max(0, len), pref = typeof at === 'object' ? Math.max(0, Math.min(L, at.mm)) : L * at, ts = [];
+  for (let t = 0; t <= L; t += SNAP) ts.push(t);
+  if (ts[ts.length - 1] < L) ts.push(L);
+  ts.sort((a, b) => Math.abs(a - pref) - Math.abs(b - pref));
+  return ts.map(t => hz ? { x:R.x + t, y: wall === '위' ? R.y + gap : R.y + R.h - h - gap } : { x: wall === '왼쪽' ? R.x + gap : R.x + R.w - w - gap, y:R.y + t });
+}
+function spotsCenter(it, R) {
+  const w = ew(it), h = eh(it), cx = R.x + (R.w - w) / 2, cy = R.y + (R.h - h) / 2, out = [];
+  for (let dy = -R.h / 2; dy <= R.h / 2; dy += 100) for (let dx = -R.w / 2; dx <= R.w / 2; dx += 100) {
+    const x = cx + dx, y = cy + dy;
+    if (x >= R.x - 1 && y >= R.y - 1 && x + w <= R.x + R.w + 1 && y + h <= R.y + R.h + 1) out.push({ x, y, s:dx * dx + dy * dy });
+  }
+  return out.sort((a, b) => a.s - b.s);
+}
+function backDir(t) {   // 뒷면 방향 0 위 · 1 오른쪽 · 2 아래 · 3 왼쪽. 뒷면이 없는 가구(책상으로 쓰는 탁자 등)는 붙은 벽 쪽
+  if (HASBACK[t.kind]) return t.rot & 3;
+  const k = K(), b = itemBox(t), r = activeRooms().find(q => inR((b.x + b.w / 2) / k, (b.y + b.h / 2) / k, [q.x, q.y, q.w, q.h]));
+  if (r) {
+    const R = { x:r.x * k, y:r.y * k, w:r.w * k, h:r.h * k }, d = [b.y - R.y, R.x + R.w - b.x - b.w, R.y + R.h - b.y - b.h, b.x - R.x], len = [b.w, b.h, b.w, b.h];
+    let best = -1; d.forEach((v, i) => { if (Math.abs(v) <= 60 && (best < 0 || len[i] > len[best])) best = i; });
+    if (best >= 0) return best;
+  }
+  return t.rot & 3;
+}
+function spotsNext(it, t, side) {   // t 와 같은 벽선에 맞춰 바로 옆 (시작 쪽 / 끝 쪽)
+  const b = backDir(t), w = ew(it), h = eh(it), W = ew(t), H = eh(t), sides = side === 0 ? ['s'] : side === 1 ? ['e'] : ['e', 's'], out = [];
+  for (let g = 0; g <= 300; g += 50) sides.forEach(sd => {
+    if (b === 0 || b === 2) out.push({ x: sd === 's' ? t.x - w - g : t.x + W + g, y: b === 0 ? t.y : t.y + H - h });
+    else out.push({ x: b === 3 ? t.x : t.x + W - w, y: sd === 's' ? t.y - h - g : t.y + H + g });
+  });
+  return out;
+}
+function spotsFront(it, t) {   // t 의 앞쪽 가운데 (의자는 t 를 바라보게 = 의자 뒷면이 바깥쪽)
+  const f = (backDir(t) + 2) & 3, W = ew(t), H = eh(t);   // f: t 의 앞이 향하는 쪽
+  if (HASBACK[it.kind]) it.rot = f;
+  const w = ew(it), h = eh(it), out = [];
+  for (let g = 0; g <= 400; g += 50) for (const s of [0, -100, 100, -200, 200, -300, 300]) {
+    if (f === 2) out.push({ x:t.x + (W - w) / 2 + s, y:t.y + H + g });
+    else if (f === 0) out.push({ x:t.x + (W - w) / 2 + s, y:t.y - h - g });
+    else if (f === 3) out.push({ x:t.x - w - g, y:t.y + (H - h) / 2 + s });
+    else out.push({ x:t.x + W + g, y:t.y + (H - h) / 2 + s });
+  }
+  return out;
+}
+function spotOk(it, lvl) {   // lvl 0: 다 지킴 · 1: 창 가림은 봐줌 · 2: 겹치지만 않으면
+  if (hitsWall(it) || hitsOther(it) || doorwayHit(it)) return false;
+  if (lvl >= 2) return true;
+  if (doorHit(it)) return false;
+  if (FRONTNEED[it.kind] && solidAt(frontRect(it, 500), it)) return false;
+  if (it.kind !== 'chair' && vis().some(o => o !== it && FRONTNEED[o.kind] && rectsOf(it).some(q => hitR(q, frontRect(o, 500))))) return false;
+  if (lvl < 1 && winHit(it)) return false;
+  return true;
+}
+function placeItem(it, c, isNew) {
+  const keep = { x:it.x, y:it.y, rot:it.rot }, k = K();
+  const near = c.front_of != null && c.front_of !== '' ? 'front' : c.next_to != null && c.next_to !== '' ? 'next' : '';
+  let spots, where;
+  if (near) {
+    const t = findPlaced(near === 'front' ? c.front_of : c.next_to);
+    if (!t || t === it) return { err:`${it.name}: ${near === 'front' ? '앞' : '옆'}에 둘 기준 가구(${near === 'front' ? c.front_of : c.next_to})를 못 찾았어요` };
+    if (near === 'front') spots = spotsFront(it, t);
+    else { const b = backDir(t), hz = (b & 1) === 0; it.rot = HASBACK[it.kind] ? b : hz ? (it.w >= it.h ? 0 : 1) : (it.w >= it.h ? 1 : 0); spots = spotsNext(it, t, normAt(c.side, hz ? '위' : '왼쪽')); }
+    where = `${t.name} ${near === 'front' ? '앞' : '옆'}`;
+  } else if (c.zone) {
+    const z0 = PLAN.zones.find(q => q.name === String(c.zone).trim()) || PLAN.zones.find(q => q.name.indexOf(String(c.zone).trim()) >= 0);
+    if (!z0) return { err:`'${c.zone}' 자리표시를 못 찾았어요` };
+    const Z = { x:z0.x * k, y:z0.y * k, w:z0.w * k, h:z0.h * k }, rm = activeRooms().find(q => inR(z0.x + z0.w / 2, z0.y + z0.h / 2, [q.x, q.y, q.w, q.h]));
+    const R0 = rm ? { x:rm.x * k, y:rm.y * k, w:rm.w * k, h:rm.h * k } : Z;
+    const wall = Math.abs(Z.x - R0.x) < 30 ? '왼쪽' : Math.abs(Z.x + Z.w - R0.x - R0.w) < 30 ? '오른쪽' : Math.abs(Z.y - R0.y) < 30 ? '위' : '아래';
+    it.rot = wallRot(it, wall); spots = spotsWall(it, Z, wall, 0.5, 0); where = z0.name;
+    if (!spots.length) { Object.assign(it, keep); return { err:`${it.name}: ${z0.name}보다 커요` }; }
+  } else {
+    const r0 = findRoom(c.room);
+    if (!r0) return { err: c.room ? `'${c.room}' 방을 못 찾았어요` : `${it.name}: 어느 방에 둘지(room)가 없어요` };
+    const R = { x:r0.x * k, y:r0.y * k, w:r0.w * k, h:r0.h * k }, wall = normWall(c.wall) || '가운데';
+    if (c.rot != null && c.rot !== '' && isFinite(+c.rot)) it.rot = (+c.rot | 0) & 3;
+    else if (wall !== '가운데') it.rot = wallRot(it, wall);
+    else it.rot = (it.w >= it.h) === (R.w >= R.h) ? 0 : 1;
+    spots = wall === '가운데' ? spotsCenter(it, R) : spotsWall(it, R, wall, normAt(c.at, wall), Math.max(0, +c.gap || 0));
+    where = `${r0.name} ${wall === '가운데' ? '가운데' : wall + ' 벽'}`;
+    if (!spots.length) { Object.assign(it, keep); return { err:`${it.name}: ${where}보다 가구가 길어요 (${Math.max(ew(it), eh(it))}mm)` }; }
+  }
+  const idx = state.items.indexOf(it); if (idx >= 0) state.items.splice(idx, 1);
+  const baseL = reachList(walkMap()), base = baseL.reduce((s, q) => s + q.w, 0), baseT = baseL.map(q => q.t);
+  if (idx >= 0) state.items.splice(idx, 0, it); else state.items.push(it);
+  const done = lvl => {
+    const why = lvl === 0 ? [] : [winHit(it) && '창을 조금 가림', doorHit(it) && `${doorName(doorHit(it))} 앞에 걸침`].filter(Boolean);
+    if (lvl > 0) reachList(walkMap()).forEach(q => { if (baseT.indexOf(q.t) < 0) why.push(q.t.replace(/[.]$/, '')); });
+    return { ok:`${it.name} → ${where}${why.length ? ' (빈자리가 모자라 이렇게 됨: ' + why.join(' / ') + ')' : ''} [id ${it.id}]` };
+  };
+  for (let lvl = 0; lvl < 2; lvl++) {   // 0: 다 지킴 · 1: 창 가림만 봐줌 — 지나갈 길을 더 막는 자리는 버림
+    let tries = 0;
+    for (const p of spots) {
+      it.x = r5(p.x); it.y = r5(p.y);
+      if (!spotOk(it, lvl)) continue;
+      if (tries++ >= 30) break;
+      if (reachCount() <= base) return done(lvl);
+    }
+  }
+  let best = null, tries = 0;   // 2: 겹치지만 않으면 — 그중 지나갈 길을 가장 덜 막는 자리
+  for (const p of spots) {
+    it.x = r5(p.x); it.y = r5(p.y);
+    if (!spotOk(it, 2)) continue;
+    const sc = reachCount() * 10 + (doorHit(it) ? 3 : 0) + (winHit(it) ? 1 : 0);
+    if (!best || sc < best.sc) best = { x:it.x, y:it.y, sc };
+    if (++tries >= 40) break;
+  }
+  if (best) { it.x = best.x; it.y = best.y; return done(2); }
+  if (isNew) state.items.splice(state.items.indexOf(it), 1); else Object.assign(it, keep);
+  return { err:`${it.name}: ${where}에는 겹치지 않는 빈자리가 없어요` };
+}
+
 /* ---------- 말로 시키기 ---------- */
-let aiSample = null, aiUndoStack = [], aiPrompt = '', aiBusy = false;
-const AI_EX = ['확인할 것 고쳐 줘', '침실2에 컴퓨터 책상이랑 스텝밀 넣어 줘', '거실 지나다니는 길을 넓게 다시 놓아 줘', '아기침대 놓을 만한 자리 찾아 줘'];
+let aiSample = null, aiUndoStack = [], aiPrompt = '', aiBusy = false, aiCtl = null, aiLastReq = '';
+const AI_EX = ['확인할 것 고쳐 줘', '침실2에 컴퓨터 책상이랑 의자 넣어 줘', '거실 지나다니는 길을 넓게 다시 놓아 줘', '아기침대 놓을 자리를 어디에 비워 두면 좋을지 알려 줘'];
 const AI_RULES = [
-  '너는 새집 가구 배치를 도와주는 조수야. 함께 주는 JSON이 지금 집 평면과 가구 배치야. 답은 한국어로 짧게 해.',
-  '- 좌표는 mm. 원점은 집 왼쪽 위, x는 오른쪽으로, y는 아래쪽으로 커져. 아래쪽(남쪽)이 거실 창이야.',
-  '- 가구의 x, y는 차지하는 칸의 왼쪽 위 모서리야. 회전은 0~3(90°씩)이고, 회전 1·3이면 가로와 깊이가 바뀌어 차지해(「차지하는칸」 참고).',
-  '- 등받이·머리맡·TV 뒷면 같은 뒷면은 회전 0이면 위쪽, 1이면 오른쪽, 2면 아래쪽, 3이면 왼쪽 벽을 향해.',
-  '- 가구는 방 안(방 x ~ x+가로, y ~ y+세로)에 들어가야 하고, 붙박이·다른 가구와 겹치면 안 돼. 문 앞 60cm는 비워 둬.',
-  '- 지나다니는 길은 60~90cm 이상 남겨. 「확인할것」에 있는 문제는 되도록 같이 풀어.',
-  '- 상태가 「처분 예정」인 가구는 사용자가 말하지 않으면 건드리지 마.',
-  '- 새로 놓을 수 있는 건 「아직안놓은우리집가구」에 있는 것뿐이야. 없는 가구를 지어내지 마. 정보가 부족하면 바꾸지 말고 물어봐.'
+  '너는 새집 가구 배치를 도와주는 조수야. 답은 한국어로 짧게 해.',
+  '[집 보는 법]',
+  '- 화면 위쪽이 북쪽, 아래쪽(남쪽)이 거실 창이야. 방향은 위·아래·왼쪽·오른쪽으로 말해.',
+  '- 「방」마다 네 면(위·아래·왼쪽·오른쪽)이 벽인지, 문·창·트임(다른 방과 벽 없이 이어짐)인지 적혀 있어. 숫자는 그 면의 시작(위·아래 면은 왼쪽 끝, 왼쪽·오른쪽 면은 위쪽 끝)에서 잰 mm야.',
+  '- 크기는 가로×깊이×높이(mm). 「붙박이」는 옮길 수 없는 것, 「자리표시」는 냉장고 같은 것을 두라고 비워 둔 자리야.',
+  '[놓는 법 — 좌표를 계산하지 마]',
+  '- place 명령에 방(room)과 벽(wall: 위·아래·왼쪽·오른쪽·가운데)과 그 벽 위의 자리(at: 시작·가운데·끝, 또는 벽 시작에서 mm)를 주면, 앱이 가구 뒷면을 그 벽에 대고, 겹치지 않고 문 앞·지나갈 길을 막지 않는 가장 가까운 빈자리를 찾아 놓아 줘.',
+  '- 다른 가구 바로 옆은 next_to(그 가구 id 또는 이름)와 side(시작·끝), 앞은 front_of(그 가구 id 또는 이름). 예: 컴퓨터 의자는 front_of 책상, 침대 사이드패널은 next_to 침대.',
+  '- 자리표시에 넣으려면 zone(자리표시 이름). 이미 놓인 가구를 옮길 때는 id, 새로 놓을 때는 name.',
+  '[지킬 것]',
+  '- 생활하기 좋게: 침대는 머리를 벽에 대고 옆이나 발치로 드나들 수 있게, 소파와 TV는 마주 보게, 옷장·가전·책상 앞은 비워 두고, 지나다니는 길은 60cm 이상.',
+  '- 에어드레서(스타일러)는 집에 들어오자마자 겉옷을 거는 경우가 많아 현관에서 가까운 곳을 먼저 생각해(사용자가 다른 곳을 말하면 그쪽). 침실 안쪽 깊숙이는 피하되, 지나가는 길을 막으면 안 돼.',
+  '- 문 앞 60cm는 비워 두고, 키 큰 가구로 창을 가리지 마.',
+  '- 「처분 예정」 가구는 사용자가 말하지 않으면 놓거나 옮기지 마.',
+  '- 새로 놓을 수 있는 건 「놓을수있는우리집가구」에 있는 것뿐이고 「남은개수」까지만이야. 목록에 없는 가구(예: 시스템행거, 아기침대)는 지어내지 말고, 어디를 얼마나 비워 두면 좋을지 말로 알려 줘.',
+  '- 큰 가구부터(침대·소파·장·가전 → 책상·작은 가구 → 의자·패널) 순서대로 보내.',
+  '- 「확인할것」은 앱이 찾은 문제야. 되도록 같이 풀어.'
 ].join('\n');
+const AI_IMG = '- 함께 보낸 그림이 지금 평면과 가구 배치야(가구마다 이름이 적혀 있어). 방 모양과 문·창 자리는 그림으로 확인해.';
+const AI_DIRECT = 'apply 도구로 명령을 보내. 명령은 한 번에 모두 보내고, 돌아온 결과(어디에 놓였는지, 실패한 것, 남은 확인할 것)를 보고 고칠 것만 한 번 더 보내. 도구는 몇 번밖에 못 쓰니 아껴 써. 다 하면 방마다 무엇을 어디에 왜 놓았는지 한 줄씩, 그리고 남은 문제와 사용자가 정할 것을 짧게 말해.';
 const AI_FORMAT = [
-  '답하는 법: 위에 무엇을 왜 바꿨는지 3줄 이내로 쓰고, 맨 끝에 아래 모양의 JSON 하나를 ```json 블록으로 줘.',
+  '답하는 법: 방마다 무엇을 어디에 왜 놓는지 한 줄씩 쓰고, 맨 끝에 아래 모양의 JSON 하나를 ```json 블록으로 줘. 앱이 명령 순서대로 놓아.',
   '{"설명":"한 줄 요약","명령":[',
-  ' {"op":"move","id":"가구 id","x":0,"y":0,"rot":0},',
-  ' {"op":"add","name":"아직 안 놓은 우리 집 가구 이름 그대로","x":0,"y":0,"rot":0},',
+  ' {"op":"place","name":"놓을 수 있는 우리 집 가구 이름 그대로","room":"침실2","wall":"오른쪽","at":"시작"},',
+  ' {"op":"place","id":"이미 놓인 가구 id","room":"거실","wall":"왼쪽","at":"가운데"},',
+  ' {"op":"place","name":"컴퓨터 의자","front_of":"컴퓨터 책상 (1200)"},',
+  ' {"op":"place","name":"침대 사이드패널","next_to":"침대 (라지킹 프레임)","side":"시작"},',
+  ' {"op":"place","name":"냉장고 (4도어 키친핏)","zone":"냉장고 자리"},',
   ' {"op":"status","id":"가구 id","st":"keep 또는 sell 또는 buy"},',
   ' {"op":"remove","id":"가구 id"}]}',
   '바꿀 게 없으면 "명령":[] 으로 줘.'
 ].join('\n');
+const CMD_SCHEMA = { type:'object', required:['commands'], properties:{ commands:{ type:'array', description:'순서대로 적용할 명령 목록', items:{ type:'object', required:['op'], properties:{
+  op:{ type:'string', enum:['place', 'status', 'remove'], description:'place 놓기·옮기기 / status 상태 바꾸기 / remove 빼기' },
+  id:{ type:'string', description:'이미 놓인 가구의 id (옮기기·상태·빼기)' },
+  name:{ type:'string', description:'새로 놓을 우리 집 가구 이름' },
+  room:{ type:'string', description:'방 이름' },
+  wall:{ type:'string', enum:['위', '아래', '왼쪽', '오른쪽', '가운데'], description:'뒷면을 댈 벽. 가운데는 벽에서 떨어진 방 가운데' },
+  at:{ type:'string', description:'벽 위의 자리: 시작·가운데·끝, 또는 벽 시작에서 mm' },
+  gap:{ type:'number', description:'벽에서 띄울 mm (보통 0)' },
+  next_to:{ type:'string', description:'바로 옆에 붙일 가구의 id 또는 이름' },
+  side:{ type:'string', enum:['시작', '끝'], description:'next_to 의 어느 쪽' },
+  front_of:{ type:'string', description:'앞에 둘 가구의 id 또는 이름' },
+  zone:{ type:'string', description:'자리표시 이름' },
+  st:{ type:'string', enum:['keep', 'sell', 'buy'] } } } } } };
 function r5(v) { return Math.round(v / 5) * 5; }   // 평면 좌표가 5mm 단위라 5로 맞춘다
-function homeList() { return MYHOME.map(q => ({ name:q.name, w:q.w, h:q.d, z:q.z, kind:q.kind, color:q.color, extra:q })).concat(state.mine.map(q => ({ name:q.name, w:q.w, h:q.h, z:q.z, kind:q.kind, color:q.color, extra:null }))); }
-function findHome(n) { n = String(n || '').trim(); const L = homeList(); return L.find(q => q.name === n) || (n && L.find(q => q.name.indexOf(n) >= 0 || n.indexOf(q.name) >= 0)); }
+function homeList() {
+  return MYHOME.map(q => ({ name:q.name, w:q.w, h:q.d, z:q.z, kind:q.kind, color:q.color, extra:q, n:q.n > 0 ? q.n : 1, st:q.st || 'keep' }))
+    .concat(state.mine.map(q => ({ name:q.name, w:q.w, h:q.h, z:q.z, kind:q.kind, color:q.color, extra:null, n:1, st:'keep' })));
+}
+function homeLeft(q) { return q.n - state.items.filter(i => i.name === q.name).length; }
+function findHome(n) {
+  n = String(n || '').trim(); if (!n) return null;
+  const L = homeList(), ex = L.find(q => q.name === n); if (ex) return ex;
+  const a = L.filter(q => n.indexOf(q.name) >= 0); if (a.length) return a.sort((p, q) => q.name.length - p.name.length)[0];
+  const b = L.filter(q => q.name.indexOf(n) >= 0); return b.length === 1 ? b[0] : null;
+}
 function aiContext() {
-  const k = K(), rc = (x, y, w, h) => ({ x:r5(x), y:r5(y), 가로:r5(w), 세로:r5(h) });
+  const k = K();
   return {
-    단위:'mm', 집크기:{ 가로:r5(PW()), 세로:r5(PH()) },
-    방: activeRooms().map(r => Object.assign({ 이름:r.name }, rc(r.x * k, r.y * k, r.w * k, r.h * k))),
-    붙박이: fixtures().map(f => Object.assign({ 이름:f.name }, rc(f.x, f.y, f.w, f.h))),
-    문: PLAN.openings.filter(o => on(o.when) && o.door).map(o => Object.assign({ 이름:doorName(o) }, rc(o.r[0] * k, o.r[1] * k, o.r[2] * k, o.r[3] * k))),
-    창: PLAN.windows.filter(w => !w.louver).map(w => Object.assign({ 이름:nearRoom(w.r) + ' 창', 바닥에서창까지:w.sill }, rc(w.r[0] * k, w.r[1] * k, w.r[2] * k, w.r[3] * k))),
-    놓인가구: state.items.map(i => Object.assign({ id:i.id, 이름:i.name, x:r5(i.x), y:r5(i.y), 가로:i.w, 깊이:i.h, 높이:i.z, 회전:i.rot, 차지하는칸:`${ew(i)}×${eh(i)}`, 상태:KST[i.st], 방:roomOf(i) || '방 밖' },
+    방: activeRooms().map(r => { const s = roomSides(r); return { 이름:r.name, 크기:`${r5(r.w * k)}×${r5(r.h * k)}`, 위:sideText(s.위), 아래:sideText(s.아래), 왼쪽:sideText(s.왼쪽), 오른쪽:sideText(s.오른쪽) }; }),
+    붙박이: fixtures().map(f => ({ 이름:f.name, 크기:`${r5(f.w)}×${r5(f.h)}`, 높이: f.z || '천장까지', 위치:posText(f) })),
+    자리표시: PLAN.zones.map(z => ({ 이름:z.name, 크기:`${r5(z.w * k)}×${r5(z.h * k)}`, 위치:posText({ x:z.x * k, y:z.y * k, w:z.w * k, h:z.h * k }) })),
+    놓인가구: state.items.map(i => Object.assign({ id:i.id, 이름:i.name, 크기:`${i.w}×${i.h}×${i.z}`, 상태:KST[i.st], 위치:posText(itemBox(i)) },
+      HASBACK[i.kind] ? { 뒷면: BACKW[i.rot & 3] + ' 쪽' } : {},
       i.kind === 'couch' ? { 모양:`ㄱ자 카우치 소파, 앉았을 때 넓은 쪽 ${i.side === 'R' ? '오른쪽' : '왼쪽'}` } : {}, i.lift > 0 ? { 바닥에서띄움:i.lift } : {})),
-    아직안놓은우리집가구: homeList().filter(q => !state.items.some(i => i.name === q.name)).map(q => ({ 이름:q.name, 가로:q.w, 깊이:q.h, 높이:q.z })),
+    놓을수있는우리집가구: homeList().filter(q => q.st !== 'sell' && homeLeft(q) > 0).map(q => ({ 이름:q.name, 크기:`${q.w}×${q.h}×${q.z}`, 남은개수:homeLeft(q) })),
+    처분예정이라안놓는가구: homeList().filter(q => q.st === 'sell').map(q => q.name),
     확인할것: checks().map(c => c.t)
   };
 }
 function aiOut(t) { $('aiOut').textContent = t; $('aiOut').classList.toggle('hide', !t); }
+function aiStat(t) { $('aiStat').textContent = t || ''; $('aiStat').classList.toggle('hide', !t); }
 function aiUndoBtn() { $('aiUndo').disabled = !aiUndoStack.length; }
+function cmdOf(c) {   // 키 이름이 조금 달라도 알아듣기
+  if (!c || typeof c !== 'object') return null;
+  const op0 = String(c.op ?? c.action ?? c.type ?? '').trim().toLowerCase();
+  const OPS = { place:'place', put:'place', add:'place', move:'place', 놓기:'place', 추가:'place', 옮기기:'place', 이동:'place', status:'status', 상태:'status', remove:'remove', delete:'remove', 빼기:'remove', 삭제:'remove' };
+  return { op: OPS[op0] || op0, id: c.id ?? c.가구, name: c.name ?? c.이름, room: c.room ?? c.방, wall: c.wall ?? c.벽, at: c.at ?? c.자리, gap: c.gap, next_to: c.next_to ?? c.옆, side: c.side, front_of: c.front_of ?? c.앞, zone: c.zone ?? c.자리표시, st: c.st ?? c.상태, x: c.x, y: c.y, rot: c.rot };
+}
 function aiApply(cmds) {
-  if (!Array.isArray(cmds) || !cmds.length) return { 한것:[], 못한것:['바꿀 것이 없었어요'], 확인할것: checks().map(c => c.t) };
+  if (!Array.isArray(cmds) || !cmds.length) return { 결과:['바꿀 것이 없었어요'], 확인할것: checks().map(c => c.t) };
   aiUndoStack.push({ pi:state.pi, items:JSON.stringify(state.items) }); if (aiUndoStack.length > 20) aiUndoStack.shift();
-  const done = [], skip = [], num = v => v != null && v !== '' && isFinite(+v) ? r5(+v) : null;
-  const place = (it, c) => { if (c.rot != null && isFinite(+c.rot)) it.rot = (+c.rot | 0) & 3; const x = num(c.x), y = num(c.y); if (x != null) it.x = x; if (y != null) it.y = y; clamp(it); };
-  cmds.forEach(c => {
-    if (!c || typeof c !== 'object') return;
-    const it = c.id != null && state.items.find(i => i.id === String(c.id));
-    if (c.op === 'move' && it) { place(it, c); done.push(`${it.name} 옮김`); }
-    else if (c.op === 'add') {
+  const res = []; let done = 0;
+  const has = v => v != null && v !== '';
+  cmds.forEach(c0 => {
+    const c = cmdOf(c0); if (!c) return;
+    let it = has(c.id) ? state.items.find(i => i.id === String(c.id)) : null;
+    if (has(c.id) && !it) { res.push(`실패: id ${c.id} 가구가 없어요`); return; }
+    if (c.op === 'status') { if (it && KST[c.st]) { it.st = c.st; done++; res.push(`${it.name} → ${KST[c.st]}`); } else res.push('실패: status 에는 id 와 st(keep·sell·buy)가 있어야 해요'); return; }
+    if (c.op === 'remove') { if (it) { setItems(state.items.filter(i => i !== it)); if (selId === it.id) selId = null; done++; res.push(`${it.name} 뺌`); } else res.push('실패: remove 에는 id 가 있어야 해요'); return; }
+    if (c.op !== 'place') { res.push(`실패: 모르는 명령 '${c.op || '?'}' (place·status·remove 중 하나)`); return; }
+    let isNew = false;
+    if (!it) {
       const q = findHome(c.name);
-      if (!q) { skip.push(`'${c.name}'은(는) 우리 집 가구 목록에 없어요`); return; }
-      const n = makeItem(q.name, q.w, q.h, q.z, q.kind, q.color, q.extra); place(n, c); state.items.push(n); done.push(`${n.name} 놓음`);
+      if (!q) { res.push(`실패: '${c.name || '?'}'은(는) 놓을 수 있는 우리 집 가구 목록에 없어요`); return; }
+      if (q.st === 'sell' && c.st !== 'keep') { res.push(`실패: ${q.name}은(는) 처분 예정이라 놓지 않았어요`); return; }
+      if (homeLeft(q) <= 0) {   // 가진 개수를 다 놓았으면 새로 만들지 않고, 놓인 것을 옮긴다
+        it = state.items.slice().reverse().find(i => i.name === q.name);
+        if (!it) { res.push(`실패: ${q.name}은(는) 더 놓을 수 없어요`); return; }
+        res.push(`알림: ${q.name}은(는) ${q.n}개뿐이라 새로 놓지 않고 놓인 것을 옮겨요`);
+      } else { it = makeItem(q.name, q.w, q.h, q.z, q.kind, q.color, q.extra); if (c.st === 'keep') it.st = 'keep'; isNew = true; }
     }
-    else if (c.op === 'status' && it && KST[c.st]) { it.st = c.st; done.push(`${it.name} → ${KST[c.st]}`); }
-    else if (c.op === 'remove' && it) { setItems(state.items.filter(i => i !== it)); if (selId === it.id) selId = null; done.push(`${it.name} 뺌`); }
-    else skip.push(`알아듣지 못한 명령(${c.op || '?'}${c.id ? ' ' + c.id : ''})`);
+    if (has(c.room) || has(c.next_to) || has(c.front_of) || has(c.zone)) {
+      const r = placeItem(it, c, isNew);
+      if (r.ok) {
+        done++; res.push(r.ok);
+        const t = has(c.front_of) ? findPlaced(c.front_of) : has(c.next_to) ? findPlaced(c.next_to) : null;
+        it.anchor = t ? { id:t.id, how: has(c.front_of) ? 'front_of' : 'next_to', side: c.side || '' } : null;   // 의자·패널은 기준 가구를 따라간다
+        state.items.filter(d => d !== it && d.anchor && d.anchor.id === it.id).forEach(d => {
+          const f = placeItem(d, { [d.anchor.how]: it.id, side: d.anchor.side }, false);
+          res.push(f.ok ? f.ok.replace(' → ', ' → (따라 옮김) ') : `알림: ${d.name}은(는) ${it.name}을 따라 옮길 자리가 없어 그대로 뒀어요`);
+        });
+      } else res.push('실패: ' + r.err);
+    } else if (has(c.x) && has(c.y) && isFinite(+c.x) && isFinite(+c.y)) {   // 예전 방식(좌표)도 받아 줌
+      if (has(c.rot) && isFinite(+c.rot)) it.rot = (+c.rot | 0) & 3;
+      it.x = r5(+c.x); it.y = r5(+c.y); clamp(it); if (isNew) state.items.push(it); done++;
+      res.push(`${it.name} → ${posText(itemBox(it))}${blocked(it) ? ' — 그런데 겹치거나 벽에 걸려요' : ''} [id ${it.id}]`);
+    } else res.push(`실패: ${it.name} — 어디에 놓을지(room·wall, next_to, front_of, zone 중 하나)가 없어요`);
   });
-  if (!done.length) aiUndoStack.pop();
+  if (!done) aiUndoStack.pop();
   save(); render(); aiUndoBtn();
-  return { 한것:done, 못한것:skip, 확인할것: checks().map(c => c.t) };
+  return { 결과:res, 놓인가구: state.items.map(i => `${i.id} ${i.name} — ${posText(itemBox(i))}`), 확인할것: checks().map(c => c.t) };
 }
 function aiParse(t) {
   const m = String(t).match(/```(?:json)?\s*([\s\S]*?)```/i), s = m ? m[1] : String(t);
@@ -1858,8 +2236,10 @@ function aiParse(t) {
   try { return JSON.parse(s.slice(a, b + 1)); } catch (e) { return null; }
 }
 function aiReport(r, head) {
-  return [head || '', r.한것.length ? '바꾼 것: ' + r.한것.join(', ') : '바꾼 것이 없어요.', r.못한것.length ? '못 한 것: ' + r.못한것.join(', ') : '',
-    r.확인할것.length ? `남은 확인할 것 ${r.확인할것.length}개 — 위 목록을 보세요.` : '확인할 것이 모두 풀렸어요.', r.한것.length ? '마음에 안 들면 「되돌리기」를 누르세요.' : ''].filter(Boolean).join('\n');
+  const pick = re => r.결과.filter(t => re.test(t)).map(t => t.replace(/^(실패|알림): /, '').replace(/ \[id [^\]]+\]/, ''));
+  const ok = pick(/^(?!실패|알림)/), ng = pick(/^실패/), info = pick(/^알림/), list = (h, a) => a.length ? h + ':\n· ' + a.join('\n· ') : '';
+  return [head || '', ok.length ? list('바꾼 것', ok) : '바꾼 것이 없어요.', list('못 한 것', ng), list('알림', info),
+    r.확인할것.length ? `남은 확인할 것 ${r.확인할것.length}개 — 위 목록을 보세요. 「이어서 고치기」로 계속 시킬 수 있어요.` : '확인할 것이 모두 풀렸어요.', ok.length ? '마음에 안 들면 「되돌리기」를 누르세요.' : ''].filter(Boolean).join('\n');
 }
 function copyText(t) {
   const fb = () => { const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select(); try { document.execCommand('copy'); } catch (e) {} ta.remove(); };
@@ -1870,32 +2250,69 @@ function aiModeText() {
     ? '클로드와 바로 연결돼 있어요. 시키면 앱 안에서 바로 옮겨요. 바꾼 건 되돌릴 수 있어요.'
     : '지금은 「복사 방식」이에요. 시키기를 누르면 클로드 앱에 붙여 넣을 글이 복사되고, 받은 답을 붙여 넣으면 적용돼요.';
 }
-async function aiDirect(req) {
-  aiBusy = true; $('aiGo').disabled = true; aiOut('클로드가 배치를 보는 중…');
-  const tools = [
-    { name:'get_layout', description:'지금 집 평면(방·붙박이·문·창), 놓인 가구, 아직 안 놓은 우리 집 가구, 확인할 것을 JSON으로 돌려준다. 바꾸기 전에 먼저 부른다.', inputSchema:{ type:'object', properties:{} }, execute: () => aiContext() },
-    { name:'apply_commands', description:'가구를 옮기거나(move: id,x,y,rot) 우리 집 가구를 새로 놓거나(add: name,x,y,rot) 상태를 바꾸거나(status: id, st=keep|sell|buy) 뺀다(remove: id). 바꾼 결과와 새 확인할 것을 돌려준다. 결과를 보고 문제가 남으면 다시 부를 수 있다.',
-      inputSchema:{ type:'object', properties:{ commands:{ type:'array', items:{ type:'object' } } }, required:['commands'] }, execute: inp => aiApply(inp && inp.commands) }
-  ];
+async function planBlob() {   // 평면 그림(PNG) — 클로드가 방 모양과 배치를 눈으로 보게
   try {
-    const r = await aiSample([{ role:'user', content: AI_RULES + '\n\n도구 get_layout 으로 배치를 보고, apply_commands 로 직접 바꿔. 다 하면 무엇을 왜 바꿨는지 3줄 이내로 말해.\n\n사용자 요청: ' + req }], { tools, cache:false, onText: ({ text }) => aiOut(text) });
-    aiOut((r && r.text) || '끝났어요.');
+    const f = full(), W = 1600, H = Math.round(W * f.h / f.w), c = svg.cloneNode(true);
+    c.setAttribute('viewBox', `${f.x} ${f.y} ${f.w} ${f.h}`); c.setAttribute('width', W); c.setAttribute('height', H);
+    c.querySelectorAll('text').forEach(t => t.setAttribute('font-family', 'sans-serif'));
+    const src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(new XMLSerializer().serializeToString(c));
+    const img = new Image(); await new Promise((ok, no) => { img.onload = ok; img.onerror = no; img.src = src; });
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    const g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.drawImage(img, 0, 0, W, H);
+    return await new Promise(ok => cv.toBlob(ok, 'image/png'));
+  } catch (e) { return null; }
+}
+function aiPromptText(req, direct, img) {
+  return [AI_RULES + (img ? '\n' + AI_IMG : ''), direct ? AI_DIRECT : AI_FORMAT, '지금 집과 배치(JSON):\n' + JSON.stringify(aiContext()), '사용자 요청: ' + req].join('\n\n');
+}
+function aiBusyUI(on) {
+  aiBusy = on; $('aiGo').disabled = on; $('aiStop').classList.toggle('hide', !on);
+  if (on) $('aiMore').classList.add('hide');
+}
+function aiMoreBtn(force) { $('aiMore').classList.toggle('hide', !(force || checks().length)); }
+async function aiDirect(req) {
+  aiBusyUI(true); aiOut(''); aiStat('클로드가 배치를 보는 중… (1~2분 걸릴 수 있어요)');
+  aiCtl = new AbortController();
+  let cut = false;
+  try {
+    const lim = await aiSample.limits().catch(() => null), img = lim && lim.images ? await planBlob() : null, opts = { signal:aiCtl.signal, onText: ({ text }) => { aiStat(''); aiOut(text); } };
+    if (img) opts.images = [img];
+    if (lim && !lim.tools) {   // 도구를 못 쓰는 화면: 명령 JSON 을 받아 한 번에 적용
+      const r = await aiSample(aiPromptText(req, false, !!img), opts), d = aiParse(r.text), cmds = d && (d.명령 || d.commands);
+      aiOut(Array.isArray(cmds) ? aiReport(aiApply(cmds), d.설명 ? '클로드: ' + d.설명 : '') : r.text);
+      cut = r.truncated;
+    } else {
+      let n = 0;
+      opts.tools = [{ name:'apply', description:'가구를 놓거나 옮기고(place: 방·벽·자리, 또는 next_to·front_of·zone), 상태를 바꾸거나(status) 뺀다(remove). 명령마다 어디에 놓였는지 또는 실패 이유, 지금 놓인 가구 목록, 새 확인할 것을 돌려준다.',
+        inputSchema:CMD_SCHEMA, execute: inp => { n++; aiStat(`클로드가 가구를 놓는 중… (${n}번째)`); return aiApply(inp && (inp.commands || inp.명령)); } }];
+      const r = await aiSample(aiPromptText(req, true, !!img), opts);
+      aiOut(r.text + (r.truncated ? '\n\n(답이 중간에 끊겼어요. 「이어서 고치기」를 눌러 주세요.)' : ''));
+      cut = r.truncated;
+    }
   } catch (e) {
-    if (e && /^(not_granted|sampling_disabled|not_declared|capability_disabled|capability_removed|tools_unavailable)$/.test(e.code)) { aiSample = null; aiModeText(); aiOut('클로드 연결이 허락되지 않아 「복사 방식」으로 바꿨어요. 다시 시키기를 눌러 주세요.'); }
-    else if (e && e.code === 'rate_limited') aiOut('지금 클로드 사용량이 많아요. 잠시 뒤에 다시 시켜 주세요.');
-    else aiOut('클로드에게 묻다가 문제가 생겼어요: ' + ((e && e.message) || e));
+    const keep = e && e.text ? e.text + '\n\n' : '';
+    if (e && e.code === 'cancelled') aiOut(keep + '멈췄어요. 이미 옮긴 것은 남아 있어요(되돌리기 가능).');
+    else if (e && /^(not_granted|sampling_disabled|not_declared|capability_disabled|capability_removed|tools_unavailable)$/.test(e.code)) { aiSample = null; aiModeText(); aiOut('클로드 연결이 허락되지 않아 「복사 방식」으로 바꿨어요. 다시 시키기를 눌러 주세요.'); }
+    else if (e && e.code === 'rate_limited') aiOut(keep + '지금 클로드 사용량이 많아요. 잠시 뒤에 다시 시켜 주세요.');
+    else aiOut(keep + '클로드에게 묻다가 끊겼어요. 「이어서 고치기」로 다시 시킬 수 있어요.');
+    cut = true;
   }
-  aiBusy = false; $('aiGo').disabled = false;
+  aiStat(''); aiBusyUI(false); aiMoreBtn(cut);
+}
+function aiRun(req) {
+  if (aiBusy) return;
+  if (aiSample) { $('aiCopyBox').classList.add('hide'); aiDirect(req); return; }
+  aiPrompt = aiPromptText(req, false, false);
+  copyText(aiPrompt); $('aiPaste').value = ''; $('aiCopyBox').classList.remove('hide'); aiOut(''); $('aiMore').classList.add('hide');
 }
 AI_EX.forEach(t => chip($('aiEx'), t, '', '이 문장으로 채우기', () => { $('aiAsk').value = t; $('aiAsk').focus(); }));
 $('aiGo').onclick = () => {
   const req = $('aiAsk').value.trim();
   if (!req) { note('무엇을 할지 적어 주세요. (예: 침실2에 책상 넣어 줘)'); return; }
-  if (aiBusy) return;
-  if (aiSample) { $('aiCopyBox').classList.add('hide'); aiDirect(req); return; }
-  aiPrompt = AI_RULES + '\n\n' + AI_FORMAT + '\n\n지금 집과 배치(JSON):\n' + JSON.stringify(aiContext()) + '\n\n사용자 요청: ' + req;
-  copyText(aiPrompt); $('aiPaste').value = ''; $('aiCopyBox').classList.remove('hide'); aiOut('');
+  aiLastReq = req; aiRun(req);
 };
+$('aiMore').onclick = () => aiRun(`${aiLastReq ? '처음 요청: ' + aiLastReq + '\n' : ''}앞에서 하다 만 것을 이어서 해 줘. 남은 「확인할것」을 고치고, 처음 요청 중 아직 못 한 것을 마저 해. 이미 잘 놓인 가구는 그대로 둬.`);
+$('aiStop').onclick = () => { if (aiCtl) aiCtl.abort(); };
 $('aiCopyAgain').onclick = () => copyText(aiPrompt);
 $('aiCancel').onclick = () => $('aiCopyBox').classList.add('hide');
 $('aiApply').onclick = () => {
@@ -1903,7 +2320,7 @@ $('aiApply').onclick = () => {
   const cmds = d && (d.명령 || d.commands);
   if (!d || !Array.isArray(cmds)) { note('답에서 명령(JSON)을 찾지 못했어요. 클로드의 답을 처음부터 끝까지 통째로 붙여 넣어 주세요.'); return; }
   const r = aiApply(cmds); $('aiCopyBox').classList.add('hide');
-  aiOut(aiReport(r, d.설명 ? '클로드: ' + d.설명 : ''));
+  aiOut(aiReport(r, d.설명 ? '클로드: ' + d.설명 : '')); aiMoreBtn(false);
 };
 $('aiUndo').onclick = () => {
   const u = aiUndoStack.pop(); if (!u) return;
@@ -1912,7 +2329,7 @@ $('aiUndo').onclick = () => {
   selId = null; save(); render(); aiUndoBtn(); aiOut('클로드가 바꾸기 전으로 되돌렸어요.');
 };
 aiModeText();
-(async () => { try { if (window.claude && typeof window.claude.use === 'function') { const s = await window.claude.use('sample'), lim = s && await s.limits().catch(() => null); aiSample = s && lim && lim.tools ? s : null; } } catch (e) { aiSample = null; } aiModeText(); })();   // 도구를 못 쓰는 화면이면 복사 방식
+(async () => { try { if (window.claude && typeof window.claude.use === 'function') aiSample = await window.claude.use('sample'); } catch (e) { aiSample = null; } aiModeText(); })();
 
 $('warnText').textContent = PLAN.note;
 PLAN.assume.forEach(t => { const li = document.createElement('li'); li.textContent = t; $('assume').appendChild(li); });
