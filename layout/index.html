@@ -435,9 +435,10 @@ const OPTS_VER = 1;
    model 3D 제품 모양(아래 MODELS 의 키) — 없으면 가구 모양(kind)의 기본 그림
    n 가져가는 개수(없으면 1) — 「말로 시키기」가 같은 가구를 이 개수보다 많이 놓지 못하게 막는다
    away 집 안에 두지 않을 곳(예: '지하 창고') — 「말로 시키기」가 집 안에 놓지 않고, 놓여 있으면 「확인할 것」에 알린다
+   spot 사용자가 정한 자리표시 이름 — 「말로 시키기」가 이 가구는 늘 그 자리에 두고, 다른 가구는 그 자리에 넣지 않는다
    ============================================================ */
 const MYHOME = [
-  { name:'냉장고 (4도어 키친핏)', w:912, d:697, z:1853, kind:'appl', chk:true, color:'#e6dccb', model:'bespoke4',
+  { name:'냉장고 (4도어 키친핏)', w:912, d:697, z:1853, kind:'appl', chk:true, color:'#e6dccb', model:'bespoke4', spot:'김치냉장고 자리',
     src:'삼성 비스포크 4도어 키친핏 615L(RF60C9012AP) 공식 제원. 견적서 손글씨 모델명(RF60C…)이 또렷하지 않아 같은 RF60 키친핏 계열 값을 넣음' },
   { name:'세탁기+건조기 (원바디)', w:686, d:875, z:1890, kind:'appl', chk:true, color:'#e6dccb', model:'onebody',
     src:'삼성 그랑데AI 원바디 WF2521HC… — 같은 몸체인 WF2520HC 제원(686×1890×875)' },
@@ -449,7 +450,7 @@ const MYHOME = [
     src:'이케아 HELMER 이동식 서랍유닛 28×44×69cm' },
   { name:'거실 테이블 (원형)', w:900, d:900, z:300, kind:'table', round:true, color:'#c8a273', model:'jc902',
     st:'sell', src:'카레클린트 JC902 ø900×H300 (이사 전 처분 예정). 둥근 유리 상판 + 화이트 오크 판재 3장 + 스테인리스 평철' },
-  { name:'홈카페 수납장', w:990, d:613, z:1853, kind:'tall', chk:true, color:'#e4ddd0', model:'peak',
+  { name:'홈카페 수납장', w:990, d:613, z:1853, kind:'tall', chk:true, color:'#e4ddd0', model:'peak', spot:'냉장고 자리',
     src:'피크 홈카페 수납장 1853 판매 페이지 값(가로 990·깊이 613·높이 1853). 하부장은 로봇청소기 플러스형(공식 안내 그림: 왼쪽 칸 아래가 트여 로봇청소기가 드나듦). 문 색은 임의' },
   { name:'컴퓨터 책상 (1200)', w:1200, d:800, z:730, kind:'table', color:'#eeeeeb', model:'million',
     src:'밀리언 4인용 스틸 프레임 테이블 1200 — 직접 잰 값. 2개 있음(1개는 팔 생각)' },
@@ -1166,7 +1167,7 @@ function flipAll() {
   state.pins.forEach(q => { q.x = W - q.x; });
   mirrorPlan(); applyMeas(); state.flip = !!PLAN.flipped;
   cam.tx = W - cam.tx; cam.px = W - cam.px; cam.yaw = -cam.yaw; cam.wyaw = -cam.wyaw;
-  view = null; meas = null; save(); renderFlip(); render(); touch3d();
+  view = null; meas = null; aiUndoStack = []; aiUndoBtn(); save(); renderFlip(); render(); touch3d();   // 반전하면 되돌리기 기록은 좌표가 안 맞아 비운다
 }
 $('flipBtn').onclick = flipAll;
 $('exp').onclick = () => { $('ioBox').classList.remove('hide'); $('io').value = JSON.stringify({ plan: PLAN.id, flip: !!state.flip, k: K(), ceil: state.ceil, meas: state.meas, look: state.look, opts: state.opts, plans: state.plans, pi: state.pi, pins: state.pins, mine: state.mine, hideSell: !!state.hideSell }); $('io').select(); };
@@ -1193,7 +1194,7 @@ $('ioLoad').onclick = () => {
     state.look = {}; if (d.look && typeof d.look === 'object') ['floor', 'tile', 'wall'].forEach(k => { if (typeof d.look[k] === 'string') state.look[k] = d.look[k]; });
     state.flip = !!d.flip; if (state.flip !== !!PLAN.flipped) mirrorPlan();   // 불러온 가구 좌표는 그 평면 방향 기준
     applyMeas(); renderMeas(); fillLook(); renderFlip();
-    selId = null; selPin = null; view = null; save(); renderMine(); renderPins(); render(); $('ioBox').classList.add('hide');
+    selId = null; selPin = null; view = null; aiUndoStack = []; aiUndoBtn(); save(); renderMine(); renderPins(); render(); $('ioBox').classList.add('hide');
   } catch (e) { note('내용을 읽을 수 없어요. 내보내기로 만든 글자를 그대로 붙여 넣었는지 확인해 주세요.'); }
 };
 $('clr').onclick = () => ask(`'${state.plans[state.pi].name}'에 놓아 둔 가구를 전부 지울까요?`, () => { setItems([]); selId = null; save(); render(); });
@@ -1895,8 +1896,9 @@ function checks() {
     const d = doorHit(it); if (d) add(it.id, `${it.name}: ${doorName(d)} 앞 60cm 안에 있어 문 여닫기·지나가기가 불편해요.`);
     const w = winHit(it); if (w) add(it.id, `${it.name}: ${nearRoom(w.r)} 창을 가려요 (높이 ${cm(it.z)}).`);
   });
-  MYHOME.forEach(q => {   // 주황: 가져가는 개수보다 많이 놓였거나, 집 밖에 둘 물건이 놓인 것
+  MYHOME.forEach(q => {   // 주황: 가져가는 개수보다 많이 놓였거나, 집 밖에 둘 물건이 놓였거나, 정해 둔 자리가 아닌 것
     const on = vis().filter(i => i.name === q.name), n = q.n > 0 ? q.n : 1;
+    if (q.spot) on.forEach(i => { if (!bad[i.id] && !inSpot(i)) add(i.id, `${q.name}: 정해 둔 자리(${q.spot})에 바르게 놓여 있지 않아요 (뒷면을 벽에 대고 그 자리 안에).`); });
     if (q.away && on.length) add(on[on.length - 1].id, `${q.name}: ${q.away}에 둘 물건인데 집 안에 놓여 있어요. 빼 주세요.`);
     else if (on.length > n) add(on[on.length - 1].id, `${q.name}: ${n}개 가져가는데 ${on.length}개 놓여 있어요. ${on.length - n === 1 ? '하나를' : (on.length - n) + '개를'} 빼 주세요.`);
   });
@@ -2057,6 +2059,27 @@ function spotOk(it, lvl) {   // lvl 0: 다 지킴 · 1: 창 가림은 봐줌 · 
   if (lvl < 1 && winHit(it)) return false;
   return true;
 }
+function zoneInfo(name) {   // 자리표시 → { z0, Z(mm), wall(뒷면을 댈 벽) }
+  const n = String(name || '').trim(); if (!n) return null;
+  const z0 = PLAN.zones.find(q => q.name === n) || PLAN.zones.find(q => q.name.indexOf(n) >= 0); if (!z0) return null;
+  const k = K(), Z = { x:z0.x * k, y:z0.y * k, w:z0.w * k, h:z0.h * k }, rm = activeRooms().find(q => inR(z0.x + z0.w / 2, z0.y + z0.h / 2, [q.x, q.y, q.w, q.h]));
+  const R0 = rm ? { x:rm.x * k, y:rm.y * k, w:rm.w * k, h:rm.h * k } : Z;
+  return { z0, Z, wall: Math.abs(Z.x - R0.x) < 30 ? '왼쪽' : Math.abs(Z.x + Z.w - R0.x - R0.w) < 30 ? '오른쪽' : Math.abs(Z.y - R0.y) < 30 ? '위' : '아래' };
+}
+function spotOf(it) { const q = MYHOME.find(q => q.name === it.name); return q && q.spot || ''; }
+function inSpot(it) {   // 정해진 자리에 뒷면을 벽에 대고 바르게 놓였는지
+  const zi = zoneInfo(spotOf(it)); if (!zi) return true;
+  const b = itemBox(it), cx = b.x + b.w / 2, cy = b.y + b.h / 2, Z = zi.Z;
+  return cx > Z.x && cx < Z.x + Z.w && cy > Z.y && cy < Z.y + Z.h && (it.rot & 3) === wallRot(it, zi.wall);
+}
+function toSpot(it, isNew) {   // 정해진 자리로. 다른 「정해진 자리」 가구가 그 자리를 차지하고 있으면 그것도 제자리로 보낸다
+  const sp = spotOf(it), others = state.items.filter(o => o !== it && spotOf(o) && spotOf(o) !== sp), back = others.map(o => [o, state.items.indexOf(o)]);
+  setItems(state.items.filter(o => others.indexOf(o) < 0));
+  const r = placeItem(it, { zone:sp }, isNew), more = [];
+  back.forEach(([o, i]) => state.items.splice(Math.min(i, state.items.length), 0, o));
+  if (r.ok) others.forEach(o => { if (!inSpot(o) && rectsOf(o).some(q => rectsOf(it).some(p => hitR(p, q)))) { const r2 = placeItem(o, { zone:spotOf(o) }, false); more.push(r2.ok || '실패: ' + r2.err); } });
+  return Object.assign(r, { more });
+}
 function placeItem(it, c, isNew) {
   const keep = { x:it.x, y:it.y, rot:it.rot }, k = K();
   const near = c.front_of != null && c.front_of !== '' ? 'front' : c.next_to != null && c.next_to !== '' ? 'next' : '';
@@ -2068,11 +2091,9 @@ function placeItem(it, c, isNew) {
     else { const b = backDir(t), hz = (b & 1) === 0; it.rot = HASBACK[it.kind] ? b : hz ? (it.w >= it.h ? 0 : 1) : (it.w >= it.h ? 1 : 0); spots = spotsNext(it, t, normAt(c.side, hz ? '위' : '왼쪽')); }
     where = `${t.name} ${near === 'front' ? '앞' : '옆'}`;
   } else if (c.zone) {
-    const z0 = PLAN.zones.find(q => q.name === String(c.zone).trim()) || PLAN.zones.find(q => q.name.indexOf(String(c.zone).trim()) >= 0);
-    if (!z0) return { err:`'${c.zone}' 자리표시를 못 찾았어요` };
-    const Z = { x:z0.x * k, y:z0.y * k, w:z0.w * k, h:z0.h * k }, rm = activeRooms().find(q => inR(z0.x + z0.w / 2, z0.y + z0.h / 2, [q.x, q.y, q.w, q.h]));
-    const R0 = rm ? { x:rm.x * k, y:rm.y * k, w:rm.w * k, h:rm.h * k } : Z;
-    const wall = Math.abs(Z.x - R0.x) < 30 ? '왼쪽' : Math.abs(Z.x + Z.w - R0.x - R0.w) < 30 ? '오른쪽' : Math.abs(Z.y - R0.y) < 30 ? '위' : '아래';
+    const zi = zoneInfo(c.zone);
+    if (!zi) return { err:`'${c.zone}' 자리표시를 못 찾았어요` };
+    const z0 = zi.z0, Z = zi.Z, wall = zi.wall;
     it.rot = wallRot(it, wall); spots = spotsWall(it, Z, wall, 0.5, 0); where = z0.name;
     if (!spots.length) { Object.assign(it, keep); return { err:`${it.name}: ${z0.name}보다 커요` }; }
   } else {
@@ -2134,6 +2155,7 @@ const AI_RULES = [
   '- 에어드레서(스타일러)는 집에 들어오자마자 겉옷을 거는 경우가 많아 현관에서 가까운 곳을 먼저 생각해(사용자가 다른 곳을 말하면 그쪽). 침실 안쪽 깊숙이는 피하되, 지나가는 길을 막으면 안 돼.',
   '- 문 앞 60cm는 비워 두고, 키 큰 가구로 창을 가리지 마.',
   '- 방향 숫자(rot)나 좌표(x·y)는 보내지 마. 가구 뒷면은 앱이 붙인 벽을 보고 정해.',
+  '- 「정해진자리」는 사용자가 정한 거야(냉장고는 싱크대에 가까운 위쪽 자리, 홈카페 수납장은 아래쪽 자리). 그 가구는 place 하면 앱이 늘 그 자리에 놓아 주니 다른 곳으로 옮기지 말고, 다른 가구를 그 자리에 넣지 마.',
   '- 「처분 예정」 가구는 사용자가 말하지 않으면 놓거나 옮기지 마. 「집밖에둘가구」는 집 안에 놓지 마.',
   '- 새로 놓을 수 있는 건 「놓을수있는우리집가구」에 있는 것뿐이고 「남은개수」까지만이야. 목록에 없는 가구(예: 시스템행거, 아기침대)는 지어내지 말고, 어디를 얼마나 비워 두면 좋을지 말로 알려 줘.',
   '- 큰 가구부터(침대·소파·장·가전 → 책상·작은 가구 → 의자·패널) 순서대로 보내.',
@@ -2148,7 +2170,7 @@ const AI_FORMAT = [
   ' {"op":"place","id":"이미 놓인 가구 id","room":"거실","wall":"왼쪽","at":"가운데"},',
   ' {"op":"place","name":"컴퓨터 의자","front_of":"컴퓨터 책상 (1200)"},',
   ' {"op":"place","name":"침대 사이드패널","next_to":"침대 (라지킹 프레임)","side":"시작"},',
-  ' {"op":"place","name":"냉장고 (4도어 키친핏)","zone":"냉장고 자리"},',
+  ' {"op":"place","name":"홈카페 수납장","zone":"냉장고 자리"},',
   ' {"op":"status","id":"가구 id","st":"keep 또는 sell 또는 buy"},',
   ' {"op":"remove","id":"가구 id"}]}',
   '바꿀 게 없으면 "명령":[] 으로 줘.'
@@ -2190,12 +2212,13 @@ function aiContext() {
     놓을수있는우리집가구: homeList().filter(q => q.st !== 'sell' && !q.away && homeLeft(q) > 0).map(q => ({ 이름:q.name, 크기:`${q.w}×${q.h}×${q.z}`, 남은개수:homeLeft(q) })),
     처분예정이라안놓는가구: homeList().filter(q => q.st === 'sell').map(q => q.name),
     집밖에둘가구: homeList().filter(q => q.away).map(q => `${q.name} (${q.away})`),
+    정해진자리: MYHOME.filter(q => q.spot).map(q => ({ 가구:q.name, 자리표시:q.spot })),
     확인할것: checks().map(c => c.t)
   };
 }
 function aiOut(t) { $('aiOut').textContent = t; $('aiOut').classList.toggle('hide', !t); }
 function aiStat(t) { $('aiStat').textContent = t || ''; $('aiStat').classList.toggle('hide', !t); }
-function aiUndoBtn() { $('aiUndo').disabled = !aiUndoStack.length; }
+function aiUndoBtn() { $('aiUndo').disabled = !aiUndoStack.length; try { localStorage.setItem(KEY + ':undo', JSON.stringify(aiUndoStack)); } catch (e) {} }   // 페이지를 새로 열어도 되돌리기가 남게
 function cmdOf(c) {   // 키 이름이 조금 달라도 알아듣기
   if (!c || typeof c !== 'object') return null;
   const op0 = String(c.op ?? c.action ?? c.type ?? '').trim().toLowerCase();
@@ -2225,6 +2248,16 @@ function aiApply(cmds) {
         if (!it) { res.push(`실패: ${q.name}은(는) 더 놓을 수 없어요`); return; }
         res.push(`알림: ${q.name}은(는) ${q.n}개뿐이라 새로 놓지 않고 놓인 것을 옮겨요`);
       } else { it = makeItem(q.name, q.w, q.h, q.z, q.kind, q.color, q.extra); if (c.st === 'keep') it.st = 'keep'; isNew = true; }
+    }
+    const sp = spotOf(it), zi = has(c.zone) ? zoneInfo(c.zone) : null, own = zi && MYHOME.find(q => q.spot === zi.z0.name);
+    if (!sp && own) { res.push(`실패: ${zi.z0.name}은(는) ${own.name} 자리로 정해 뒀어요`); return; }
+    if (sp) {   // 사용자가 자리를 정해 둔 가구는 무엇을 말하든 그 자리로
+      const asked = has(c.zone) && zi && zi.z0.name === sp;
+      const r = toSpot(it, isNew);
+      if (r.ok) { done++; res.push(r.ok); if (!asked && (has(c.room) || has(c.zone) || has(c.next_to) || has(c.front_of))) res.push(`알림: ${it.name}은(는) 사용자가 정한 ${sp}에 놓았어요`); it.anchor = null; }
+      else res.push('실패: ' + r.err);
+      r.more.forEach(t => res.push(t));
+      return;
     }
     if (has(c.room) || has(c.next_to) || has(c.front_of) || has(c.zone)) {
       const r = placeItem(it, c, isNew);
@@ -2346,7 +2379,8 @@ $('aiUndo').onclick = () => {
   if (state.plans[u.pi]) { state.plans[u.pi].items = items; if (u.pi === state.pi) state.items = items; }
   selId = null; save(); render(); aiUndoBtn(); aiOut('클로드가 바꾸기 전으로 되돌렸어요.');
 };
-aiModeText();
+try { const u = JSON.parse(localStorage.getItem(KEY + ':undo')); if (Array.isArray(u)) aiUndoStack = u.filter(x => x && typeof x.items === 'string').slice(-20); } catch (e) {}
+aiUndoBtn(); aiModeText();
 (async () => { try { if (window.claude && typeof window.claude.use === 'function') aiSample = await window.claude.use('sample'); } catch (e) { aiSample = null; } aiModeText(); })();
 
 $('warnText').textContent = PLAN.note;
