@@ -321,17 +321,18 @@
    when: {옵션id: 값} 조건이 모두 맞을 때만 그 요소가 나타난다.
    ============================================================ */
 const YN = [['n','선택 안 함'],['y','선택']];
+const KCORNER = [4060, 0, 760, 870];
 const PLAN = {
-  id: 'hw60-5',
+  id: 'hw60-6',
   note: '도면(60㎡ 확장형, 좌우반전)에 적힌 숫자를 기준으로 그렸어요. 숫자가 없는 곳(현관·다용도실·발코니 안쪽, 싱크대·수납장 깊이 등)은 도면을 확대해 잰 값이라 50mm쯤 틀릴 수 있어요. 마감 두께 때문에도 실제와 조금 다를 수 있으니, 가구가 빠듯하게 들어가는 자리는 사전점검 때 줄자로 재 보세요.',
   assume: [
     '천장 높이 2300mm — 도면에 없어서 넣은 가정값이에요. 「사전점검 때 잰 값」 칸에서 바꿀 수 있어요.',
     '방문 높이 2100mm, 현관문 높이 2200mm — 가정값.',
     '창 크기는 도면 기호로 읽었어요(거실 2700×2200, 침실2·3 1500×1280, 침실1 900×1280, 주방 1200×500). 바닥에서 창까지 높이는 가정값이에요(거실·발코니 50, 침실 920, 주방 1250).',
-    '아일랜드(약 1700×700, 다용도실 쪽 벽에 붙음)와 김치냉장고·냉장고 자리(각 폭 약 1100, 깊이 약 760, 높이 1900 가정)는 모델하우스 안내 그림과 도면에서 잰 값이에요.',
-    '사전점검 사진으로 고친 곳: 냉장고 두 칸 옆 키 큰 수납장은 없고 싱크대 상판이 벽 끝까지 이어져요. 냉장고 두 칸은 싱크대 바로 아래부터 시작하고(옆판 폭은 사진으로 어림), 상부장은 주방 창 위로 이어져요. 주방 창과 침실1 창의 높이도 사진으로 어림한 값이에요.',
+    '아일랜드(약 1700×700, 다용도실 쪽 벽에 붙음)는 모델하우스 안내 그림과 도면에서 잰 값이에요. 냉장고·김치냉장고 자리 깊이(약 760)와 높이(1900)는 가정값이에요.',
+    '사전점검 사진으로 고친 곳: 싱크대 왼쪽 끝 모서리는 벽으로 채워져 있어 냉장고장 앞면과 같은 줄이고, 싱크대 상부장은 그 벽에서 조금 떨어져 시작해 주방 창 위로 이어지고, 오른쪽 끝에는 후드가 달려 있어요. 다용도실 문은 유리 미닫이예요. 냉장고 두 칸은 싱크대 바로 아래부터 시작하고, 싱크대 쪽이 더 넓은 냉장고 자리(폭 약 1220), 그 아래가 김치냉장고 자리(폭 약 1090)예요(폭과 옆판은 사진으로 어림). 두 칸 위는 위로 들어 올려 여는 상부장(안은 좌우 두 칸)이에요. 상부장 사이 틈·후드 크기는 사진으로 어림한 값이에요. 주방 창과 침실1 창의 높이도 사진으로 어림한 값이에요.',
     '고르지 않은 옵션(④ 룸인룸, ⑥ 멀티라운지, ⑧ 드레스룸, ⑨ 붙박이장)은 안내 그림을 보고 대략만 넣었어요.',
-    '사전점검 때 재 주세요: 천장 높이, 각 창의 바닥에서 높이와 창 높이, 방문 높이, 김치냉장고·냉장고 자리의 폭·깊이·높이, 아일랜드 크기와 싱크대까지 거리.'
+    '사전점검 때 재 주세요: 천장 높이, 각 창의 바닥에서 높이와 창 높이, 방문 높이, 냉장고·김치냉장고 자리의 폭·깊이·높이, 아일랜드 크기와 싱크대까지 거리.'
   ],
   w: 12880, h: 8460, living: 3600,
   options: [
@@ -367,14 +368,15 @@ const PLAN = {
     { name:'욕실1',    x:10945, y:1740, w:1700, h:1500, wet:true }
   ],
   // 방이 아닌 막힌 곳 (설비 공간·두꺼운 벽) [x, y, 가로, 세로]
-  solids: [[2150,0,1910,1255],[7660,2640,1645,1175],[9030,1110,1915,1320],[3790,1255,270,2420],[10785,3240,255,575]],
+  solids: [[2150,0,1910,1255],[7660,2640,1645,1175],[9030,1110,1915,1320],[3790,1255,270,2420],[10785,3240,255,575],
+           KCORNER],   // KCORNER: 싱크대 왼쪽 끝 모서리를 채운 벽 (냉장고장 앞면과 같은 줄, applyMeas 가 깊이를 맞춘다)
   // 벽을 뚫는 문 [x, y, 가로, 세로]. slide = 가변 벽, entrance = 현관문
   openings: [
     { r:[3580,3690,240,1000],  door:true },                 // 침실1 문 (폭 1000)
     { r:[7720,4915,900,120],   door:true },                 // 침실2 문
     { r:[10240,4915,900,120],  door:true },                 // 침실3 문
     { r:[2150,2770,140,750],   door:true },                 // 욕실2 문
-    { r:[7660,920,180,770],    door:true },                 // 다용도실 문 (미닫이)
+    { r:[7660,920,180,770],    door:true, glass:true },     // 다용도실 문 (유리 미닫이, 사전점검 사진)
     { r:[8920,260,110,750],    door:true },                 // 실외기실 문
     { r:[10785,2490,160,750],  door:true },                 // 욕실1 문
     { r:[1890,6975,1500,205],  door:true },                 // 발코니 문
@@ -403,9 +405,9 @@ const PLAN = {
   ],
   // 붙박이로 들어가는 것 (끌 수 없음). z = 높이(없으면 천장까지), upper = 상부장 구간
   fixtures: [
-    { name:'싱크대',   x:4060,  y:0,    w:3600, h:870,  z:870, upper:[[4840,6800]] },   // 사진: 상판이 벽 끝까지, 상부장은 창 위로 이어지고 오른쪽 끝은 후드
-    { name:'냉장고장 옆판', x:4060, y:870,  w:760, h:160 },   // 냉장고 두 칸의 위·아래 옆판 (applyMeas 가 자리 크기에 맞춘다)
-    { name:'냉장고장 옆판', x:4060, y:3240, w:760, h:435 },
+    { name:'싱크대',   x:4820,  y:0,    w:2840, h:870,  z:870, upper:[[4870,6800]], hood:[6820,7620] },   // 사진: 왼쪽 끝은 채운 벽, 상부장은 그 벽에서 조금 떨어져 창 위로, 오른쪽 끝은 후드
+    { name:'냉장고장 옆판', x:4060, y:870,  w:760, h:230 },   // 냉장고 두 칸의 위·아래 옆판 (applyMeas 가 자리 크기에 맞춘다)
+    { name:'냉장고장 옆판', x:4060, y:3440, w:760, h:235 },
     { name:'신발장',   x:11040, y:3350, w:1840, h:400 },
     { name:'세면대',   x:9305,  y:2430, w:620,  h:1300, z:850 },
     { name:'아일랜드', x:5960,  y:1700, w:1700, h:700,  z:900, when:{o7:'y'} },
@@ -417,8 +419,8 @@ const PLAN = {
   ],
   // 가구를 놓는 자리 표시 (막지 않음). cap = 그 위 상부장이 시작하는 높이(가정)
   zones: [
-    { name:'김치냉장고 자리', x:4060, y:1030, w:760, h:1100, cap:1900 },
-    { name:'냉장고 자리',     x:4060, y:2140, w:760, h:1100, cap:1900 }
+    { name:'냉장고 자리',     x:4060, y:1100, w:760, h:1220, cap:1900 },   // 싱크대 쪽, 더 넓은 칸 (사진으로 어림)
+    { name:'김치냉장고 자리', x:4060, y:2350, w:760, h:1090, cap:1900 }
   ]
 };
 
@@ -440,7 +442,7 @@ const OPTS_VER = 1;
    spot 사용자가 정한 자리표시 이름 — 「말로 시키기」가 이 가구는 늘 그 자리에 두고, 다른 가구는 그 자리에 넣지 않는다
    ============================================================ */
 const MYHOME = [
-  { name:'냉장고 (4도어 키친핏)', w:912, d:697, z:1853, kind:'appl', chk:true, color:'#e6dccb', model:'bespoke4', spot:'김치냉장고 자리',
+  { name:'냉장고 (4도어 키친핏)', w:912, d:697, z:1853, kind:'appl', chk:true, color:'#e6dccb', model:'bespoke4', spot:'냉장고 자리',
     src:'삼성 비스포크 4도어 키친핏 615L(RF60C9012AP) 공식 제원. 견적서 손글씨 모델명(RF60C…)이 또렷하지 않아 같은 RF60 키친핏 계열 값을 넣음' },
   { name:'세탁기+건조기 (원바디)', w:686, d:875, z:1890, kind:'appl', chk:true, color:'#e6dccb', model:'onebody',
     src:'삼성 그랑데AI 원바디 WF2521HC… — 같은 몸체인 WF2520HC 제원(686×1890×875)' },
@@ -452,7 +454,7 @@ const MYHOME = [
     src:'이케아 HELMER 이동식 서랍유닛 28×44×69cm' },
   { name:'거실 테이블 (원형)', w:900, d:900, z:300, kind:'table', round:true, color:'#c8a273', model:'jc902',
     st:'sell', src:'카레클린트 JC902 ø900×H300 (이사 전 처분 예정). 둥근 유리 상판 + 화이트 오크 판재 3장 + 스테인리스 평철' },
-  { name:'홈카페 수납장', w:990, d:613, z:1853, kind:'tall', chk:true, color:'#e4ddd0', model:'peak', spot:'냉장고 자리',
+  { name:'홈카페 수납장', w:990, d:613, z:1853, kind:'tall', chk:true, color:'#e4ddd0', model:'peak', spot:'김치냉장고 자리',
     src:'피크 홈카페 수납장 1853 판매 페이지 값(가로 990·깊이 613·높이 1853). 하부장은 로봇청소기 플러스형(공식 안내 그림: 왼쪽 칸 아래가 트여 로봇청소기가 드나듦). 문 색은 임의' },
   { name:'컴퓨터 책상 (1200)', w:1200, d:800, z:730, kind:'table', color:'#eeeeeb', model:'million',
     src:'밀리언 4인용 스틸 프레임 테이블 1200 — 직접 잰 값. 2개 있음(1개는 팔 생각)' },
@@ -502,9 +504,9 @@ const MEAS = [
   ['w12s', '침실2·3 창 — 바닥에서 창까지', 920, 0, 1800], ['w12h', '침실2·3 창 높이', 1280, 300, 2800],
   ['w3s', '침실1 창 — 바닥에서 창까지', 1100, 0, 1800], ['w3h', '침실1 창 높이', 1100, 300, 2800],
   ['w4s', '주방 창 — 바닥에서 창까지', 1000, 0, 2000], ['w4h', '주방 창 높이', 450, 200, 2000],
-  ['z0w', '김치냉장고 자리 폭', 1100, 500, 2000], ['z0d', '김치냉장고 자리 깊이', 760, 400, 1200],
-  ['z1w', '냉장고 자리 폭', 1100, 500, 2000], ['z1d', '냉장고 자리 깊이', 760, 400, 1200],
-  ['zh', '냉장고 자리 높이 (상부장 아래)', 1900, 1500, 2600],
+  ['z0w', '냉장고 자리 폭 (싱크대 쪽)', 1220, 500, 2000], ['z0d', '냉장고 자리 깊이', 760, 400, 1200],
+  ['z1w', '김치냉장고 자리 폭', 1090, 500, 2000], ['z1d', '김치냉장고 자리 깊이', 760, 400, 1200],
+  ['zh', '냉장고·김치냉장고 자리 높이 (상부장 아래)', 1900, 1500, 2600],
   ['isL', '아일랜드 길이', 1700, 600, 3000], ['isW', '아일랜드 폭', 700, 300, 1500], ['isG', '아일랜드와 싱크대 사이', 830, 300, 2500]
 ];
 const CEIL = 2300, DOORH = 2100, ENTH = 2200, EYE = 1500, WT = 120;
@@ -562,19 +564,25 @@ if (!Array.isArray(state.plans) || !state.plans.length) state.plans = [{ name:'A
 state.plans.forEach(q => { q.name = String(q.name || '배치안'); q.items = (q.items || []).map(fixItem); });
 state.pi = Math.max(0, Math.min(state.plans.length - 1, state.pi | 0));
 state.items = state.plans[state.pi].items;
-/* 2026-12 사전점검 사진으로 평면을 고쳐(hw60-5) 김치냉장고·냉장고 자리가 290mm 위(싱크대 쪽)로 옮겨졌다.
-   예전 평면에서 두 자리에 놓아 둔 가구는 새 자리로 같이 옮긴다 — 저장된 배치는 한 번만, 불러온 글자는 예전 평면 것이면. */
-const PLAN_VER = 2;
-function shiftOldZones(plans, flip, k) {
+/* 2026-12 사전점검 사진으로 평면을 고쳤다(hw60-5: 두 칸이 싱크대 쪽으로, hw60-6: 싱크대 쪽 칸이 냉장고 자리이고 더 넓음).
+   예전 평면에서 두 칸에 놓아 둔 가구는 새 칸으로 같이 옮긴다(칸 가운데 기준, 칸 안으로) — 저장된 배치는 한 번만, 불러온 글자는 예전 평면 것이면.
+   OLD_ZONES[판] = [싱크대 쪽 칸, 아래 칸]의 [시작, 끝] (경계는 두 칸 사이 가운데) */
+const PLAN_VER = 3, OLD_ZONES = { 1: [[1320, 2425], [2425, 3530]], 2: [[1030, 2135], [2135, 3240]] }, NEW_ZONES = [[1100, 2320], [2350, 3440]];
+function shiftOldZones(plans, flip, k, ver) {
+  const from = OLD_ZONES[ver]; if (!from) return 0;
   const x0 = (flip ? PLAN.w - 4060 - 1000 : 4060) * k, x1 = x0 + 1000 * k; let n = 0;
   plans.forEach(q => q.items.forEach(it => {
-    const cx = it.x + ew(it) / 2, cy = it.y + eh(it) / 2;
-    if (cx > x0 && cx < x1 && cy > 1320 * k && cy < 3520 * k) { it.y -= 290 * k; n++; }
+    const cx = it.x + ew(it) / 2, cy = it.y + eh(it) / 2, i = from.findIndex(r => cy > r[0] * k && cy <= r[1] * k);
+    if (!(cx > x0 && cx < x1) || i < 0) return;
+    const f = from[i], t = NEW_ZONES[i], h = eh(it);
+    let y = cy + ((t[0] + t[1]) - (f[0] + f[1])) / 2 * k - h / 2;
+    if (h <= (t[1] - t[0]) * k) y = Math.max(t[0] * k, Math.min(t[1] * k - h, y));
+    it.y = Math.round(y); n++;
   }));
   return n;
 }
 if (state.planVer !== PLAN_VER) {
-  const moved = shiftOldZones(state.plans, !!state.flip, state.k || 1);
+  const moved = shiftOldZones(state.plans, !!state.flip, state.k || 1, state.planVer === 2 ? 2 : 1);
   state.planVer = PLAN_VER;
   if (moved) { try { localStorage.removeItem(KEY + ':undo'); } catch (e) {} save(); }   // 되돌리기 기록은 예전 좌표라 비운다
 }
@@ -625,11 +633,13 @@ function doorH() { return mv('doorH'); }
 function applyMeas() {   // 잰 값을 평면 데이터에 반영 (창 높이, 냉장고 자리, 아일랜드)
   PLAN.windows.forEach((w, i) => { const g = i === 0 ? 'w0' : i === 1 || i === 2 ? 'w12' : i === 3 ? 'w3' : i === 4 ? 'w4' : ''; if (g) { w.sill = mv(g + 's'); w.ht = mv(g + 'h'); } });
   const z = PLAN.zones, fx = (x, w) => PLAN.flipped ? PLAN.w - x - w : x;   // 좌우 반전 중이면 가로 위치를 뒤집는다
-  z[0].w = mv('z0d'); z[0].h = mv('z0w'); z[1].w = mv('z1d'); z[1].h = mv('z1w'); z[1].y = z[0].y + z[0].h + 10; z[0].cap = z[1].cap = mv('zh');
+  z[0].w = mv('z0d'); z[0].h = mv('z0w'); z[1].w = mv('z1d'); z[1].h = mv('z1w'); z[1].y = z[0].y + z[0].h + 30; z[0].cap = z[1].cap = mv('zh');
   z.forEach(q => { q.x = fx(4060, q.w); });
   const sp = PLAN.fixtures.filter(f => f.name === '냉장고장 옆판');   // 두 칸의 위(싱크대 쪽)·아래(침실1 문 쪽) 옆판
   sp[0].w = z[0].w; sp[0].x = fx(4060, sp[0].w); sp[0].y = 870; sp[0].h = Math.max(0, z[0].y - 870);
   sp[1].w = z[1].w; sp[1].x = fx(4060, sp[1].w); sp[1].y = z[1].y + z[1].h; sp[1].h = Math.max(0, 3675 - sp[1].y);
+  KCORNER[2] = z[0].w; KCORNER[0] = fx(4060, KCORNER[2]);   // 모서리 채운 벽은 냉장고장 앞면과 같은 줄
+  const sk = PLAN.fixtures.find(f => f.name === '싱크대'); sk.w = 3600 - z[0].w; sk.x = fx(4060 + z[0].w, sk.w);
   const is = PLAN.fixtures.find(f => f.name === '아일랜드');
   is.w = mv('isL'); is.h = mv('isW'); is.x = fx(7660 - is.w, is.w); is.y = 870 + mv('isG');
 }
@@ -639,7 +649,7 @@ function mirrorPlan() {
   PLAN.rooms.forEach(r => { r.x = W - r.x - r.w; });
   PLAN.solids.forEach(fr); PLAN.openings.forEach(o => fr(o.r)); PLAN.windows.forEach(o => fr(o.r));
   PLAN.gates.forEach(o => { o.p[0] = W - o.p[0]; o.p[2] = W - o.p[2]; });
-  PLAN.fixtures.forEach(f => { f.x = W - f.x - f.w; if (f.upper) f.upper = f.upper.map(u => [W - u[1], W - u[0]]); });
+  PLAN.fixtures.forEach(f => { f.x = W - f.x - f.w; if (f.upper) f.upper = f.upper.map(u => [W - u[1], W - u[0]]); if (f.hood) f.hood = [W - f.hood[1], W - f.hood[0]]; });
   PLAN.zones.forEach(f => { f.x = W - f.x - f.w; });
   PLAN.flipped = !PLAN.flipped;
 }
@@ -682,7 +692,7 @@ function buildGrid() {
   for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
     const cx = (X[i] + X[i + 1]) / 2, cy = (Y[j] + Y[j + 1]) / 2;
     let t = 0, n;
-    if (rooms.some(r => inR(cx, cy, r))) t = 1;
+    if (rooms.some(r => inR(cx, cy, r)) && !sol.some(r => inR(cx, cy, r))) t = 1;   // 방 안에 채운 벽(주방 모서리)은 벽
     else if ((n = ops.findIndex(o => inR(cx, cy, o.r))) >= 0) t = 10 + n;
     else if ((n = wins.findIndex(o => inR(cx, cy, o.r))) >= 0) t = 1000 + n;
     else if (sol.some(r => inR(cx, cy, r)) || rooms.some(r => inR(cx, cy, [r[0] - WT, r[1] - WT, r[2] + WT * 2, r[3] + WT * 2]))) t = 2;
@@ -759,9 +769,9 @@ function render() {
   const fill = r => r.wet ? WET : (tile && r.ldk) ? TILE : WOOD;
   const P = el('g', { transform:`scale(${k})` });
   svg.appendChild(P);
-  PLAN.solids.forEach(q => P.appendChild(el('rect', { x:q[0], y:q[1], width:q[2], height:q[3], fill:'#374151' })));
   rooms.forEach(r => P.appendChild(el('rect', { x:r.x - WT, y:r.y - WT, width:r.w + WT * 2, height:r.h + WT * 2, fill:'#374151' })));
   rooms.forEach(r => P.appendChild(el('rect', { x:r.x, y:r.y, width:r.w, height:r.h, fill:fill(r) })));
+  PLAN.solids.forEach(q => P.appendChild(el('rect', { x:q[0], y:q[1], width:q[2], height:q[3], fill:'#374151' })));   // 방 위에 그려야 주방 모서리 채운 벽이 보인다
 
   // 1m 눈금 (방 안에만)
   const G = el('g', { stroke:'#ded6c8', 'stroke-width':10 });
@@ -1214,7 +1224,7 @@ $('ioLoad').onclick = () => {
     state.meas = {}; if (d.meas && typeof d.meas === 'object') MEAS.forEach(q => { if (isFinite(d.meas[q[0]]) && q[0] !== 'ceil') state.meas[q[0]] = +d.meas[q[0]]; });
     state.look = {}; if (d.look && typeof d.look === 'object') ['floor', 'tile', 'wall'].forEach(k => { if (typeof d.look[k] === 'string') state.look[k] = d.look[k]; });
     state.flip = !!d.flip; if (state.flip !== !!PLAN.flipped) mirrorPlan();   // 불러온 가구 좌표는 그 평면 방향 기준
-    if (d.plan !== PLAN.id) shiftOldZones(state.plans, state.flip, K());   // 예전 평면에서 내보낸 글자면 냉장고 두 칸 가구를 새 자리로
+    const pv = d.plan === PLAN.id ? 0 : d.plan === 'hw60-5' ? 2 : 1; if (pv) shiftOldZones(state.plans, state.flip, K(), pv);   // 예전 평면에서 내보낸 글자면 냉장고 두 칸 가구를 새 자리로
     applyMeas(); renderMeas(); fillLook(); renderFlip();
     selId = null; selPin = null; view = null; aiUndoStack = []; aiUndoBtn(); save(); renderMine(); renderPins(); render(); $('ioBox').classList.add('hide');
   } catch (e) { note('내용을 읽을 수 없어요. 내보내기로 만든 글자를 그대로 붙여 넣었는지 확인해 주세요.'); }
@@ -1532,6 +1542,14 @@ function buildScene() {
       if (thin) { pb(q.x0 - 12, q.y0, 0, q.x1 + 12, q.y0 + J, jh, FRAME); pb(q.x0 - 12, q.y1 - J, 0, q.x1 + 12, q.y1, jh, FRAME); }
       else { pb(q.x0, q.y0 - 12, 0, q.x0 + J, q.y1 + 12, jh, FRAME); pb(q.x1 - J, q.y0 - 12, 0, q.x1, q.y1 + 12, jh, FRAME); }
       if (o.entrance) pb(mx - 25, q.y0 + J, 0, mx + 25, q.y1 - J, jh, hex('#8b6b4a'));
+      if (o.glass && !low) {   // 유리 미닫이 두 짝 (한 짝은 조금 앞에): 유리 + 둘레 틀
+        const a0 = thin ? q.y0 + J : q.x0 + J, a1 = thin ? q.y1 - J : q.x1 - J, am = (a0 + a1) / 2, F = 40, DF = hex('#e7e2d6');
+        [[a0, am + 25, -30], [am - 25, a1, 30]].forEach(([l0, l1, off]) => {
+          const sl = (b0, b1, z0, z1, c, op) => thin ? pb(mx + off - 15, b0, z0, mx + off + 15, b1, z1, c, op) : pb(b0, my + off - 15, z0, b1, my + off + 15, z1, c, op);
+          sl(l0, l1, 0, dh, GLASS, { a:0.3, flat:true });
+          sl(l0, l1, 0, F, DF); sl(l0, l1, dh - F, dh, DF); sl(l0, l0 + F, 0, dh, DF); sl(l1 - F, l1, 0, dh, DF);
+        });
+      }
     }
   });
   PLAN.gates.filter(o => on(o.when)).forEach(o => {
@@ -1543,6 +1561,8 @@ function buildScene() {
     pb(f.x, f.y, 0, f.x + f.w, f.y + f.h, Math.min(f.z || H, H), FIX);
     if (f.z && f.z < 1200) { pb(f.x - 15, f.y - 15, f.z, f.x + f.w + 15, f.y + f.h + 15, f.z + 25, hex('#ece8e0')); shadow(f.x * k, f.y * k, (f.x + f.w) * k, (f.y + f.h) * k); }   // 상판
     if (f.upper && !low) f.upper.forEach(u => pb(u[0], f.y, 1500, u[1], f.y + 350, Math.min(2250, H), FIX));
+    if (f.hood && !low) { const [h0, h1] = f.hood, hc = (h0 + h1) / 2;   // 후드: 아래 넓은 판(검은 유리) + 천장까지 올라가는 스테인리스 기둥
+      pb(h0, f.y, 1500, h1, f.y + 480, 1540, hex('#2e3238')); pb(hc - 210, f.y, 1540, hc + 210, f.y + 300, H, hex('#b9bdc1')); }
   });
   if (!low) PLAN.zones.forEach(f => { if (f.cap && f.cap < H) pb(f.x, f.y, f.cap, f.x + f.w, f.y + f.h, H, FIX); });
   // 가구 (+ 바닥 그림자)
@@ -2177,7 +2197,7 @@ const AI_RULES = [
   '- 에어드레서(스타일러)는 집에 들어오자마자 겉옷을 거는 경우가 많아 현관에서 가까운 곳을 먼저 생각해(사용자가 다른 곳을 말하면 그쪽). 침실 안쪽 깊숙이는 피하되, 지나가는 길을 막으면 안 돼.',
   '- 문 앞 60cm는 비워 두고, 키 큰 가구로 창을 가리지 마.',
   '- 방향 숫자(rot)나 좌표(x·y)는 보내지 마. 가구 뒷면은 앱이 붙인 벽을 보고 정해.',
-  '- 「정해진자리」는 사용자가 정한 거야(냉장고는 싱크대에 가까운 위쪽 자리, 홈카페 수납장은 아래쪽 자리). 그 가구는 place 하면 앱이 늘 그 자리에 놓아 주니 다른 곳으로 옮기지 말고, 다른 가구를 그 자리에 넣지 마.',
+  '- 「정해진자리」는 사용자가 정한 거야(냉장고는 싱크대에 가까운 위쪽 「냉장고 자리」, 홈카페 수납장은 아래쪽 「김치냉장고 자리」). 그 가구는 place 하면 앱이 늘 그 자리에 놓아 주니 다른 곳으로 옮기지 말고, 다른 가구를 그 자리에 넣지 마.',
   '- 「처분 예정」 가구는 사용자가 말하지 않으면 놓거나 옮기지 마. 「집밖에둘가구」는 집 안에 놓지 마.',
   '- 새로 놓을 수 있는 건 「놓을수있는우리집가구」에 있는 것뿐이고 「남은개수」까지만이야. 목록에 없는 가구(예: 시스템행거, 아기침대)는 지어내지 말고, 어디를 얼마나 비워 두면 좋을지 말로 알려 줘.',
   '- 큰 가구부터(침대·소파·장·가전 → 책상·작은 가구 → 의자·패널) 순서대로 보내.',
@@ -2192,7 +2212,7 @@ const AI_FORMAT = [
   ' {"op":"place","id":"이미 놓인 가구 id","room":"거실","wall":"왼쪽","at":"가운데"},',
   ' {"op":"place","name":"컴퓨터 의자","front_of":"컴퓨터 책상 (1200)"},',
   ' {"op":"place","name":"침대 사이드패널","next_to":"침대 (라지킹 프레임)","side":"시작"},',
-  ' {"op":"place","name":"홈카페 수납장","zone":"냉장고 자리"},',
+  ' {"op":"place","name":"홈카페 수납장","zone":"김치냉장고 자리"},',
   ' {"op":"status","id":"가구 id","st":"keep 또는 sell 또는 buy"},',
   ' {"op":"remove","id":"가구 id"}]}',
   '바꿀 게 없으면 "명령":[] 으로 줘.'
