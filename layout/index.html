@@ -330,7 +330,7 @@ const PLAN = {
     '방문 높이 2100mm, 현관문 높이 2200mm — 가정값.',
     '창 크기는 도면 기호로 읽었어요(거실 2700×2200, 침실2·3 1500×1280, 침실1 900×1280, 주방 1200×500). 바닥에서 창까지 높이는 가정값이에요(거실·발코니 50, 침실 920, 주방 1250).',
     '아일랜드(약 1700×700, 다용도실 쪽 벽에 붙음)는 모델하우스 안내 그림과 도면에서 잰 값이에요. 냉장고·김치냉장고 자리 깊이(약 760)와 높이(1900)는 가정값이에요.',
-    '사전점검 사진으로 고친 곳: 싱크대 왼쪽 끝 모서리는 벽으로 채워져 있어 냉장고장 앞면과 같은 줄이고, 싱크대 상부장은 그 벽에서 조금 떨어져 시작해 주방 창 위로 이어지고, 오른쪽 끝에는 후드가 달려 있어요. 다용도실 문은 유리 미닫이예요. 냉장고 두 칸은 싱크대 바로 아래부터 시작하고, 싱크대 쪽이 더 넓은 냉장고 자리(폭 약 1220), 그 아래가 김치냉장고 자리(폭 약 1090)예요(폭과 옆판은 사진으로 어림). 두 칸 위는 위로 들어 올려 여는 상부장(안은 좌우 두 칸)이에요. 상부장 사이 틈·후드 크기는 사진으로 어림한 값이에요. 주방 창과 침실1 창의 높이도 사진으로 어림한 값이에요.',
+    '사전점검 사진으로 고친 곳: 싱크대 왼쪽 끝 모서리는 벽으로 채워져 있어 냉장고장 앞면과 같은 줄이고, 싱크대 상부장은 그 벽에서 조금 떨어져 시작해 주방 창 위로 이어지고, 오른쪽 끝에는 후드가 달려 있어요. 다용도실 문은 유리 미닫이예요. 냉장고 두 칸은 싱크대 바로 아래부터 시작하고, 싱크대 쪽이 더 넓은 냉장고 자리(폭 약 1220), 그 아래가 김치냉장고 자리(폭 약 1090)예요(폭과 옆판은 사진으로 어림). 두 칸 위는 위로 들어 올려 여는 상부장(안은 좌우 두 칸)이에요. 상부장 사이 틈·후드 크기(가스레인지 위 약 600)는 사진으로 어림한 값이에요. 주방 창과 침실1 창의 높이도 사진으로 어림한 값이에요.',
     '고르지 않은 옵션(④ 룸인룸, ⑥ 멀티라운지, ⑧ 드레스룸, ⑨ 붙박이장)은 안내 그림을 보고 대략만 넣었어요.',
     '사전점검 때 재 주세요: 천장 높이, 각 창의 바닥에서 높이와 창 높이, 방문 높이, 냉장고·김치냉장고 자리의 폭·깊이·높이, 아일랜드 크기와 싱크대까지 거리.'
   ],
@@ -405,9 +405,10 @@ const PLAN = {
   ],
   // 붙박이로 들어가는 것 (끌 수 없음). z = 높이(없으면 천장까지), upper = 상부장 구간
   fixtures: [
-    { name:'싱크대',   x:4820,  y:0,    w:2840, h:870,  z:870, upper:[[4870,6800]], hood:[6820,7620] },   // 사진: 왼쪽 끝은 채운 벽, 상부장은 그 벽에서 조금 떨어져 창 위로, 오른쪽 끝은 후드
+    { name:'싱크대',   x:4820,  y:0,    w:2840, h:870,  z:870, upper:[[4870,6800]], hood:[6820,7420] },   // 사진: 왼쪽 끝은 채운 벽, 상부장은 그 벽에서 조금 떨어져 창 위로, 오른쪽 끝은 후드
     { name:'냉장고장 옆판', x:4060, y:870,  w:760, h:230 },   // 냉장고 두 칸의 위·아래 옆판 (applyMeas 가 자리 크기에 맞춘다)
     { name:'냉장고장 옆판', x:4060, y:3440, w:760, h:235 },
+    { name:'냉장고장 칸막이', x:4060, y:2320, w:760, h:30 },   // 냉장고 칸과 김치냉장고 칸 사이 격벽 (applyMeas 가 맞춘다)
     { name:'신발장',   x:11040, y:3350, w:1840, h:400 },
     { name:'세면대',   x:9305,  y:2430, w:620,  h:1300, z:850 },
     { name:'아일랜드', x:5960,  y:1700, w:1700, h:700,  z:900, when:{o7:'y'} },
@@ -638,6 +639,7 @@ function applyMeas() {   // 잰 값을 평면 데이터에 반영 (창 높이, �
   const sp = PLAN.fixtures.filter(f => f.name === '냉장고장 옆판');   // 두 칸의 위(싱크대 쪽)·아래(침실1 문 쪽) 옆판
   sp[0].w = z[0].w; sp[0].x = fx(4060, sp[0].w); sp[0].y = 870; sp[0].h = Math.max(0, z[0].y - 870);
   sp[1].w = z[1].w; sp[1].x = fx(4060, sp[1].w); sp[1].y = z[1].y + z[1].h; sp[1].h = Math.max(0, 3675 - sp[1].y);
+  const dv = PLAN.fixtures.find(f => f.name === '냉장고장 칸막이'); dv.w = Math.max(z[0].w, z[1].w); dv.x = fx(4060, dv.w); dv.y = z[0].y + z[0].h; dv.h = z[1].y - dv.y;
   KCORNER[2] = z[0].w; KCORNER[0] = fx(4060, KCORNER[2]);   // 모서리 채운 벽은 냉장고장 앞면과 같은 줄
   const sk = PLAN.fixtures.find(f => f.name === '싱크대'); sk.w = 3600 - z[0].w; sk.x = fx(4060 + z[0].w, sk.w);
   const is = PLAN.fixtures.find(f => f.name === '아일랜드');
@@ -803,6 +805,7 @@ function render() {
     P2.appendChild(el('line', { x1, y1, x2, y2, stroke:'#2563eb', 'stroke-width':50 }));
   });
   const boxLabel = (f, color) => {
+    if (Math.min(f.w, f.h) < 100) return;   // 칸막이처럼 얇은 것은 글자 없이
     const fs = Math.min(120, Math.max(f.w, f.h) / (f.name.length * 1.1));
     const t = el('text', { x:f.x + f.w / 2, y:f.y + f.h / 2 + fs * 0.35, 'text-anchor':'middle', 'font-size':fs, fill:color, 'pointer-events':'none' }, f.name);
     if (f.h > f.w * 1.3) t.setAttribute('transform', `rotate(90 ${f.x + f.w / 2} ${f.y + f.h / 2})`);
@@ -1543,12 +1546,14 @@ function buildScene() {
       else { pb(q.x0, q.y0 - 12, 0, q.x0 + J, q.y1 + 12, jh, FRAME); pb(q.x1 - J, q.y0 - 12, 0, q.x1, q.y1 + 12, jh, FRAME); }
       if (o.entrance) pb(mx - 25, q.y0 + J, 0, mx + 25, q.y1 - J, jh, hex('#8b6b4a'));
       if (o.glass && !low) {   // 유리 미닫이 두 짝 (한 짝은 조금 앞에): 유리 + 둘레 틀
-        const a0 = thin ? q.y0 + J : q.x0 + J, a1 = thin ? q.y1 - J : q.x1 - J, am = (a0 + a1) / 2, F = 40, DF = hex('#e7e2d6');
+        const a0 = thin ? q.y0 + J : q.x0 + J, a1 = thin ? q.y1 - J : q.x1 - J, am = (a0 + a1) / 2, F = 40, DF = hex('#d9d1bf');   // 샴페인색 알루미늄 틀
         [[a0, am + 25, -30], [am - 25, a1, 30]].forEach(([l0, l1, off]) => {
           const sl = (b0, b1, z0, z1, c, op) => thin ? pb(mx + off - 15, b0, z0, mx + off + 15, b1, z1, c, op) : pb(b0, my + off - 15, z0, b1, my + off + 15, z1, c, op);
           sl(l0, l1, 0, dh, GLASS, { a:0.3, flat:true });
           sl(l0, l1, 0, F, DF); sl(l0, l1, dh - F, dh, DF); sl(l0, l0 + F, 0, dh, DF); sl(l1 - F, l1, 0, dh, DF);
         });
+        const hx = am - 40;   // 손잡이 (싱크대 쪽 짝의 끝)
+        if (thin) pb(mx - 30 - 30, hx - 12, 950, mx - 30 + 30, hx + 12, 1150, hex('#9a958a')); else pb(hx - 12, my - 30 - 30, 950, hx + 12, my - 30 + 30, 1150, hex('#9a958a'));
       }
     }
   });
@@ -1561,8 +1566,8 @@ function buildScene() {
     pb(f.x, f.y, 0, f.x + f.w, f.y + f.h, Math.min(f.z || H, H), FIX);
     if (f.z && f.z < 1200) { pb(f.x - 15, f.y - 15, f.z, f.x + f.w + 15, f.y + f.h + 15, f.z + 25, hex('#ece8e0')); shadow(f.x * k, f.y * k, (f.x + f.w) * k, (f.y + f.h) * k); }   // 상판
     if (f.upper && !low) f.upper.forEach(u => pb(u[0], f.y, 1500, u[1], f.y + 350, Math.min(2250, H), FIX));
-    if (f.hood && !low) { const [h0, h1] = f.hood, hc = (h0 + h1) / 2;   // 후드: 아래 넓은 판(검은 유리) + 천장까지 올라가는 스테인리스 기둥
-      pb(h0, f.y, 1500, h1, f.y + 480, 1540, hex('#2e3238')); pb(hc - 210, f.y, 1540, hc + 210, f.y + 300, H, hex('#b9bdc1')); }
+    if (f.hood && !low) { const [h0, h1] = f.hood, hc = (h0 + h1) / 2;   // 후드(가스레인지 위): 아래 넓은 판(검은 유리) + 천장까지 올라가는 스테인리스 기둥
+      pb(h0, f.y, 1500, h1, f.y + 480, 1540, hex('#2e3238')); pb(hc - 160, f.y, 1540, hc + 160, f.y + 300, H, hex('#b9bdc1')); }
   });
   if (!low) PLAN.zones.forEach(f => { if (f.cap && f.cap < H) pb(f.x, f.y, f.cap, f.x + f.w, f.y + f.h, H, FIX); });
   // 가구 (+ 바닥 그림자)
