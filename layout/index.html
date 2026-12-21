@@ -405,13 +405,15 @@ const PLAN = {
   ],
   // 붙박이로 들어가는 것 (끌 수 없음). z = 높이(없으면 천장까지), upper = 상부장 구간
   fixtures: [
-    { name:'싱크대',   x:4820,  y:0,    w:2840, h:870,  z:870, upper:[[4870,6800]], hood:[6820,7420], basin:[5400,6250], cook:[6830,7410] },   // basin 개수대(창 아래), cook 가스레인지(후드 아래) — 사진으로 어림   // 사진: 왼쪽 끝은 채운 벽, 상부장은 그 벽에서 조금 떨어져 창 위로, 오른쪽 끝은 후드
+    { name:'싱크대',   x:4820,  y:0,    w:2780, h:870,  z:870, upper:[[4870,6800]], hood:[6820,7420], basin:[5400,6250], cook:[6830,7410],
+      fronts:[[4820,4920,'p'],[4920,5280,'d'],[5280,5750,'d'],[5750,6220,'d'],[6220,6820,'dw'],[6820,7400,'d'],[7400,7600,'p']],
+      upc:'#eeece7', topc:'#d3d0c9', splash:'#9b978f' },   // 색(사진): 흰 상부장, 회색 돌 상판, 벽은 회색 돌 타일(상판~상부장, 상부장 없는 곳은 천장까지)   // 하부장 앞면(사진): p 끝판, d 문, dw 식기세척기(위 흰 띠). 오른쪽 끝은 유리문 앞 약간의 틈   // basin 개수대(창 아래), cook 가스레인지(후드 아래) — 사진으로 어림   // 사진: 왼쪽 끝은 채운 벽, 상부장은 그 벽에서 조금 떨어져 창 위로, 오른쪽 끝은 후드
     { name:'냉장고장 옆판', x:4060, y:870,  w:760, h:230 },   // 냉장고 두 칸의 위·아래 옆판 (applyMeas 가 자리 크기에 맞춘다)
     { name:'냉장고장 옆판', x:4060, y:3440, w:760, h:235 },
     { name:'냉장고장 칸막이', x:4060, y:2320, w:760, h:30 },   // 냉장고 칸과 김치냉장고 칸 사이 격벽 (applyMeas 가 맞춘다)
     { name:'신발장',   x:11040, y:3350, w:1840, h:400 },
     { name:'세면대',   x:9305,  y:2430, w:620,  h:1300, z:850 },
-    { name:'아일랜드', x:5960,  y:1700, w:1700, h:700,  z:900, when:{o7:'y'} },
+    { name:'아일랜드', x:5960,  y:1700, w:1700, h:700,  z:900, when:{o7:'y'}, body:'#b3a48f', topc:'#d3d0c9' },   // 사진: 나무 몸통 + 회색 돌 상판
     { name:'반침장',   x:11080, y:5035, w:1800, h:600,  when:{o5:'y'} },
     { name:'붙박이장', x:11080, y:5035, w:1800, h:600,  when:{o4a:'y'} },
     { name:'파우더장', x:1300,  y:1925, w:850,  h:600,  when:{o8:'y'} },
@@ -641,7 +643,7 @@ function applyMeas() {   // 잰 값을 평면 데이터에 반영 (창 높이, �
   sp[1].w = z[1].w; sp[1].x = fx(4060, sp[1].w); sp[1].y = z[1].y + z[1].h; sp[1].h = Math.max(0, 3675 - sp[1].y);
   const dv = PLAN.fixtures.find(f => f.name === '냉장고장 칸막이'); dv.w = Math.max(z[0].w, z[1].w); dv.x = fx(4060, dv.w); dv.y = z[0].y + z[0].h; dv.h = z[1].y - dv.y;
   KCORNER[2] = z[0].w; KCORNER[0] = fx(4060, KCORNER[2]);   // 모서리 채운 벽은 냉장고장 앞면과 같은 줄
-  const sk = PLAN.fixtures.find(f => f.name === '싱크대'); sk.w = 3600 - z[0].w; sk.x = fx(4060 + z[0].w, sk.w);
+  const sk = PLAN.fixtures.find(f => f.name === '싱크대'); sk.w = 3540 - z[0].w; sk.x = fx(4060 + z[0].w, sk.w);   // 오른쪽 끝(7600)과 동쪽 벽 사이 약 60 틈
   const is = PLAN.fixtures.find(f => f.name === '아일랜드');
   is.w = mv('isL'); is.h = mv('isW'); is.x = fx(7660 - is.w, is.w); is.y = 870 + mv('isG');
 }
@@ -651,7 +653,7 @@ function mirrorPlan() {
   PLAN.rooms.forEach(r => { r.x = W - r.x - r.w; });
   PLAN.solids.forEach(fr); PLAN.openings.forEach(o => fr(o.r)); PLAN.windows.forEach(o => fr(o.r));
   PLAN.gates.forEach(o => { o.p[0] = W - o.p[0]; o.p[2] = W - o.p[2]; });
-  PLAN.fixtures.forEach(f => { f.x = W - f.x - f.w; if (f.upper) f.upper = f.upper.map(u => [W - u[1], W - u[0]]); ['hood', 'basin', 'cook'].forEach(n => { if (f[n]) f[n] = [W - f[n][1], W - f[n][0]]; }); });
+  PLAN.fixtures.forEach(f => { f.x = W - f.x - f.w; if (f.upper) f.upper = f.upper.map(u => [W - u[1], W - u[0]]); ['hood', 'basin', 'cook'].forEach(n => { if (f[n]) f[n] = [W - f[n][1], W - f[n][0]]; }); if (f.fronts) f.fronts = f.fronts.map(q => [W - q[1], W - q[0], q[2]]); });
   PLAN.zones.forEach(f => { f.x = W - f.x - f.w; });
   PLAN.flipped = !PLAN.flipped;
 }
@@ -814,6 +816,9 @@ function render() {
   PLAN.fixtures.filter(f => on(f.when)).forEach(f => {
     P2.appendChild(el('rect', { x:f.x, y:f.y, width:f.w, height:f.h, fill:'#d3ccc0', stroke:'#8a8378', 'stroke-width':20 }));
     if (f.basin) P2.appendChild(el('rect', { x:f.basin[0], y:f.y + 170, width:f.basin[1] - f.basin[0], height:470, rx:60, fill:'#e5e7eb', stroke:'#8a8378', 'stroke-width':12 }));   // 개수대
+    if (f.fronts) f.fronts.forEach(q => { const fy = f.y + f.h;   // 하부장 문 나눔(앞쪽 짧은 금), 식기세척기는 글자
+      P2.appendChild(el('line', { x1:q[0], y1:fy - 110, x2:q[0], y2:fy, stroke:'#8a8378', 'stroke-width':12 }));
+      if (q[2] === 'dw') P2.appendChild(el('text', { x:(q[0] + q[1]) / 2, y:fy - 50, 'text-anchor':'middle', 'font-size':80, fill:'#5b5348', 'pointer-events':'none' }, '식기세척기')); });
     if (f.cook) { const cw = (f.cook[1] - f.cook[0]) / 3; [0, 1, 2].forEach(i => P2.appendChild(el('circle', { cx:f.cook[0] + cw * (i + 0.5), cy:f.y + (i === 1 ? 300 : 480), r:85, fill:'none', stroke:'#5b5348', 'stroke-width':14 }))); }   // 가스레인지 화구
     boxLabel(f, '#5b5348');
   });
@@ -1565,14 +1570,24 @@ function buildScene() {
   });
   // 붙박이
   PLAN.fixtures.filter(f => on(f.when)).forEach(f => {
-    pb(f.x, f.y, 0, f.x + f.w, f.y + f.h, Math.min(f.z || H, H), FIX);
-    if (f.z && f.z < 1200) { pb(f.x - 15, f.y - 15, f.z, f.x + f.w + 15, f.y + f.h + 15, f.z + 25, hex('#ece8e0')); shadow(f.x * k, f.y * k, (f.x + f.w) * k, (f.y + f.h) * k); }   // 상판
-    if (f.upper && !low) f.upper.forEach(u => pb(u[0], f.y, 1500, u[1], f.y + 350, Math.min(2250, H), FIX));
+    pb(f.x, f.y, 0, f.x + f.w, f.y + f.h, Math.min(f.z || H, H), f.body ? hex(f.body) : FIX);
+    if (f.z && f.z < 1200) { pb(f.x - 15, f.y - 15, f.z, f.x + f.w + 15, f.y + f.h + 15, f.z + 25, hex(f.topc || '#ece8e0')); shadow(f.x * k, f.y * k, (f.x + f.w) * k, (f.y + f.h) * k); }   // 상판
+    if (f.upper && !low) f.upper.forEach(u => pb(u[0], f.y, 1500, u[1], f.y + 350, Math.min(2250, H), f.upc ? hex(f.upc) : FIX));
+    if (f.splash && !low) {   // 벽 돌 타일: 상판 위 ~ 상부장 아래(창은 비움), 상부장 없는 곳은 천장까지 + 모서리 채운 벽 앞면
+      const SP = hex(f.splash), T = f.z + 25, w4 = PLAN.windows[4], wx0 = w4.r[0], wx1 = w4.r[0] + w4.r[2], ws = w4.sill, wt = w4.sill + w4.ht;
+      const cuts = [f.x, f.x + f.w, wx0, wx1, ...(f.upper || []).flat()].filter(v => v >= f.x && v <= f.x + f.w).sort((a, b) => a - b);
+      for (let i = 0; i + 1 < cuts.length; i++) { const a = cuts[i], b = cuts[i + 1], m = (a + b) / 2; if (b - a < 1) continue;
+        const top = (f.upper || []).some(u => m > u[0] && m < u[1]) ? 1500 : H, inW = m > wx0 && m < wx1;
+        if (inW) { pb(a, f.y, T, b, f.y + 8, ws, SP); if (wt < top) pb(a, f.y, wt, b, f.y + 8, top, SP); } else pb(a, f.y, T, b, f.y + 8, top, SP); }
+      const cx = PLAN.flipped ? KCORNER[0] - 8 : KCORNER[0] + KCORNER[2]; pb(cx, KCORNER[1], T, cx + 8, KCORNER[1] + KCORNER[3], H, SP); }
     if (f.hood && !low) { const [h0, h1] = f.hood, hc = (h0 + h1) / 2;   // 후드(가스레인지 위): 아래 넓은 판(검은 유리) + 천장까지 올라가는 스테인리스 기둥
       pb(h0, f.y, 1500, h1, f.y + 480, 1540, hex('#2e3238')); pb(hc - 160, f.y, 1540, hc + 160, f.y + 300, H, hex('#b9bdc1')); }
     if (f.basin && !low) { const [b0, b1] = f.basin, T = f.z + 25, fp = b0 + (b1 - b0) * 0.42, ST = hex('#b4b8bb');   // 개수대(스테인리스, 안쪽은 어둡게) + 수전
       pb(b0, f.y + 170, T, b1, f.y + 640, T + 3, hex('#c9ccce')); pb(b0 + 30, f.y + 200, T + 3, b1 - 30, f.y + 610, T + 4, hex('#8f9498'));
       pb(fp - 25, f.y + 70, T, fp + 25, f.y + 120, T + 380, ST); pb(fp - 15, f.y + 70, T + 340, fp + 15, f.y + 330, T + 370, ST); }
+    if (f.fronts && !low) { const fy = f.y + f.h, WD = hex('#b3a48f'), DK = hex('#6f675c');   // 하부장 앞면: 걸레받이, 문(사이 어두운 틈), 식기세척기 흰 띠
+      pb(f.x, fy - 40, 0, f.x + f.w, fy - 30, 100, DK); pb(f.x, fy, 100, f.x + f.w, fy + 2, f.z, DK);
+      f.fronts.forEach(([a, b, t]) => { pb(a + 3, fy, 104, b - 3, fy + 18, f.z - 4, WD); if (t === 'dw') pb(a + 3, fy + 18, f.z - 95, b - 3, fy + 22, f.z - 25, hex('#f1f0ec')); }); }
     if (f.cook && !low) { const [c0, c1] = f.cook, T = f.z + 25, cw = (c1 - c0) / 3;   // 가스레인지(3구): 검은 상판 + 화구 받침
       pb(c0, f.y + 150, T, c1, f.y + 660, T + 8, hex('#25282d'));
       [0, 1, 2].forEach(i => { const cx = c0 + cw * (i + 0.5), cy = f.y + (i === 1 ? 300 : 480); pb(cx - 85, cy - 85, T + 8, cx + 85, cy + 85, T + 22, hex('#4a4e55')); }); }
