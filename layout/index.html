@@ -46,6 +46,7 @@
   #selBar b { flex:1 1 120px; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   .nudge { display:flex; align-items:center; gap:4px; }
   .nudge button { width:40px; height:38px; padding:0; font-size:15px; touch-action:none; user-select:none; -webkit-user-select:none; }
+  .nudge button.wide { width:auto; padding:0 10px; font-size:14px; }
   #sbGap { flex:1 1 100%; font-size:12px; }
   .bar3 { display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; margin-top:8px; font-size:14px; }
   .bar3 label { display:flex; align-items:center; gap:6px; }
@@ -151,6 +152,7 @@
       <button id="sbRot">90° 회전</button>
       <button id="sbDel" class="danger">삭제</button>
       <span class="nudge" id="sbNudge"><span class="muted">1cm씩</span><button data-d="L" aria-label="왼쪽으로 1cm">◀</button><button data-d="U" aria-label="위로 1cm">▲</button><button data-d="D" aria-label="아래로 1cm">▼</button><button data-d="R" aria-label="오른쪽으로 1cm">▶</button></span>
+      <span class="nudge" id="sbLift"><span class="muted">높이</span><button data-z="1" aria-label="1cm 올리기">↑</button><button data-z="-1" aria-label="1cm 내리기">↓</button><button id="sbOn" class="wide">위에 올리기</button></span>
       <span class="muted" id="sbGap"></span>
     </div>
   </div>
@@ -563,8 +565,8 @@ const MYHOME = [
     src:'쿠진아트 에어프라이어 오븐 TOA-60KR 17L — 코스트코 코리아 판매 페이지 크기 410×355×390mm(같은 계열 TOA-75KR 표기 순서 W×H×D로 봄: 가로 410·높이 355·깊이 390). 조리대 위(싱크대 상판 높이 870)에 올린다고 보고 바닥에서 870 띄움 — 다른 곳에 두면 「바닥에서 띄움」을 고치세요' },
   { name:'음식물처리기 (린클 그래비티)', w:315, d:348, z:522, kind:'appl', color:'#e3dccd', model:'gravity',
     src:'린클 그래비티 미생물 음식물처리기 1.5kg RC-GT500 — 렌트리 판매 페이지 실제 사이즈 315×348×522mm(가로×세로×높이). 색은 베이지·실버·그린 중 베이지로 둠(집에 있는 색 미확인). 모양은 대략(위 뚜껑)' },
-  { name:'키친랙 (하우스하우스 400)', w:400, d:230, z:800, kind:'shelf', lift:1400, color:'#c9cbcd', model:'haus400',
-    src:'하우스하우스 키친랙 400 — 공식몰 사이즈 그림: 가로 40×깊이 23×높이 80cm(오차 0.5cm 내외), 스테인리스 판 0.8mm, 약 8kg. 안쪽 칸(가로×높이) 위에서부터 36×12 · 36×14 · 36×25(접시꽂이, 파이프 간격 3.5~5.5cm) · 36×15. 벽에 다는 제품이라 바닥에서 1400 띄움은 가정 — 실제 단 높이로 「바닥에서 띄움」을 고치세요. 와인잔 걸이(옵션)는 몸통 아래에 매달려서 3D에는 앞 아래 고리 자리만 그림' },
+  { name:'키친랙 (하우스하우스 400)', w:400, d:230, z:800, kind:'shelf', lift:900, on:'아일랜드', color:'#c9cbcd', model:'haus400',
+    src:'하우스하우스 키친랙 400 — 공식몰 사이즈 그림: 가로 40×깊이 23×높이 80cm(오차 0.5cm 내외), 스테인리스 판 0.8mm, 약 8kg. 안쪽 칸(가로×높이) 위에서부터 36×12 · 36×14 · 36×25(접시꽂이, 파이프 간격 3.5~5.5cm) · 36×15. 벽에 달아 쓰지 않음(사용자) — 목록에서 누르면 아일랜드 상판(바닥에서 900) 위 가운데에 놓임. 높이는 아래 막대 ↑↓로 자유롭게: 벽에 붙여 띄우면 벽걸이처럼, 「위에 올리기」로 아일랜드·조리대 위에 올리면 올려 쓰는 모습. 와인잔 걸이(옵션)는 몸통 아래에 매달려서 3D에는 앞 아래 고리 자리만 그림' },
   { name:'거실 수납장 (유리장)', w:800, d:400, z:750, kind:'shelf', color:'#5b3b29', model:'seto',
     src:'세토 스퀘어 유리장 — 원목 3단, 직접 잰 값. 공식 판매 페이지: 색 월넛 브라운, 재질 민디 무늬목·MDF·유리, 간살 미닫이문 + 유리 미닫이문' },
   { name:'컴퓨터 의자', w:650, d:510, z:1100, kind:'chair', color:'#e3e4e2', model:'t50',
@@ -1229,7 +1231,7 @@ function renderSel() {
   $('sExt').classList.toggle('hide', !it.xw);
   if (it.xw) $('sExt').textContent = it.w >= it.xw[1] ? `줄이기 (가로 ${it.xw[0] / 10}cm)` : `늘이기 (가로 ${it.xw[1] / 10}cm)`;
   const c = clearances(it), gap = v => gapOk(v) ? Math.round(v) : v <= 5 ? '붙음' : '-';
-  $('sbGap').textContent = `남는 거리(mm) 왼쪽 ${gap(c.l)} · 오른쪽 ${gap(c.r)} · 위 ${gap(c.u)} · 아래 ${gap(c.d)}`;
+  $('sbGap').textContent = `남는 거리(mm) 왼쪽 ${gap(c.l)} · 오른쪽 ${gap(c.r)} · 위 ${gap(c.u)} · 아래 ${gap(c.d)} · 바닥에서 ${+it.lift || 0}`;
   $('sInfo').textContent = (hitsWall(it) ? '벽에 걸치거나 집 밖으로 나가 있어요. ' : hitsOther(it) ? '다른 가구나 붙박이와 겹쳐요. ' : '')
     + `남는 거리(mm) — 왼쪽 ${gap(c.l)} · 오른쪽 ${gap(c.r)} · 위 ${gap(c.u)} · 아래 ${gap(c.d)}`
     + ([c.l, c.r, c.u, c.d].some(gapTight) ? '. 주황색은 60cm보다 좁은 틈이에요.' : '');
@@ -1374,7 +1376,7 @@ function chip(box, label, sub, title, fn) {
 PALETTE.forEach(([n, w, h, z, kind, c]) => chip($('palette'), n, '', `${w}×${h}×${z} mm`, () => addItem(n, w, h, z, kind, c)));
 function renderMine() {
   const box = $('mine'); box.textContent = '';
-  MYHOME.forEach(q => chip(box, q.name, `${q.w}×${q.d}×${q.z}${q.chk ? ' ※' : ''}`, q.src || '', () => addItem(q.name, q.w, q.d, q.z, q.kind, q.color, q)));
+  MYHOME.forEach(q => chip(box, q.name, `${q.w}×${q.d}×${q.z}${q.chk ? ' ※' : ''}`, q.src || '', () => { const it = addItem(q.name, q.w, q.d, q.z, q.kind, q.color, q); if (q.on) putOnFixture(it, q.on); }));
   $('mineChk').classList.toggle('hide', !MYHOME.some(q => q.chk));
   state.mine.forEach((q, idx) => {
     chip(box, q.name, `${q.w}×${q.h}×${q.z}`, '직접 넣은 크기', () => addItem(q.name, q.w, q.h, q.z, q.kind, q.color));
@@ -1436,16 +1438,16 @@ $('sExt').onclick = () => {   // 확장형 식탁: 가운데를 그대로 두고
 $('sDup').onclick = dupSel;
 $('sDel').onclick = $('sbDel').onclick = delSel;
 /* 미세 이동: 선택한 가구를 1cm씩(누르고 있으면 계속) 옮긴다. 자석 없이 그대로 — 벽에서 조금 띄워 둘 때.
-   컴퓨터에서는 키보드 화살표(Shift를 같이 누르면 5cm) */
+   높이 ↑↓ 는 「바닥에서 띄움」을 1cm씩. 컴퓨터에서는 키보드 화살표 · PageUp/PageDown(Shift를 같이 누르면 5cm) */
 let nudgeT = null;
-function nudgeSel(dx, dy) {
+function nudgeSel(dx, dy, dz) {
   const it = cur(); if (!it) return false;
-  it.x = Math.round(it.x + dx); it.y = Math.round(it.y + dy); clamp(it); render(); touch3d(); return true;
+  if (dz) it.lift = Math.max(0, Math.min(Math.max(0, ceilH() - (+it.z || 0)), Math.round((+it.lift || 0) + dz)));
+  else { it.x = Math.round(it.x + dx); it.y = Math.round(it.y + dy); clamp(it); }
+  render(); touch3d(); return true;
 }
 function nudgeStop() { if (!nudgeT) return; clearTimeout(nudgeT.t); clearInterval(nudgeT.i); nudgeT = null; save(); render(); }
-const NUDGE_DIR = { L:[-1, 0], R:[1, 0], U:[0, -1], D:[0, 1] };
-document.querySelectorAll('#sbNudge button').forEach(b => {
-  const [ux, uy] = NUDGE_DIR[b.dataset.d], step = () => nudgeSel(ux * NUDGE, uy * NUDGE);
+function holdBtn(b, step) {   // 한 번 누르면 한 칸, 누르고 있으면 계속
   b.addEventListener('pointerdown', e => {
     if (e.button > 0) return;
     e.preventDefault(); nudgeStop(); if (!step()) return;
@@ -1454,13 +1456,44 @@ document.querySelectorAll('#sbNudge button').forEach(b => {
   });
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => b.addEventListener(t, nudgeStop));
   b.addEventListener('click', e => { if (e.detail === 0 && step()) save(); });   // 키보드로 단추를 누른 경우
-});
+}
+const NUDGE_DIR = { L:[-1, 0], R:[1, 0], U:[0, -1], D:[0, 1] };
+document.querySelectorAll('#sbNudge button').forEach(b => { const [ux, uy] = NUDGE_DIR[b.dataset.d]; holdBtn(b, () => nudgeSel(ux * NUDGE, uy * NUDGE, 0)); });
+document.querySelectorAll('#sbLift button[data-z]').forEach(b => { const s = +b.dataset.z; holdBtn(b, () => nudgeSel(0, 0, s * NUDGE)); });
 window.addEventListener('keydown', e => {
-  const d = { ArrowLeft:'L', ArrowRight:'R', ArrowUp:'U', ArrowDown:'D' }[e.key];
+  const d = { ArrowLeft:'L', ArrowRight:'R', ArrowUp:'U', ArrowDown:'D', PageUp:1, PageDown:-1 }[e.key];
   if (!d || mode === 'walk' || e.altKey || e.ctrlKey || e.metaKey || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) || !$('dlg').classList.contains('hide') || !cur()) return;
   e.preventDefault(); const s = e.shiftKey ? 50 : NUDGE;
-  if (nudgeSel(NUDGE_DIR[d][0] * s, NUDGE_DIR[d][1] * s)) save();
+  if (typeof d === 'number' ? nudgeSel(0, 0, d * s) : nudgeSel(NUDGE_DIR[d][0] * s, NUDGE_DIR[d][1] * s, 0)) save();
 });
+/* 위에 올리기: 평면에서 겹치는 받침(아일랜드·싱크대 같은 붙박이 상판, 다른 가구 윗면)을 보고
+   지금 높이에서 아래로 떨어뜨리되, 받침과 높이가 겹쳐 파묻혀 있으면 그 윗면으로 밀어 올린다. 받칠 것이 없으면 바닥 */
+function supportTop(it) {
+  const lim = ceilH() - 100, z = +it.z || 0, S = [];
+  fixtures().forEach(f => { if (f.z > 0 && f.z < lim && overlaps(it, f)) S.push({ b:0, t:f.z, name:f.name }); });
+  vis().forEach(o => {
+    if (o === it || o.kind === 'mat' || o.kind === 'tv' || !overlaps(it, o)) return;
+    const b = +o.lift || 0, t = b + (+o.z || 0); if (t < lim) S.push({ b, t, name:o.name });
+  });
+  let lift = +it.lift || 0, top = 0, name = '';
+  for (let n = 0; n < 12; n++) {
+    top = 0; name = '';
+    S.forEach(q => { if ((q.t <= lift + 5 || (q.b < lift + z - 5 && lift < q.t - 5)) && q.t > top) { top = q.t; name = q.name; } });
+    if (top === lift) break; lift = top;
+  }
+  return { top, name };
+}
+function putOnFixture(it, fname) {   // 정해 둔 붙박이(예: 아일랜드) 위 가운데에 올린다. 그 붙박이가 지금 평면에 없으면 바닥 높이로
+  const f = fixtures().find(q => q.name === fname);
+  if (f) { it.x = Math.round(f.x + (f.w - ew(it)) / 2); it.y = Math.round(f.y + (f.h - eh(it)) / 2); it.lift = f.z; clamp(it); }
+  else it.lift = supportTop(it).top;
+  save(); render(); touch3d();
+}
+$('sbOn').onclick = () => {
+  const it = cur(); if (!it) return;
+  const s = supportTop(it); it.lift = s.top; save(); render(); touch3d();
+  toast(s.name ? `${s.name} 위에 올렸어요 (바닥에서 ${s.top}mm)` : '아래에 받칠 것이 없어서 바닥에 내렸어요');
+};
 // 저장·공유
 /* 평면 좌우 반전 단추: 평면과 함께 모든 배치안의 가구 · 메모 핀도 뒤집힌 같은 자리로 옮긴다.
    가구 자체(카우치 넓은 쪽, 서랍 위치 등)는 실물 그대로 두고 자리와 바라보는 방향만 뒤집는다 */
@@ -2116,7 +2149,7 @@ function tapMove(cx, cy) {
 
 const HINTS = {
   '2d': '가구를 끌어 옮겨요. 고르면 남는 거리가 보여요. 두 손가락으로 확대, 빈 곳을 끌면 이동.',
-  orbit: '끌면 돌아가고 두 손가락으로 확대해요. 가구 옮기기는 평면에서.',
+  orbit: '끌면 돌아가고 두 손가락으로 확대해요. 가구 옮기기는 평면에서, 고른 가구의 높이는 아래 ↑↓·「위에 올리기」로.',
   walk: '끌어서 둘러보고, 바닥을 누르면 걸어가요.'
 };
 function setMode(mo) {
