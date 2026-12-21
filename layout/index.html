@@ -554,6 +554,10 @@ const MYHOME = [
     src:'온어우드 브라우니 사이드 패널 — 상세정보 그림에서 읽은 값(폭 400, 선반 깊이 225, 선반 높이 410)' },
   { name:'식탁 (모디프 확장형)', w:1100, d:1100, z:750, kind:'table', round:true, color:'#4a3018', model:'modif', xw:[1100, 1500],
     src:'한샘몰pick 모디프 확장형 식탁 — 판매 페이지(사용자 캡처): 확장 전 가로 110×세로 110×높이 75cm(원형), 확장 후 가로 150×세로 110×높이 75cm(타원형). 상판 오크 무늬목+18T MDF, 다리·틀 고무나무 원목. 색 라이트월넛(캡처 색상 견본에서 뽑은 색이라 실물과 다를 수 있음). 그림의 다리 사이 75.5·58.5cm, 상판 아래 66cm로 3D 틀·다리를 그림(75.5가 늘어나는 쪽이라고 봄 — 불확실). 고른 뒤 「선택한 가구」의 늘이기·줄이기 단추로 바꿈' },
+  { name:'에어프라이어 오븐 (쿠진아트)', w:410, d:390, z:355, kind:'appl', lift:870, color:'#c8cacc', model:'toa60',
+    src:'쿠진아트 에어프라이어 오븐 TOA-60KR 17L — 코스트코 코리아 판매 페이지 크기 410×355×390mm(같은 계열 TOA-75KR 표기 순서 W×H×D로 봄: 가로 410·높이 355·깊이 390). 조리대 위(싱크대 상판 높이 870)에 올린다고 보고 바닥에서 870 띄움 — 다른 곳에 두면 「바닥에서 띄움」을 고치세요' },
+  { name:'음식물처리기 (린클 그래비티)', w:315, d:348, z:522, kind:'appl', color:'#e3dccd', model:'gravity',
+    src:'린클 그래비티 미생물 음식물처리기 1.5kg RC-GT500 — 렌트리 판매 페이지 실제 사이즈 315×348×522mm(가로×세로×높이). 색은 베이지·실버·그린 중 베이지로 둠(집에 있는 색 미확인). 모양은 대략(위 뚜껑)' },
   { name:'거실 수납장 (유리장)', w:800, d:400, z:750, kind:'shelf', color:'#5b3b29', model:'seto',
     src:'세토 스퀘어 유리장 — 원목 3단, 직접 잰 값. 공식 판매 페이지: 색 월넛 브라운, 재질 민디 무늬목·MDF·유리, 간살 미닫이문 + 유리 미닫이문' },
   { name:'컴퓨터 의자', w:650, d:510, z:1100, kind:'chair', color:'#e3e4e2', model:'t50',
@@ -1557,6 +1561,23 @@ const MODELS = {
     add(cu - fu, cv - fv, za - ap, cu + fu, cv - fv + 20, za, rim); add(cu - fu, cv + fv - 20, za - ap, cu + fu, cv + fv, za, rim);   // 틀(앞·뒤)
     add(cu - fu, cv - fv, za - ap, cu - fu + 20, cv + fv, za, rim); add(cu + fu - 20, cv - fv, za - ap, cu + fu, cv + fv, za, rim);   // 틀(양옆)
     [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([a, b]) => mdDisc(add, cu + a * (fu - lg), cv + b * (fv - lg), lg, 0, za, c, 1, 5));   // 둥근 다리
+  } },
+  // 쿠진아트 에어프라이어 오븐 TOA-60KR(판매 사진): 스테인리스 몸통, 위쪽 앞판에 다이얼 4개(오른쪽 하나는 작음), 그 아래 손잡이 막대,
+  // 검은 유리창 문, 옆면 세로 통풍구, 검은 발
+  toa60: { kind:'appl', draw({ w, d, z, c, add }) { const F = 22, zp = z * 0.76, D = d - 26, zc = (zp + z) / 2, glass = [0.12, 0.13, 0.15], knob = mix(c, BLACK, 0.18), vent = mix(c, BLACK, 0.45);
+    add(2, 0, F, w - 2, D, z, c);                                                                                   // 몸통 (앞쪽 26 은 문·다이얼·손잡이 자리)
+    [[25, 25], [w - 55, 25], [25, D - 40], [w - 55, D - 40]].forEach(([u, v]) => add(u, v, 0, u + 30, v + 30, F, INK));   // 발
+    add(2, D, zp, w - 2, D + 4, z - 4, mix(c, WHITE, 0.08));                                                        // 다이얼 판
+    [0.32, 0.52, 0.72].forEach(f => mdRound(add, w * f, zc, Math.min(24, (z - zp) * 0.32), D + 4, d - 4, knob, 6));
+    mdRound(add, w * 0.88, zc, Math.min(15, (z - zp) * 0.2), D + 4, d - 10, knob, 5); add(w * 0.1, D + 4, zc + 12, w * 0.1 + 8, D + 7, zc + 20, [0.85, 0.2, 0.15]);   // 작은 다이얼 · 불빛
+    add(2, D, F + 15, w - 2, D + 4, zp - 8, mix(c, WHITE, 0.12)); add(w * 0.08, D + 4, F + 45, w * 0.92, D + 6, zp - 50, glass);   // 문 · 검은 유리창
+    add(w * 0.06, D + 4, zp - 34, w * 0.94, d, zp - 18, mix(c, WHITE, 0.3));                                        // 손잡이 막대
+    for (let i = 0; i < 6; i++) { const v = D * 0.18 + i * D * 0.075; add(0, v, z * 0.4, 2, v + 10, z * 0.82, vent); add(w - 2, v, z * 0.4, w, v + 10, z * 0.82, vent); }   // 옆 통풍구
+  } },
+  // 린클 그래비티 음식물처리기(대략): 몸통 + 위 뚜껑(조금 진한 색) + 뚜껑 이음 줄
+  gravity: { kind:'appl', draw({ w, d, z, c, add }) { const zl = z * 0.84;
+    add(8, 8, 0, w - 8, d - 8, 25, mix(c, BLACK, 0.3)); add(3, 3, 25, w - 3, d - 3, zl - 6, c);                    // 받침 · 몸통 (이음 줄·뚜껑보다 살짝 안쪽)
+    add(0, 0, zl - 6, w, d, zl, mix(c, BLACK, 0.35)); add(0, 0, zl, w, d, z, mix(c, BLACK, 0.06));                   // 이음 줄 · 뚜껑
   } },
   // 밀리언 스틸 프레임 테이블(사용자 사진): 흰 상판 + 합판 옆면, 스틸 다리, 뒤쪽 X 가새
   million: { kind:'table', draw({ w, d, z, c, add }) { const T = 25, s = 22, lu = [w * 0.08, w * 0.92], lv = [d * 0.08, d * 0.92];
