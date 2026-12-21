@@ -55,6 +55,7 @@
   button.pri { background:var(--accent); border-color:var(--accent); color:#fff; }
   button.danger { color:#b91c1c; }
   button.on { background:var(--accent); border-color:var(--accent); color:#fff; }
+  #toast { position:fixed; left:50%; bottom:18px; transform:translateX(-50%); max-width:calc(100% - 32px); background:#111827; color:#fff; padding:8px 14px; border-radius:10px; font-size:13px; z-index:45; opacity:.94; pointer-events:none; }
   #dlg { position:fixed; inset:0; background:rgba(0,0,0,.35); display:flex; align-items:center; justify-content:center; z-index:50; padding:16px; }
   .dlgBox { background:#fff; border-radius:12px; padding:16px; max-width:340px; width:100%; line-height:1.5; }
   .pinRow { display:flex; gap:6px; align-items:center; margin-top:6px; }
@@ -298,8 +299,17 @@
     <!-- 저장 -->
     <div class="pane hide" id="p-io">
       <div class="card">
+        <h2>두 폰 같이 보기</h2>
+        <div class="muted" id="cloudState"></div>
+        <div class="btns">
+          <button id="cloudUp" class="pri hide">이 기기 배치 올리기</button>
+          <button id="cloudRe" class="hide">다시 연결</button>
+          <button id="cloudBak" class="hide">백업 보기</button>
+        </div>
+      </div>
+      <div class="card">
         <h2>저장 · 공유</h2>
-        <div class="muted">이 기기에 자동 저장돼요. 다른 기기로 옮길 때는 내보낸 글자를 복사해 보내고, 받는 쪽에서 붙여 넣어 불러와요.</div>
+        <div class="muted" id="ioNote">이 기기에 자동 저장돼요. 다른 기기로 옮길 때는 내보낸 글자를 복사해 보내고, 받는 쪽에서 붙여 넣어 불러와요.</div>
         <div class="btns">
           <button id="exp">내보내기</button>
           <button id="imp">불러오기</button>
@@ -347,6 +357,7 @@
   </div>
 </div>
 
+<div id="toast" class="hide"></div>
 <div id="dlg" class="hide"><div class="dlgBox"><div id="dlgMsg"></div><div class="btns" style="justify-content:flex-end"><button id="dlgNo">취소</button><button id="dlgYes" class="pri">확인</button></div></div></div>
 
 <script>
@@ -473,7 +484,7 @@ const PLAN = {
     { k:'out', x:5060,  y:0,    z:1300, f:'S', t:'콘센트 2구 + 스위치 (주방 창 왼쪽 벽)' },
     { k:'sw',  x:7660,  y:1910, z:1200, f:'W', t:'스위치 (주방, 유리문 옆)' },
     { k:'out', x:7660,  y:2140, z:1170, f:'W', t:'콘센트 2구 (주방, 아일랜드 위 벽)' },
-    { k:'out', x:4060,  y:1795, z:400,  f:'E', t:'콘센트 (냉장고 자리 안 — 사진에서 칸막이에 가려 위치·높이는 김치냉장고 칸과 같게 어림)', id:'fridge', c:'#f3f3f0' },
+    { k:'out', x:4060,  y:1795, z:400,  f:'E', t:'콘센트 (냉장고 자리 안 — 김치냉장고 칸과 같은 자리, 사용자 확인 · 높이는 사진 어림)', id:'fridge', c:'#f3f3f0' },
     { k:'out', x:4060,  y:2970, z:400,  f:'E', t:'콘센트 2구 (김치냉장고 자리 안)', id:'kimchi', c:'#f3f3f0' },
     { k:'sw',  x:3580,  y:4840, z:1200, f:'W', t:'스위치 (침실1 문 옆)' },
     { k:'out', x:3580,  y:5100, z:300,  f:'W', t:'콘센트 (침실1)' },
@@ -587,12 +598,23 @@ const svg = document.getElementById('svg');
 const $ = id => document.getElementById(id);
 
 function load(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
-function save() { try { const o = Object.assign({}, state); delete o.items; localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) {} }   // items 는 plans 안에 들어 있다
-/* 확인 창 (브라우저 기본 창이 막힌 곳에서도 되게 직접 그린다) */
-function ask(msg, yes) {
+function saveLocal() { try { const o = Object.assign({}, state); delete o.items; localStorage.setItem(KEY, JSON.stringify(o)); } catch (e) {} }   // items 는 plans 안에 들어 있다
+function save() { saveLocal(); cloudSchedule(); }   // 이 기기에 저장 + (클로드 링크로 열었으면) 잠시 뒤 클로드 저장소에도
+/* 클로드 저장소(두 폰 같이 보기) 상태 — 아래 「클로드 저장소」 부분에서 쓴다. save()가 처음부터 불리므로 여기서 만든다 */
+const cloud = { db:null, col:null, on:false, ro:false, busy:false, again:false, applying:false, timer:0, wait:0, tryT:0, pend:null, pendAt:0, later:null, asked:false, raw:{}, seen:{}, wAt:{}, raw0:null, seen0:null, last:0, st:'' };
+function pid() { return 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }   // 배치안 이름표 (저장소 문서 이름에 씀)
+function okId(v) { return typeof v === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(v); }
+function stable(v) {   // 키 순서와 상관없이 같은 내용이면 같은 글자
+  if (Array.isArray(v)) return '[' + v.map(stable).join(',') + ']';
+  if (v && typeof v === 'object') return '{' + Object.keys(v).filter(k => v[k] !== undefined).sort().map(k => JSON.stringify(k) + ':' + stable(v[k])).join(',') + '}';
+  return v === undefined ? 'null' : JSON.stringify(v);
+}
+/* 확인 창 (브라우저 기본 창이 막힌 곳에서도 되게 직접 그린다). labels = [확인 글자, 취소 글자], no = 취소를 눌렀을 때 */
+function ask(msg, yes, labels, no) {
   $('dlgMsg').textContent = msg; $('dlgNo').classList.toggle('hide', !yes); $('dlg').classList.remove('hide');
+  $('dlgYes').textContent = (labels && labels[0]) || '확인'; $('dlgNo').textContent = (labels && labels[1]) || '취소';
   $('dlgYes').onclick = () => { $('dlg').classList.add('hide'); if (yes) yes(); };
-  $('dlgNo').onclick = () => $('dlg').classList.add('hide');
+  $('dlgNo').onclick = () => { $('dlg').classList.add('hide'); if (no) no(); };
 }
 function note(msg) { ask(msg, null); }
 function guessKind(n) {
@@ -632,6 +654,8 @@ if (state.optsVer !== OPTS_VER) { Object.assign(state.opts, DEFAULT_OPTS); state
 /* 배치안 여러 개: state.plans = [{ name, items }], state.pi = 지금 보는 안. state.items 는 늘 지금 안의 가구 목록을 가리킨다 */
 if (!Array.isArray(state.plans) || !state.plans.length) state.plans = [{ name:'A안', items: state.items || [] }];
 state.plans.forEach(q => { q.name = String(q.name || '배치안'); q.items = (q.items || []).map(fixItem); });
+if (planIds(state.plans)) saveLocal();   // 새로 붙인 이름표는 바로 저장 (열 때마다 바뀌면 다른 폰이 다른 안으로 앎)
+function planIds(plans) { const seen = {}; let n = 0; plans.forEach(q => { if (!okId(q.id) || seen[q.id]) { q.id = pid(); n++; } seen[q.id] = 1; }); return n; }   // 배치안마다 바뀌지 않는 이름표 (두 폰이 같은 안을 알아보게)
 state.pi = Math.max(0, Math.min(state.plans.length - 1, state.pi | 0));
 state.items = state.plans[state.pi].items;
 /* 2026-12 사전점검 사진으로 평면을 고쳤다(hw60-5: 두 칸이 싱크대 쪽으로, hw60-6: 싱크대 쪽 칸이 냉장고 자리이고 더 넓음).
@@ -715,7 +739,7 @@ function applyMeas() {   // 잰 값을 평면 데이터에 반영 (창 높이, �
   KCORNER[2] = z[0].w; KCORNER[0] = fx(4060, KCORNER[2]);   // 모서리 채운 벽은 냉장고장 앞면과 같은 줄
   const sk = PLAN.fixtures.find(f => f.name === '싱크대'); sk.w = 3540 - z[0].w; sk.x = fx(4060 + z[0].w, sk.w);   // 오른쪽 끝(7600)과 동쪽 벽 사이 약 60 틈
   const ko = PLAN.marks.find(m => m.id === 'kimchi'); ko.y = Math.round(z[1].y + z[1].h * 0.57);   // 김치냉장고 자리 안 콘센트 (사진: 칸 가운데보다 조금 아래)
-  const fo = PLAN.marks.find(m => m.id === 'fridge'); fo.y = Math.round(z[0].y + z[0].h * 0.57);   // 냉장고 자리 안 콘센트 (사용자 확인, 자리는 김치냉장고 칸과 같게 어림)
+  const fo = PLAN.marks.find(m => m.id === 'fridge'); fo.y = Math.round(z[0].y + z[0].h * 0.57);   // 냉장고 자리 안 콘센트 (김치냉장고 칸과 같은 자리 — 사용자 확인)
   const is = PLAN.fixtures.find(f => f.name === '아일랜드');
   is.w = mv('isL'); is.h = mv('isW'); is.x = fx(7660 - is.w, is.w); is.y = 870 + mv('isG');
 }
@@ -1367,8 +1391,8 @@ function goPlan(i) { state.pi = i; state.items = state.plans[i].items; selId = n
 function nextName() { const used = state.plans.map(q => q.name); for (const c of 'ABCDEFGHIJ') if (used.indexOf(c + '안') < 0) return c + '안'; return '배치안 ' + (state.plans.length + 1); }
 $('planSel').onchange = () => goPlan(+$('planSel').value);
 $('planName').oninput = () => { state.plans[state.pi].name = $('planName').value.trim() || '배치안'; save(); renderPlans(); };
-$('planNew').onclick = () => { state.plans.push({ name:nextName(), items:[] }); goPlan(state.plans.length - 1); };
-$('planDup').onclick = () => { state.plans.push({ name:nextName(), items: state.items.map(i => Object.assign({}, i, { id:newId() })) }); goPlan(state.plans.length - 1); };
+$('planNew').onclick = () => { state.plans.push({ id:pid(), name:nextName(), items:[] }); goPlan(state.plans.length - 1); };
+$('planDup').onclick = () => { state.plans.push({ id:pid(), name:nextName(), items: state.items.map(i => Object.assign({}, i, { id:newId() })) }); goPlan(state.plans.length - 1); };
 $('planDel').onclick = () => { if (state.plans.length < 2) return; ask(`'${state.plans[state.pi].name}'을(를) 지울까요? 이 안에 놓은 가구 배치가 사라져요.`, () => { state.plans.splice(state.pi, 1); goPlan(Math.max(0, state.pi - 1)); }); };
 function rotSel() { const it = cur(); if (it) { const cx = it.x + ew(it) / 2, cy = it.y + eh(it) / 2; it.rot = (it.rot + 1) & 3; it.x = Math.round((cx - ew(it) / 2) / 10) * 10; it.y = Math.round((cy - eh(it) / 2) / 10) * 10; clamp(it); save(); render(); } }
 function dupSel() { const it = cur(); if (it) { const n = Object.assign({}, it, { id:newId(), x:it.x + 200, y:it.y + 200 }); clamp(n); state.items.push(n); selId = n.id; save(); render(); } }
@@ -1397,35 +1421,51 @@ function flipAll() {
   view = null; meas = null; aiUndoStack = []; aiUndoBtn(); save(); renderFlip(); render(); touch3d();   // 반전하면 되돌리기 기록은 좌표가 안 맞아 비운다
 }
 $('flipBtn').onclick = flipAll;
-$('exp').onclick = () => { $('ioBox').classList.remove('hide'); $('io').value = JSON.stringify({ plan: PLAN.id, flip: !!state.flip, k: K(), ceil: state.ceil, meas: state.meas, look: state.look, opts: state.opts, plans: state.plans, pi: state.pi, pins: state.pins, dims: state.dims, myMeas: state.myMeas, mine: state.mine, hideSell: !!state.hideSell, hideMarks: !!state.hideMarks }); $('io').select(); };
+function exportData() { return { plan: PLAN.id, flip: !!state.flip, k: K(), ceil: state.ceil, meas: state.meas, look: state.look, opts: state.opts, plans: state.plans, pi: state.pi, pins: state.pins, dims: state.dims, myMeas: state.myMeas, mine: state.mine, hideSell: !!state.hideSell, hideMarks: !!state.hideMarks }; }
+$('exp').onclick = () => { $('ioBox').classList.remove('hide'); $('io').value = JSON.stringify(exportData()); $('io').select(); };
 $('imp').onclick = () => { $('ioBox').classList.remove('hide'); $('io').value = ''; $('io').placeholder = '받은 내용을 여기에 붙여 넣으세요'; $('io').focus(); };
 $('ioClose').onclick = () => $('ioBox').classList.add('hide');
 $('ioCopy').onclick = () => { $('io').select(); try { navigator.clipboard.writeText($('io').value); } catch (e) { document.execCommand('copy'); } };
+/* 받은 내용(내보내기 글자, 또는 클로드 저장소에서 받은 것)을 지금 화면에 넣는다.
+   live = 다른 폰에서 고친 것을 받는 중: 보던 배치안·고른 가구·화면 위치·「처분 예정 숨기기」 같은 이 폰 보기 설정은 그대로 둔다 */
+function okColor(c) { return typeof c === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(c) ? c : '#e5e7eb'; }
+function applyData(d, live) {
+  if (!d || typeof d !== 'object' || (!Array.isArray(d.items) && !Array.isArray(d.plans))) throw 0;
+  const curId = state.plans[state.pi] && state.plans[state.pi].id, oldIds = state.plans.map(q => q.id).join(), oldFlip = !!PLAN.flipped;
+  const clean = i => fixItem({ id:String(i.id || newId()), name:String(i.name || '가구'), w:+i.w, h:+i.h, z:+i.z || 0, kind:String(i.kind || ''), x:+i.x || 0, y:+i.y || 0, rot:i.rot | 0, lift:+i.lift || 0, round:!!i.round, side:i.side === 'R' ? 'R' : 'L', sd:+i.sd || 0, cw:+i.cw || 0, mw:+i.mw || 0, ph:+i.ph || 0, slat:!!i.slat, st:String(i.st || ''), color:okColor(i.color), model:String(i.model || '') });
+  const cleanList = a => (Array.isArray(a) ? a : []).filter(i => i && i.w > 0 && i.h > 0).map(clean);
+  if (Array.isArray(d.plans) && d.plans.length) {
+    state.plans = d.plans.map(q => ({ id:q && q.id, name:String((q && q.name) || '배치안'), items: cleanList(q && q.items) })); planIds(state.plans);
+    const at = live ? state.plans.findIndex(q => q.id === curId) : -1;
+    state.pi = at >= 0 ? at : Math.max(0, Math.min(state.plans.length - 1, (live ? state.pi : d.pi) | 0)); state.items = state.plans[state.pi].items;
+  } else setItems(cleanList(d.items));
+  if (Array.isArray(d.pins)) state.pins = d.pins.filter(q => q && isFinite(q.x) && isFinite(q.y)).map(q => ({ id:String(q.id || newId()), x:+q.x, y:+q.y, kind:PINK[q.kind] ? q.kind : 'memo', text:String(q.text || '') }));
+  if (Array.isArray(d.dims)) state.dims = d.dims.filter(q => q && [q.x1, q.y1, q.x2, q.y2].every(isFinite)).map(q => ({ id:String(q.id || newId()), x1:+q.x1, y1:+q.y1, x2:+q.x2, y2:+q.y2, text:String(q.text || '') }));
+  if (Array.isArray(d.myMeas)) state.myMeas = d.myMeas.filter(q => q && typeof q === 'object').map(q => ({ id:String(q.id || newId()), name:String(q.name || ''), v: isFinite(q.v) && q.v !== '' && q.v !== null ? +q.v : '' }));
+  if (!live) { state.hideSell = !!d.hideSell; state.hideMarks = !!d.hideMarks; }
+  if (Array.isArray(d.mine)) state.mine = d.mine.filter(i => i && i.w > 0 && i.h > 0).map(i => { const c = clean(i); return { name:c.name, w:c.w, h:c.h, z:c.z, kind:c.kind, color:c.color }; });
+  PLAN.options.forEach(o => { if (d.opts && o.choices.some(c => c[0] === d.opts[o.id])) state.opts[o.id] = d.opts[o.id]; });
+  if (d.k > 0.6 && d.k < 1.4) state.k = d.k;
+  if (d.ceil >= 2000 && d.ceil <= 3000) state.ceil = d.ceil; else delete state.ceil;
+  state.meas = {}; if (d.meas && typeof d.meas === 'object') MEAS.forEach(q => { if (isFinite(d.meas[q[0]]) && q[0] !== 'ceil') state.meas[q[0]] = +d.meas[q[0]]; });
+  state.look = {}; if (d.look && typeof d.look === 'object') ['floor', 'tile', 'wall'].forEach(k => { if (typeof d.look[k] === 'string') state.look[k] = d.look[k]; });   // 이름(예: light)이고, 표에 없는 이름이면 기본값으로 그린다
+  state.flip = !!d.flip; if (state.flip !== !!PLAN.flipped) mirrorPlan();   // 불러온 가구 좌표는 그 평면 방향 기준
+  const pv = d.plan === PLAN.id ? 0 : d.plan === 'hw60-5' ? 2 : 1; if (pv) shiftOldZones(state.plans, state.flip, K(), pv);   // 예전 평면에서 내보낸 글자면 냉장고 두 칸 가구를 새 자리로
+  applyMeas(); renderMeas(); fillLook(); renderFlip();
+  if (live) {
+    const flipped = oldFlip !== !!PLAN.flipped;
+    if (flipped) { const W = PW(); cam.tx = W - cam.tx; cam.px = W - cam.px; cam.yaw = -cam.yaw; cam.wyaw = -cam.wyaw; view = null; meas = null; }
+    if (!state.items.some(i => i.id === selId)) selId = null;
+    if (!state.pins.some(q => q.id === selPin)) selPin = null;
+    if (noteOn && !(noteOn.kind === 'pin' ? state.pins : state.dims).some(q => q.id === noteOn.id)) closeNote();
+    if (flipped || state.plans.map(q => q.id).join() !== oldIds) { aiUndoStack = []; aiUndoBtn(); }   // 되돌리기 기록은 배치안 순서·평면 방향 기준이라 바뀌면 비운다
+    saveLocal();
+  } else { selId = null; selPin = null; view = null; aiUndoStack = []; aiUndoBtn(); closeNote(); save(); }
+  renderMine(); renderPins(); renderDims(); renderMy(); renderMarks(); render(); touch3d();
+}
 $('ioLoad').onclick = () => {
-  try {
-    const d = JSON.parse($('io').value);
-    if (!Array.isArray(d.items) && !Array.isArray(d.plans)) throw 0;
-    const clean = i => fixItem({ id:String(i.id || newId()), name:String(i.name || '가구'), w:+i.w, h:+i.h, z:+i.z || 0, kind:String(i.kind || ''), x:+i.x || 0, y:+i.y || 0, rot:i.rot | 0, lift:+i.lift || 0, round:!!i.round, side:i.side === 'R' ? 'R' : 'L', sd:+i.sd || 0, cw:+i.cw || 0, mw:+i.mw || 0, ph:+i.ph || 0, slat:!!i.slat, st:String(i.st || ''), color:String(i.color || '#e5e7eb'), model:String(i.model || '') });
-    const cleanList = a => (Array.isArray(a) ? a : []).filter(i => i && i.w > 0 && i.h > 0).map(clean);
-    if (Array.isArray(d.plans) && d.plans.length) {
-      state.plans = d.plans.map(q => ({ name:String((q && q.name) || '배치안'), items: cleanList(q && q.items) }));
-      state.pi = Math.max(0, Math.min(state.plans.length - 1, d.pi | 0)); state.items = state.plans[state.pi].items;
-    } else setItems(cleanList(d.items));
-    if (Array.isArray(d.pins)) state.pins = d.pins.filter(q => q && isFinite(q.x) && isFinite(q.y)).map(q => ({ id:String(q.id || newId()), x:+q.x, y:+q.y, kind:PINK[q.kind] ? q.kind : 'memo', text:String(q.text || '') }));
-    if (Array.isArray(d.dims)) state.dims = d.dims.filter(q => q && [q.x1, q.y1, q.x2, q.y2].every(isFinite)).map(q => ({ id:String(q.id || newId()), x1:+q.x1, y1:+q.y1, x2:+q.x2, y2:+q.y2, text:String(q.text || '') }));
-    if (Array.isArray(d.myMeas)) state.myMeas = d.myMeas.filter(q => q && typeof q === 'object').map(q => ({ id:String(q.id || newId()), name:String(q.name || ''), v: isFinite(q.v) && q.v !== '' && q.v !== null ? +q.v : '' }));
-    state.hideSell = !!d.hideSell; state.hideMarks = !!d.hideMarks;
-    if (Array.isArray(d.mine)) state.mine = d.mine.filter(i => i && i.w > 0 && i.h > 0).map(i => { const c = clean(i); return { name:c.name, w:c.w, h:c.h, z:c.z, kind:c.kind, color:c.color }; });
-    PLAN.options.forEach(o => { if (d.opts && o.choices.some(c => c[0] === d.opts[o.id])) state.opts[o.id] = d.opts[o.id]; });
-    if (d.k > 0.6 && d.k < 1.4) state.k = d.k;
-    if (d.ceil >= 2000 && d.ceil <= 3000) state.ceil = d.ceil; else delete state.ceil;
-    state.meas = {}; if (d.meas && typeof d.meas === 'object') MEAS.forEach(q => { if (isFinite(d.meas[q[0]]) && q[0] !== 'ceil') state.meas[q[0]] = +d.meas[q[0]]; });
-    state.look = {}; if (d.look && typeof d.look === 'object') ['floor', 'tile', 'wall'].forEach(k => { if (typeof d.look[k] === 'string') state.look[k] = d.look[k]; });
-    state.flip = !!d.flip; if (state.flip !== !!PLAN.flipped) mirrorPlan();   // 불러온 가구 좌표는 그 평면 방향 기준
-    const pv = d.plan === PLAN.id ? 0 : d.plan === 'hw60-5' ? 2 : 1; if (pv) shiftOldZones(state.plans, state.flip, K(), pv);   // 예전 평면에서 내보낸 글자면 냉장고 두 칸 가구를 새 자리로
-    applyMeas(); renderMeas(); fillLook(); renderFlip();
-    selId = null; selPin = null; view = null; aiUndoStack = []; aiUndoBtn(); closeNote(); save(); renderMine(); renderPins(); renderDims(); renderMy(); renderMarks(); render(); $('ioBox').classList.add('hide');
-  } catch (e) { note('내용을 읽을 수 없어요. 내보내기로 만든 글자를 그대로 붙여 넣었는지 확인해 주세요.'); }
+  try { applyData(JSON.parse($('io').value), false); $('ioBox').classList.add('hide'); }
+  catch (e) { note('내용을 읽을 수 없어요. 내보내기로 만든 글자를 그대로 붙여 넣었는지 확인해 주세요.'); }
 };
 $('clr').onclick = () => ask(`'${state.plans[state.pi].name}'에 놓아 둔 가구를 전부 지울까요?`, () => { setItems([]); selId = null; save(); render(); });
 
@@ -2656,6 +2696,235 @@ $('aiUndo').onclick = () => {
 try { const u = JSON.parse(localStorage.getItem(KEY + ':undo')); if (Array.isArray(u)) aiUndoStack = u.filter(x => x && typeof x.items === 'string').slice(-20); } catch (e) {}
 aiUndoBtn(); aiModeText();
 (async () => { try { if (window.claude && typeof window.claude.use === 'function') aiSample = await window.claude.use('sample'); } catch (e) { aiSample = null; } aiModeText(); })();
+
+/* ============================================================
+   클로드 저장소 — 두 폰 같이 보기
+   클로드 링크(아티팩트)로 열면 배치를 클로드 저장소(db)에도 둔다. 깃허브 판 등 다른 곳에서는 지금처럼 이 기기에만.
+   문서(모음 hw60): base(평면 설정·잰 값·마감·옵션·내 가구·배치안 순서) / pins / dims / my / p-<배치안 이름표>(배치안 하나)
+   → 한 사람이 핀을 찍고 다른 사람이 가구를 옮겨도 서로 덮어쓰지 않는다. 같은 문서를 동시에 고치면 나중에 저장한 쪽이 남는다.
+   cloud.raw[문서] = 저장소에 있는 내용(마지막으로 본 것), cloud.seen[문서] = 그 내용을 이 폰 방식으로 정리한 것.
+   이 폰 내용 ≠ seen 이면 이 폰에서 고친 것 → 올린다. 저장소 내용 ≠ raw 이면 다른 폰에서 고친 것 → 받는다.
+   ============================================================ */
+const CL = 'hw60';
+try { const c = JSON.parse(localStorage.getItem(KEY + ':cloud')); if (c && c.raw && c.seen && typeof c.raw === 'object' && typeof c.seen === 'object') { cloud.raw0 = c.raw; cloud.seen0 = c.seen; } } catch (e) {}
+function cloudKeep() { try { localStorage.setItem(KEY + ':cloud', JSON.stringify({ raw: cloud.raw, seen: cloud.seen })); } catch (e) {} }
+function cloudDocs() {   // 지금 이 폰 내용을 저장소 문서들로 (좌표는 지금 평면 방향 기준이라 방향을 같이 적는다)
+  const f = !!state.flip, o = {};
+  o.base = { plan: PLAN.id, flip: f, k: K(), ceil: state.ceil, meas: state.meas, look: state.look, opts: state.opts, mine: state.mine, order: state.plans.map(q => q.id) };
+  o.pins = { flip: f, list: state.pins };
+  o.dims = { flip: f, list: state.dims };
+  o.my = { list: state.myMeas };
+  state.plans.forEach(q => { o['p-' + q.id] = { plan: PLAN.id, flip: f, name: q.name, items: q.items }; });
+  const w = {}; Object.keys(o).forEach(id => { const v = JSON.parse(JSON.stringify(o[id])); w[id] = { o: v, s: stable(v) }; });
+  return w;
+}
+function cloudAssemble(m) {   // 문서들 → 불러오기와 같은 모양. 다른 방향으로 저장된 문서는 base 방향으로 뒤집어 맞춘다
+  const b = m.base && typeof m.base === 'object' ? m.base : {}, f = !!b.flip, k = b.k > 0.6 && b.k < 1.4 ? b.k : K(), W = PLAN.w * k;
+  const order = Array.isArray(b.order) ? b.order : [], at = id => { const i = order.indexOf(id); return i < 0 ? 1e9 : i; };
+  const ids = Object.keys(m).filter(id => /^p-/.test(id) && m[id] && typeof m[id] === 'object').map(id => id.slice(2));
+  ids.sort((a, c) => at(a) - at(c) || (a < c ? -1 : a > c ? 1 : 0));   // 순서에 없는 안(다른 폰에서 막 만든 것)은 뒤에
+  const plans = ids.map(id => {
+    const p = m['p-' + id], items = (Array.isArray(p.items) ? p.items : []).filter(it => it && typeof it === 'object').map(it => Object.assign({}, it));
+    if (!!p.flip !== f) items.forEach(it => { it.x = W - (+it.x || 0) - ((it.rot & 1) ? +it.h : +it.w); if (it.rot & 1) it.rot ^= 2; });
+    const q = { id, name: p.name, items }, pv = p.plan === PLAN.id ? 0 : p.plan === 'hw60-5' ? 2 : 1;
+    if (pv) shiftOldZones([q], f, k, pv);
+    return q;
+  });
+  if (!plans.length) plans.push({ id: pid(), name: 'A안', items: [] });
+  const list = (doc, fn) => { if (!doc || !Array.isArray(doc.list)) return undefined; const a = doc.list.filter(x => x && typeof x === 'object').map(x => Object.assign({}, x)); if (fn && !!doc.flip !== f) a.forEach(fn); return a; };
+  return { plan: PLAN.id, flip: f, k: b.k, ceil: b.ceil, meas: b.meas, look: b.look, opts: b.opts, mine: b.mine, plans,
+    pins: list(m.pins, q => { q.x = W - q.x; }), dims: list(m.dims, q => { q.x1 = W - q.x1; q.x2 = W - q.x2; }), myMeas: list(m.my) };
+}
+function cloudHas() { return state.plans.length > 1 || state.plans.some(q => q.items.length) || !!(state.pins.length || state.dims.length || state.myMeas.length || state.mine.length); }
+function cloudCount() { let n = 0; state.plans.forEach(q => { n += q.items.length; }); return `배치안 ${state.plans.length}개, 가구 ${n}개`; }
+function cloudBackup() { try { localStorage.setItem(KEY + ':backup', JSON.stringify({ at: Date.now(), d: exportData() })); } catch (e) {} }
+/* 받기: take = 저장소 것으로 바꿀 문서들. 나머지는 이 폰 것 그대로 */
+function cloudApply(m, want, take) {
+  const pick = {}; Object.keys(want).forEach(id => { pick[id] = want[id].o; });
+  take.forEach(id => { if (id in m) pick[id] = m[id]; else delete pick[id]; });
+  cloud.applying = true;
+  try { applyData(cloudAssemble(pick), true); }
+  catch (e) { cloud.applying = false; cloudShow('bad'); return false; }
+  cloud.applying = false;
+  const now = cloudDocs();
+  Object.keys(now).forEach(id => { if (take.indexOf(id) >= 0 || (want[id] && want[id].s === cloud.seen[id])) cloud.seen[id] = now[id].s; });   // 받은 것과, 고친 적 없는데 방향만 바뀐 것은 올릴 필요 없음
+  take.forEach(id => { if (!now[id]) delete cloud.seen[id]; });
+  return true;
+}
+/* 저장소 내용 m 과 맞추기. first = 이 폰을 연 뒤 처음 맞추는 것 (그때 겹치면 저장소 것을 쓰고 이 폰 것은 백업) */
+function cloudMerge(m, first, at) {
+  const want = cloudDocs(), take = []; let clash = 0;
+  new Set(Object.keys(m).concat(Object.keys(cloud.raw))).forEach(id => {
+    if (at && cloud.wAt[id] > at) return;                               // 받아 둔 뒤에 이 폰이 이 문서를 올렸으면 받아 둔 쪽이 옛것
+    const r = id in m ? stable(m[id]) : undefined;
+    if (r === cloud.raw[id]) return;                                    // 저장소 쪽은 그대로
+    if (r === undefined) delete cloud.raw[id]; else cloud.raw[id] = r;
+    if (r === undefined && !/^p-/.test(id)) { delete cloud.seen[id]; return; }   // 기본 문서가 없어졌으면 이 폰 것으로 다시 올린다
+    const l = want[id] ? want[id].s : undefined;
+    if (l === r) { cloud.seen[id] = l; return; }
+    if (l !== cloud.seen[id] && !cloud.ro) { if (!first) return; clash++; }   // 이 폰에서 고친 게 있음: 고치는 중이면 이 폰 것(곧 올라감), 처음 맞출 때는 저장소 것. 보기만 권한이면 못 올리니 저장소 것
+    take.push(id);
+  });
+  if (clash) cloudBackup();
+  const ok = !take.length || cloudApply(m, want, take);
+  cloudKeep();
+  if (ok && take.length) { cloud.last = Date.now(); if (!first) toast('다른 폰에서 고친 내용을 받았어요'); }
+  if (clash) toast('다른 폰에서 고친 것과 겹쳐서 클로드 것으로 맞췄어요 (이 기기 것은 저장 탭 「백업 보기」)', 5000);
+  if (ok) cloudShow(); cloudSchedule();
+}
+function cloudTakeAll(m) {   // 저장소 것을 그대로 쓴다 (저장소에 없는 이 폰 배치안은 빠진다)
+  const want = cloudDocs(); cloud.raw = {}; cloud.seen = {};
+  Object.keys(m).forEach(id => { cloud.raw[id] = stable(m[id]); });
+  const take = Object.keys(m).concat(Object.keys(want).filter(id => /^p-/.test(id) && !(id in m)));
+  if (cloudApply(m, want, take)) cloud.last = Date.now();
+  cloudKeep();
+}
+function cloudOn() { cloud.on = true; cloudShow(); cloudSchedule(); }
+function cloudFirst(m) {
+  const empty = !Object.keys(m).length, want = cloudDocs();
+  if (empty) {   // 저장소가 비었다 (처음이거나 지워짐): 이 폰 것을 올릴지 묻는다. 아무것도 없으면 그냥 연결
+    cloud.raw = {}; cloud.seen = {};
+    if (!cloudHas()) { cloudOn(); return; }
+    ask(`이 폰에 있는 배치(${cloudCount()})를 클로드 저장소에 올릴까요? 올리면 이 링크를 여는 다른 폰에서도 같은 배치가 보이고, 고치는 것도 서로 맞춰져요.`,
+      () => { cloudOn(); cloudSchedule(0); }, ['올리기', '나중에'], () => { cloud.later = m; cloudShow('later'); });
+    return;
+  }
+  if (cloud.raw0) { cloud.raw = Object.assign({}, cloud.raw0); cloud.seen = Object.assign({}, cloud.seen0); cloud.on = true; cloudMerge(m, true); return; }   // 전에 맞춘 적 있는 폰
+  const same = Object.keys(m).length === Object.keys(want).length && Object.keys(m).every(id => want[id] && want[id].s === stable(m[id]));
+  if (same) { cloud.raw = {}; cloud.seen = {}; Object.keys(m).forEach(id => { cloud.raw[id] = cloud.seen[id] = stable(m[id]); }); cloudKeep(); cloudOn(); return; }
+  if (!cloudHas()) { cloudTakeAll(m); cloudOn(); return; }   // 이 기기에 놓은 게 없으면 묻지 않고 저장소 것
+  ask('클로드 저장소에 이 폰과 다른 배치가 있어요. 어느 쪽을 쓸까요? 「클로드 것」을 고르면 이 폰 배치는 저장 탭 「백업 보기」에 남겨 둬요.',
+    () => { cloudBackup(); cloudTakeAll(m); cloudOn(); render(); },
+    ['클로드 것 쓰기', '이 폰 것 올리기'],
+    () => { cloud.raw = {}; cloud.seen = {}; Object.keys(m).forEach(id => { cloud.raw[id] = cloud.seen[id] = stable(m[id]); }); cloudOn(); cloudSchedule(0); });   // 저장소 것을 본 셈 치고 이 폰 것으로 덮어쓴다(없는 안은 지움)
+}
+function cloudUiBusy() {   // 끄는 중·적는 중에는 화면을 바꾸지 않고 기다린다
+  const a = document.activeElement;
+  return !!(gest || drag || ptrs.size || !$('dlg').classList.contains('hide') || (a && (a.tagName === 'TEXTAREA' || (a.tagName === 'INPUT' && /^(text|number|search|tel|)$/.test(a.type)))));
+}
+function cloudTry() {
+  clearTimeout(cloud.tryT); if (!cloud.pend) return;
+  if (cloud.busy || cloudUiBusy()) { cloud.tryT = setTimeout(cloudTry, 700); return; }   // 올리는 중에도 기다린다
+  const m = cloud.pend, at = cloud.pendAt; cloud.pend = null; cloudMerge(m, false, at);
+}
+function cloudSnap(snap) {
+  const m = {}; snap.docs.forEach(d => { if (d.exists) { const v = d.data(); if (v && typeof v === 'object') m[d.id] = v; } });
+  if (!cloud.on && !cloud.asked) {
+    if (snap.metadata.fromCache) return;   // 처음 맞출 때는 저장소가 확인해 준 내용만 (예전에 받아 둔 사본은 오래됐을 수 있음)
+    clearTimeout(cloud.wait); cloud.asked = true; cloudFirst(m); return;
+  }
+  if (!cloud.on) {   // 「나중에」를 고른 상태: 최신 내용만 기억. 그사이 다른 폰이 올렸으면 어느 쪽을 쓸지 다시 묻는다
+    cloud.later = m;
+    if (cloud.st === 'later' && Object.keys(m).length && $('dlg').classList.contains('hide')) cloudFirst(m);
+    return;
+  }
+  cloud.pend = m; cloud.pendAt = Date.now(); cloudTry();
+}
+function cloudListen() {
+  cloud.asked = false; cloud.on = false; clearTimeout(cloud.wait);
+  cloud.wait = setTimeout(() => { if (!cloud.on) cloudShow('slow'); }, 10000);
+  try {
+    cloud.unsub = cloud.col.onSnapshot(cloudSnap, e => { clearTimeout(cloud.wait); cloud.unsub = null; cloud.on = false; cloudShow('lost'); });
+  } catch (e) { clearTimeout(cloud.wait); cloudShow('lost'); }
+}
+async function cloudStart() {
+  if (!(window.claude && typeof window.claude.use === 'function')) { cloudShow('off'); return; }
+  cloudShow('wait');
+  cloud.wait = setTimeout(() => { if (!cloud.on) cloudShow('slow'); }, 10000);
+  let db = null; try { db = await window.claude.use('db'); } catch (e) { db = null; }
+  clearTimeout(cloud.wait);
+  if (!db) { cloudShow('none'); return; }
+  cloud.db = db; cloud.col = db.collection(CL); cloudListen();
+}
+function cloudSchedule(ms) {
+  if (!cloud.on || cloud.ro || cloud.applying) return;
+  clearTimeout(cloud.timer); cloud.timer = setTimeout(cloudPush, ms == null ? 1200 : ms);   // 연달아 고치면 멈춘 뒤 한 번에
+}
+async function cloudPush() {
+  if (!cloud.on || cloud.ro) return;
+  if (cloud.busy) { cloud.again = true; return; }
+  cloud.busy = true; let wrote = 0, big = false;
+  try {
+    do {
+      cloud.again = false;
+      const want = cloudDocs();
+      for (const id of Object.keys(want)) {
+        const s = want[id].s; if (s === cloud.seen[id]) continue;
+        if (s.length > 250000) { big = true; continue; }
+        const pr = cloud.raw[id], ps = cloud.seen[id];
+        cloud.raw[id] = cloud.seen[id] = s; cloud.wAt[id] = Date.now();
+        try { await cloudCall(() => cloud.col.doc(id).set(want[id].o)); wrote++; }
+        catch (e) { if (pr === undefined) delete cloud.raw[id]; else cloud.raw[id] = pr; if (ps === undefined) delete cloud.seen[id]; else cloud.seen[id] = ps; throw e; }
+      }
+      for (const id of Object.keys(cloud.seen)) {
+        if (want[id] || !/^p-/.test(id)) continue;   // 이 폰에서 지운 배치안
+        const pr = cloud.raw[id], ps = cloud.seen[id]; delete cloud.raw[id]; delete cloud.seen[id]; cloud.wAt[id] = Date.now();
+        try { await cloudCall(() => cloud.col.doc(id).delete()); wrote++; }
+        catch (e) { if (pr !== undefined) cloud.raw[id] = pr; cloud.seen[id] = ps; throw e; }
+      }
+      cloudKeep();
+    } while (cloud.again);
+    if (wrote) cloud.last = Date.now();
+    cloudShow(big ? 'big' : 'ok');
+  } catch (e) {
+    cloudKeep();
+    const c = e && e.code;
+    if (c === 'invalid_argument') { cloud.ro = true; cloudShow('ro'); }
+    else if (c === 'quota_exceeded') cloudShow('full');
+    else if (c === 'resource_exhausted') { cloudShow('retry'); setTimeout(() => cloudSchedule(0), 5000); }
+    else if (c === 'revoked' || c === 'not_granted' || c === 'capability_disabled' || c === 'capability_removed') { cloud.on = false; cloudShow('lost'); }
+    else cloudShow('retry');
+  }
+  cloud.busy = false;
+  if (cloud.again) cloudSchedule(0);
+}
+async function cloudCall(fn) {   // 잠깐 안 되는 경우(unavailable)는 조금 기다렸다 한 번 더
+  try { return await fn(); }
+  catch (e) { if (e && e.code && e.code !== 'unavailable') throw e; await new Promise(r => setTimeout(r, 800 + Math.random() * 1500)); return await fn(); }
+}
+const CLOUD_TXT = {
+  off: '이 주소에서는 이 기기에만 저장돼요. 두 폰에서 같은 배치를 보려면 클로드 링크(아티팩트)로 여세요.',
+  wait: '클로드 저장소에 연결하는 중…',
+  slow: '클로드 저장소에 아직 연결이 안 됐어요. 고친 건 이 기기에 저장해 두고, 연결되면 맞춰요.',
+  none: '클로드 저장소를 쓸 수 없는 화면이에요(로그인이 안 됐거나 지원 안 함). 이 기기에만 저장돼요.',
+  ok: '클로드 저장소에 저장하고 있어요. 같은 링크를 연 다른 폰에도 몇 초 안에 보여요. 둘이 같은 배치안을 동시에 고치면 나중에 저장한 쪽이 남아요.',
+  later: '클로드 저장소가 비어 있어요. 「이 기기 배치 올리기」를 누르면 올라가고, 그때부터 두 폰이 같이 봐요.',
+  ro: '보기만 할 수 있는 권한이라 이 기기에서 고친 건 클로드 저장소에 올라가지 않아요(이 기기에는 저장돼요).',
+  lost: '클로드 저장소 연결이 끊겼어요. 고친 건 이 기기에 계속 저장되고, 「다시 연결」을 누르면 맞춰요.',
+  full: '클로드 저장소가 가득 차서 올리지 못했어요. 이 기기에는 저장돼요.',
+  big: '배치안 하나가 너무 커서 올리지 못했어요(가구가 아주 많음). 이 기기에는 저장돼요.',
+  retry: '방금 고친 걸 클로드 저장소에 올리지 못했어요. 이 기기에는 저장됐고, 다음에 고치면 다시 올려요.',
+  bad: '클로드 저장소에서 받은 내용을 읽지 못했어요. 이 기기 배치는 그대로예요.'
+};
+function cloudShow(st) {
+  if (st) cloud.st = st; else st = cloud.st = cloud.on ? (cloud.ro ? 'ro' : 'ok') : cloud.st;
+  const t = new Date(cloud.last);
+  $('cloudState').textContent = (CLOUD_TXT[st] || '') + (cloud.last && (st === 'ok' || st === 'retry') ? ` (마지막으로 맞춘 때 ${t.getHours()}:${String(t.getMinutes()).padStart(2, '0')})` : '');
+  $('cloudUp').classList.toggle('hide', st !== 'later');
+  $('cloudRe').classList.toggle('hide', st !== 'lost');
+  let bak = null; try { bak = JSON.parse(localStorage.getItem(KEY + ':backup')); } catch (e) {}
+  $('cloudBak').classList.toggle('hide', !(bak && bak.d));
+  $('ioNote').textContent = cloud.on ? '클로드 저장소와 이 기기에 자동 저장돼요. 내보내기·불러오기는 따로 보관하거나 다른 곳으로 옮길 때 써요.' : '이 기기에 자동 저장돼요. 다른 기기로 옮길 때는 내보낸 글자를 복사해 보내고, 받는 쪽에서 붙여 넣어 불러와요.';
+}
+let toastT = 0;
+function toast(msg, ms) { const t = $('toast'); t.textContent = msg; t.classList.remove('hide'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.add('hide'), ms || 2500); }
+$('cloudUp').onclick = () => {
+  ask(`이 기기 배치(${cloudCount()})를 클로드 저장소에 올릴까요?`, () => {
+    const m = cloud.later || {}; cloud.raw = {}; cloud.seen = {}; Object.keys(m).forEach(id => { cloud.raw[id] = cloud.seen[id] = stable(m[id]); });
+    cloud.later = null; cloudOn(); cloudSchedule(0);
+  }, ['올리기', '취소']);
+};
+$('cloudRe').onclick = () => { if (cloud.col) { cloud.raw0 = Object.assign({}, cloud.raw); cloud.seen0 = Object.assign({}, cloud.seen); cloudShow('wait'); cloudListen(); } else cloudStart(); };
+$('cloudBak').onclick = () => {
+  let bak = null; try { bak = JSON.parse(localStorage.getItem(KEY + ':backup')); } catch (e) {}
+  if (!bak || !bak.d) return;
+  const t = new Date(bak.at);
+  $('ioBox').classList.remove('hide'); $('io').value = JSON.stringify(bak.d);
+  note(`${t.getMonth() + 1}월 ${t.getDate()}일 ${t.getHours()}:${String(t.getMinutes()).padStart(2, '0')}에 백업한 이 기기 배치를 아래 칸에 넣었어요. 이걸로 바꾸려면 「이 내용으로 불러오기」를 누르세요(클로드 저장소에도 올라가요).`);
+};
+document.addEventListener('visibilitychange', () => { if (document.hidden && cloud.on) cloudSchedule(0); });   // 다른 앱으로 넘어갈 때 기다리던 것 바로 올리기
+cloudShow('off');
+cloudStart();
 
 $('warnText').textContent = PLAN.note;
 PLAN.assume.forEach(t => { const li = document.createElement('li'); li.textContent = t; $('assume').appendChild(li); });
