@@ -65,6 +65,10 @@
   .measRow { display:flex; align-items:center; gap:6px; margin:6px 0; font-size:14px; }
   .noteBar { display:flex; gap:6px; align-items:center; margin:6px 0; padding:6px; border:1px solid #c7d2fe; background:#eef2ff; border-radius:8px; }
   .noteBar input { flex:1; min-width:0; }
+  .legend { display:flex; flex-wrap:wrap; gap:4px 12px; font-size:13px; color:#374151; margin-top:4px; }
+  .legend i { display:inline-block; width:11px; height:11px; margin-right:4px; vertical-align:-1px; }
+  .markList { margin-top:6px; font-size:13px; color:#374151; max-height:220px; overflow:auto; }
+  .markList div { padding:3px 0; border-top:1px solid #f1f5f9; }
   .noteBar span { font-size:13px; font-weight:700; color:#3730a3; white-space:nowrap; }
   .myRow { display:flex; gap:6px; align-items:center; margin-top:6px; }
   .myRow input[type=text] { flex:1; min-width:0; }
@@ -250,6 +254,13 @@
         <div id="dimList"></div>
         <div class="muted" id="dimNone" style="margin-top:6px">두 점을 차례로 누르거나 끌어서 선을 긋고, 줄자로 잰 값을 적어요(예: 2,350). 벽·가구 변에 저절로 붙어요.</div>
       </div>
+      <div class="card">
+        <h2>콘센트·스위치·월패드 <span class="muted">· 사전점검 사진으로 찾은 것</span></h2>
+        <label class="row" style="justify-content:flex-start"><input type="checkbox" id="markShow" checked> 평면·3D에 보이기 (아트월 포함)</label>
+        <div class="legend" id="markLegend"></div>
+        <div class="muted" style="margin-top:6px">위치·높이는 사진으로 어림한 값이라 20~30cm 틀릴 수 있어요. 평면에서 표시를 누르면 이름·높이가 평면 아래에 나와요. 사진에 안 보인 곳(현관·욕실 등)은 빠져 있어요. 다른 곳은 핀으로 더해 주세요.</div>
+        <div id="markList" class="markList"></div>
+      </div>
     </div>
 
     <!-- 집 정보 -->
@@ -350,6 +361,7 @@
    ============================================================ */
 const YN = [['n','선택 안 함'],['y','선택']];
 const KCORNER = [4060, 0, 760, 870];
+const KWALL = [4060, 3440, 760, 235];   // 김치냉장고 칸 아래 ~ 침실1 문 쪽: 옆판이 아니라 벽 (사전점검 때 확인, applyMeas 가 자리 크기에 맞춘다)
 const PLAN = {
   id: 'hw60-6',
   note: '도면(60㎡ 확장형, 좌우반전)에 적힌 숫자를 기준으로 그렸어요. 숫자가 없는 곳(현관·다용도실·발코니 안쪽, 싱크대·수납장 깊이 등)은 도면을 확대해 잰 값이라 50mm쯤 틀릴 수 있어요. 마감 두께 때문에도 실제와 조금 다를 수 있으니, 가구가 빠듯하게 들어가는 자리는 사전점검 때 줄자로 재 보세요.',
@@ -359,6 +371,7 @@ const PLAN = {
     '창 크기는 도면 기호로 읽었어요(거실 2700×2200, 침실2·3 1500×1280, 침실1 900×1280, 주방 1200×500). 바닥에서 창까지 높이는 가정값이에요(거실·발코니 50, 침실 920, 주방 1250).',
     '아일랜드(약 1700×700, 다용도실 쪽 벽에 붙음)는 모델하우스 안내 그림과 도면에서 잰 값이에요. 냉장고·김치냉장고 자리 깊이(약 760)와 높이(1900)는 가정값이에요.',
     '사전점검 사진으로 고친 곳: 싱크대 왼쪽 끝 모서리는 벽으로 채워져 있어 냉장고장 앞면과 같은 줄이고, 싱크대 상부장은 그 벽에서 조금 떨어져 시작해 주방 창 위로 이어지고, 오른쪽 끝에는 후드가 달려 있어요. 다용도실 문은 가스레인지 옆부터 아일랜드 앞까지 이어지는 유리 미닫이 두 짝이에요(폭 약 1.4m, 사진으로 어림). 냉장고 두 칸은 싱크대 바로 아래부터 시작하고, 싱크대 쪽이 더 넓은 냉장고 자리(폭 약 1220), 그 아래가 김치냉장고 자리(폭 약 1090)예요(폭과 옆판은 사진으로 어림). 두 칸 위는 위로 들어 올려 여는 상부장(안은 좌우 두 칸)이에요. 상부장 사이 틈·후드 크기(가스레인지 위 약 600)는 사진으로 어림한 값이에요. 주방 창과 침실1 창의 높이도 사진으로 어림한 값이에요.',
+    '사전점검 사진으로 찾은 콘센트·스위치·월패드·단자·수전과 아트월의 위치·높이는 사진 어림이라 20~30cm 틀릴 수 있어요. 침실2·3 사진은 어느 방인지 불확실해요. 김치냉장고 칸 아래(침실1 문 쪽)는 옆판이 아니라 벽이고, 그 벽 거실 쪽 면 가운데에 보일러·조명 패드가 있어요(높이는 어림).',
     '고르지 않은 옵션(④ 룸인룸, ⑥ 멀티라운지, ⑧ 드레스룸, ⑨ 붙박이장)은 안내 그림을 보고 대략만 넣었어요.',
     '사전점검 때 재 주세요: 천장 높이, 각 창의 바닥에서 높이와 창 높이, 방문 높이, 냉장고·김치냉장고 자리의 폭·깊이·높이, 아일랜드 크기와 싱크대까지 거리.'
   ],
@@ -397,7 +410,7 @@ const PLAN = {
   ],
   // 방이 아닌 막힌 곳 (설비 공간·두꺼운 벽) [x, y, 가로, 세로]
   solids: [[2150,0,1910,1255],[7660,2640,1645,1175],[9030,1110,1915,1320],[3790,1255,270,2420],[10785,3240,255,575],
-           KCORNER],   // KCORNER: 싱크대 왼쪽 끝 모서리를 채운 벽 (냉장고장 앞면과 같은 줄, applyMeas 가 깊이를 맞춘다)
+           KCORNER, KWALL],   // KCORNER: 싱크대 왼쪽 끝 모서리를 채운 벽 (냉장고장 앞면과 같은 줄, applyMeas 가 깊이를 맞춘다)
   // 벽을 뚫는 문 [x, y, 가로, 세로]. slide = 가변 벽, entrance = 현관문
   openings: [
     { r:[3580,3690,240,1000],  door:true },                 // 침실1 문 (폭 1000)
@@ -436,8 +449,7 @@ const PLAN = {
     { name:'싱크대',   x:4820,  y:0,    w:2780, h:870,  z:870, upper:[[4870,6800]], hood:[6820,7420], basin:[5400,6250], cook:[6830,7410],
       fronts:[[4820,4920,'p'],[4920,5280,'d'],[5280,5750,'d'],[5750,6220,'d'],[6220,6820,'dw'],[6820,7400,'d'],[7400,7600,'p']],
       upc:'#eeece7', topc:'#d3d0c9', splash:'#9b978f' },   // 색(사진): 흰 상부장, 회색 돌 상판, 벽은 회색 돌 타일(상판~상부장, 상부장 없는 곳은 천장까지)   // 하부장 앞면(사진): p 끝판, d 문, dw 식기세척기(위 흰 띠). 오른쪽 끝은 유리문 앞 약간의 틈   // basin 개수대(창 아래), cook 가스레인지(후드 아래) — 사진으로 어림   // 사진: 왼쪽 끝은 채운 벽, 상부장은 그 벽에서 조금 떨어져 창 위로, 오른쪽 끝은 후드
-    { name:'냉장고장 옆판', x:4060, y:870,  w:760, h:230 },   // 냉장고 두 칸의 위·아래 옆판 (applyMeas 가 자리 크기에 맞춘다)
-    { name:'냉장고장 옆판', x:4060, y:3440, w:760, h:235 },
+    { name:'냉장고장 옆판', x:4060, y:870,  w:760, h:230 },   // 냉장고 칸 위(싱크대 쪽) 옆판 (applyMeas 가 자리 크기에 맞춘다). 아래(침실1 문 쪽)는 벽 = KWALL
     { name:'냉장고장 칸막이', x:4060, y:2320, w:760, h:30 },   // 냉장고 칸과 김치냉장고 칸 사이 격벽 (applyMeas 가 맞춘다)
     { name:'신발장',   x:11040, y:3350, w:1840, h:400 },
     { name:'세면대',   x:9305,  y:2430, w:620,  h:1300, z:850 },
@@ -449,6 +461,32 @@ const PLAN = {
     { name:'욕조',     x:11895, y:1740, w:750,  h:1500, z:550, when:{o2:'b'} }
   ],
   // 가구를 놓는 자리 표시 (막지 않음). cap = 그 위 상부장이 시작하는 높이(가정)
+  /* 사전점검 사진으로 찾은 벽 설비 (위치·높이는 사진 어림, 20~30cm 틀릴 수 있음). x·y 는 벽 면 위의 점, f 는 앞면이 보는 쪽 (E: 동쪽을 봄 = 서쪽 벽에 붙음)
+     k: out 콘센트, sw 스위치, ctl 보일러·조명 패드, pad 월패드, tv 단자(덮개), tap 수전 */
+  marks: [
+    { k:'pad', x:3820,  y:5100, z:1350, f:'E', t:'월패드 (아트월, 침실1 문 옆)' },
+    { k:'tv',  x:3820,  y:6780, z:840,  f:'E', t:'단자 덮개 (아트월, TV·통신용으로 보임)' },
+    { k:'out', x:3820,  y:6780, z:440,  f:'E', t:'콘센트 2구 (아트월)' },
+    { k:'out', x:7420,  y:5150, z:300,  f:'W', t:'콘센트 (거실, 복도 쪽 끝)' },
+    { k:'out', x:7420,  y:6650, z:300,  f:'W', t:'콘센트 (거실, 침실2 쪽 벽 가운데)' },
+    { k:'ctl', x:4320,  y:3675, z:1200, f:'S', t:'보일러·조명 패드 (냉장고장 끝 벽 가운데, 거실 쪽)', id:'ctl' },
+    { k:'out', x:5060,  y:0,    z:1300, f:'S', t:'콘센트 2구 + 스위치 (주방 창 왼쪽 벽)' },
+    { k:'sw',  x:7660,  y:1910, z:1200, f:'W', t:'스위치 (주방, 유리문 옆)' },
+    { k:'out', x:7660,  y:2140, z:1170, f:'W', t:'콘센트 2구 (주방, 아일랜드 위 벽)' },
+    { k:'out', x:4060,  y:2970, z:400,  f:'E', t:'콘센트 2구 (김치냉장고 자리 안)', id:'kimchi', c:'#f3f3f0' },
+    { k:'sw',  x:3580,  y:4840, z:1200, f:'W', t:'스위치 (침실1 문 옆)' },
+    { k:'out', x:3580,  y:5100, z:300,  f:'W', t:'콘센트 (침실1)' },
+    { k:'out', x:1100,  y:6975, z:300,  f:'N', t:'콘센트 (침실1, 발코니 쪽 벽)' },
+    { k:'sw',  x:2150,  y:2620, z:1200, f:'W', t:'스위치 (욕실2 문 옆)' },
+    { k:'out', x:10060, y:7600, z:300,  f:'W', t:'콘센트 (침실2로 보임)' },
+    { k:'out', x:10180, y:7650, z:300,  f:'E', t:'콘센트 (침실3으로 보임)' },
+    { k:'sw',  x:11290, y:5035, z:1200, f:'S', t:'스위치 (침실3 문 옆으로 보임)' },
+    { k:'sw',  x:8920,  y:1160, z:1150, f:'W', t:'스위치 (다용도실, 실외기실 문 옆)', c:'#f3f3f0' },
+    { k:'tap', x:8430,  y:2640, z:950,  f:'N', t:'세탁기 수전 (다용도실)' },
+    { k:'out', x:8500,  y:2640, z:1100, f:'N', t:'방수 콘센트 (다용도실 세탁기 자리)', c:'#f3f3f0' },
+    { k:'out', x:10450, y:410,  z:1150, f:'W', t:'방수 콘센트 (실외기실)', c:'#f3f3f0' }
+  ],
+  finishes: [ { name:'아트월', x:3820, y0:4690, y1:8260, f:'E', color:'#cbbfa8', tile:1200 } ],   // 거실 서쪽 벽: 돌 타일(약 1200 폭, 2줄), 침실1 문부터 창 쪽 끝까지
   zones: [
     { name:'냉장고 자리',     x:4060, y:1100, w:760, h:1220, cap:1900 },   // 싱크대 쪽, 더 넓은 칸 (사진으로 어림)
     { name:'김치냉장고 자리', x:4060, y:2350, w:760, h:1090, cap:1900 }
@@ -668,12 +706,14 @@ function applyMeas() {   // 잰 값을 평면 데이터에 반영 (창 높이, �
   const z = PLAN.zones, fx = (x, w) => PLAN.flipped ? PLAN.w - x - w : x;   // 좌우 반전 중이면 가로 위치를 뒤집는다
   z[0].w = mv('z0d'); z[0].h = mv('z0w'); z[1].w = mv('z1d'); z[1].h = mv('z1w'); z[1].y = z[0].y + z[0].h + 30; z[0].cap = z[1].cap = mv('zh');
   z.forEach(q => { q.x = fx(4060, q.w); });
-  const sp = PLAN.fixtures.filter(f => f.name === '냉장고장 옆판');   // 두 칸의 위(싱크대 쪽)·아래(침실1 문 쪽) 옆판
-  sp[0].w = z[0].w; sp[0].x = fx(4060, sp[0].w); sp[0].y = 870; sp[0].h = Math.max(0, z[0].y - 870);
-  sp[1].w = z[1].w; sp[1].x = fx(4060, sp[1].w); sp[1].y = z[1].y + z[1].h; sp[1].h = Math.max(0, 3675 - sp[1].y);
+  const sp = PLAN.fixtures.find(f => f.name === '냉장고장 옆판');   // 위(싱크대 쪽) 옆판
+  sp.w = z[0].w; sp.x = fx(4060, sp.w); sp.y = 870; sp.h = Math.max(0, z[0].y - 870);
+  KWALL[2] = z[1].w; KWALL[0] = fx(4060, KWALL[2]); KWALL[1] = z[1].y + z[1].h; KWALL[3] = Math.max(0, 3675 - KWALL[1]);   // 아래(침실1 문 쪽)는 벽
+  const bp = PLAN.marks.find(m => m.id === 'ctl'); bp.x = fx(Math.round((3820 + 4060 + z[1].w) / 2), 0);   // 보일러·조명 패드: 그 벽(거실 쪽 면) 가운데
   const dv = PLAN.fixtures.find(f => f.name === '냉장고장 칸막이'); dv.w = Math.max(z[0].w, z[1].w); dv.x = fx(4060, dv.w); dv.y = z[0].y + z[0].h; dv.h = z[1].y - dv.y;
   KCORNER[2] = z[0].w; KCORNER[0] = fx(4060, KCORNER[2]);   // 모서리 채운 벽은 냉장고장 앞면과 같은 줄
   const sk = PLAN.fixtures.find(f => f.name === '싱크대'); sk.w = 3540 - z[0].w; sk.x = fx(4060 + z[0].w, sk.w);   // 오른쪽 끝(7600)과 동쪽 벽 사이 약 60 틈
+  const ko = PLAN.marks.find(m => m.id === 'kimchi'); ko.y = Math.round(z[1].y + z[1].h * 0.57);   // 김치냉장고 자리 안 콘센트 (사진: 칸 가운데보다 조금 아래)
   const is = PLAN.fixtures.find(f => f.name === '아일랜드');
   is.w = mv('isL'); is.h = mv('isW'); is.x = fx(7660 - is.w, is.w); is.y = 870 + mv('isG');
 }
@@ -685,6 +725,8 @@ function mirrorPlan() {
   PLAN.gates.forEach(o => { o.p[0] = W - o.p[0]; o.p[2] = W - o.p[2]; });
   PLAN.fixtures.forEach(f => { f.x = W - f.x - f.w; if (f.upper) f.upper = f.upper.map(u => [W - u[1], W - u[0]]); ['hood', 'basin', 'cook'].forEach(n => { if (f[n]) f[n] = [W - f[n][1], W - f[n][0]]; }); if (f.fronts) f.fronts = f.fronts.map(q => [W - q[1], W - q[0], q[2]]); });
   PLAN.zones.forEach(f => { f.x = W - f.x - f.w; });
+  const FL = { E:'W', W:'E', N:'N', S:'S' };
+  PLAN.marks.forEach(m => { m.x = W - m.x; m.f = FL[m.f]; }); PLAN.finishes.forEach(m => { m.x = W - m.x; m.f = FL[m.f]; });
   PLAN.flipped = !PLAN.flipped;
 }
 function livingCX() { const r = PLAN.rooms.find(r => r.name === '거실'); return r.x + r.w / 2; }   // 거실 가운데 (가로)
@@ -856,6 +898,7 @@ function render() {
     P2.appendChild(el('rect', { x:f.x + 15, y:f.y + 15, width:f.w - 30, height:f.h - 30, fill:'none', stroke:'#0ea5e9', 'stroke-width':16, 'stroke-dasharray':'70 50' }));
     boxLabel(f, '#0284c7');
   });
+  if (!state.hideMarks) drawMarks2D(P2);
   rooms.forEach(r => {
     const cx = r.x + r.w / 2, cy = r.y + r.h / 2, fs = Math.min(190, r.w / (r.name.length * 1.15)), tall = r.h > 1300;
     P2.appendChild(el('text', { x:cx, y:cy + (tall ? -30 : fs * 0.35), 'text-anchor':'middle', 'font-size':fs, 'font-weight':700, fill:'#6b7280', 'pointer-events':'none' }, r.name));
@@ -974,6 +1017,49 @@ $('noteText').oninput = () => { if (!noteOn) return; noteOn.obj.text = $('noteTe
 $('noteText').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('noteOk').click(); } };
 $('noteOk').onclick = () => { $('noteText').blur(); closeNote(); renderPins(); renderDims(); };   // 도구는 켜 둔 채 — 다음 자리를 누르면 된다
 $('noteEnd').onclick = () => { $('noteText').blur(); closeNote(); if (tool === 'pin' || tool === 'dim') setTool(tool); renderPins(); renderDims(); };
+/* 벽 설비(콘센트·스위치·월패드·단자·수전)와 아트월 — 사전점검 사진으로 어림 */
+const MARK = { out:['#ea580c', '콘센트'], sw:['#16a34a', '스위치'], ctl:['#7c3aed', '보일러·조명 패드'], pad:['#111827', '월패드'], tv:['#2563eb', '단자 덮개'], tap:['#0891b2', '수전'] };
+const NRM = { E:[1, 0], W:[-1, 0], S:[0, 1], N:[0, -1] };
+function markRoom(m) { const [nx, ny] = NRM[m.f], px = m.x + nx * 50, py = m.y + ny * 50, r = activeRooms().find(r => px > r.x && px < r.x + r.w && py > r.y && py < r.y + r.h); return r ? r.name : ''; }
+function drawMarks2D(P) {
+  const s = Math.max(70, Math.min(170, view.w * 0.009));
+  PLAN.finishes.forEach(a => {   // 아트월: 벽 안쪽 띠 + 타일 줄눈 + 글자
+    const nx = NRM[a.f][0], x0 = nx > 0 ? a.x : a.x - 70, cy = (a.y0 + a.y1) / 2, tx = nx > 0 ? a.x + 70 + 120 : a.x - 70 - 120;
+    P.appendChild(el('rect', { x:x0, y:a.y0, width:70, height:a.y1 - a.y0, fill:a.color, stroke:'#8b7f68', 'stroke-width':10 }));
+    for (let y = a.y1 - a.tile; y > a.y0 + 50; y -= a.tile) P.appendChild(el('line', { x1:x0, y1:y, x2:x0 + 70, y2:y, stroke:'#8b7f68', 'stroke-width':12 }));
+    P.appendChild(el('text', { x:tx, y:cy, 'text-anchor':'middle', 'font-size':120, 'font-weight':700, fill:'#8b7f68', transform:`rotate(90 ${tx} ${cy})`, 'pointer-events':'none' }, a.name));
+  });
+  const at = new Map();   // 같은 자리(높이만 다름)나 아주 가까운 표시는 벽을 따라 나란히 벌려 그린다
+  PLAN.marks.forEach(m => { const nx = NRM[m.f][0], face = nx ? m.x : m.y, al = nx ? m.y : m.x;
+    let grp = [...at.values()].find(q => q.f === m.f && Math.abs(q.face - face) < 5 && Math.abs(q.al - al) < s * 1.6);
+    if (!grp) { grp = { f:m.f, face, al, list:[] }; at.set(m, grp); } grp.list.push(m); });
+  const pos = new Map(); at.forEach(q => q.list.forEach((m, i) => pos.set(m, (i - (q.list.length - 1) / 2) * s * 1.9 + q.al - (NRM[m.f][0] ? m.y : m.x))));
+  PLAN.marks.forEach(m => {
+    const [nx, ny] = NRM[m.f], c = MARK[m.k][0], g = el('g', { 'data-mark':PLAN.marks.indexOf(m) }), sh = m.k === 'pad' ? 0 : pos.get(m) || 0;
+    g.appendChild(el('title', {}, `${m.t} · 바닥에서 약 ${m.z}mm (사진 어림)`));
+    const d = m.k === 'pad' ? s * 0.5 : s * 0.85, cx = m.x + nx * d + (nx ? 0 : sh), cy = m.y + ny * d + (nx ? sh : 0);
+    g.appendChild(el('circle', { cx, cy, r:s * 1.3, fill:'transparent' }));   // 손가락으로 누르기 쉽게 (옆 표시와 안 겹치게)
+    if (m.k === 'pad') {
+      const w = nx ? s * 0.7 : 370, h = nx ? 370 : s * 0.7;
+      g.appendChild(el('rect', { x:cx - w / 2, y:cy - h / 2, width:w, height:h, fill:c, stroke:'#fff', 'stroke-width':s * 0.15 }));
+      const lx = cx + nx * s * 1.5, ly = cy + ny * s * 1.5 + (nx ? s * 0.35 : 0);
+      g.appendChild(el('text', { x:lx + (nx > 0 ? 0 : 0), y:ly, 'text-anchor': nx > 0 ? 'start' : nx < 0 ? 'end' : 'middle', 'font-size':s * 1.0, 'font-weight':700, fill:c, stroke:'#fff', 'stroke-width':s * 0.2, 'paint-order':'stroke', 'pointer-events':'none' }, '월패드'));
+    } else if (m.k === 'ctl') { const w = nx ? s * 1.3 : s * 2.4, h = nx ? s * 2.4 : s * 1.3; g.appendChild(el('rect', { x:cx - w / 2, y:cy - h / 2, width:w, height:h, rx:s * 0.2, fill:c, stroke:'#fff', 'stroke-width':s * 0.18 })); }
+    else if (m.k === 'sw') g.appendChild(el('rect', { x:cx - s * 0.7, y:cy - s * 0.7, width:s * 1.4, height:s * 1.4, rx:s * 0.2, fill:c, stroke:'#fff', 'stroke-width':s * 0.18 }));
+    else if (m.k === 'tv') g.appendChild(el('polygon', { points:`${cx},${cy - s * 0.85} ${cx + s * 0.85},${cy} ${cx},${cy + s * 0.85} ${cx - s * 0.85},${cy}`, fill:c, stroke:'#fff', 'stroke-width':s * 0.15 }));
+    else {
+      g.appendChild(el('circle', { cx, cy, r:s * 0.75, fill:c, stroke:'#fff', 'stroke-width':s * 0.18 }));
+      if (m.k === 'out') [-1, 1].forEach(q => g.appendChild(el('circle', { cx:cx + q * s * 0.28, cy, r:s * 0.13, fill:'#fff' })));
+    }
+    P.appendChild(g);
+  });
+}
+function renderMarks() {
+  $('markShow').checked = !state.hideMarks;
+  $('markLegend').innerHTML = Object.values(MARK).map(([c, n]) => `<span><i style="background:${c};border-radius:${n === '콘센트' || n === '수전' ? '50%' : '2px'}"></i>${n}</span>`).join('') + '<span><i style="background:#cbbfa8"></i>아트월</span>';
+  const box = $('markList'); box.textContent = '';
+  PLAN.marks.forEach(m => { const d = document.createElement('div'); d.textContent = `${MARK[m.k][1]} · ${m.t} · 높이 약 ${m.z}`; box.appendChild(d); });
+}
 function drawPins() {
   if (mode !== '2d' || !$('pinShow').checked) return;
   const r = Math.max(110, Math.min(260, view.w * 0.016));
@@ -1165,7 +1251,7 @@ svg.addEventListener('pointerdown', e => {
   if (pin) { selPin = pin.id; dragPin = { p:pin, dx:p.x - pin.x, dy:p.y - pin.y }; gest = { type:'none' }; render(); return; }
   const g = e.target.closest('g[data-id]');
   const it = g && state.items.find(i => i.id === g.dataset.id);
-  if (!it) { gest = { type:'pan', sx:e.clientX, sy:e.clientY, vx:view.x, vy:view.y, moved:false }; return; }
+  if (!it) { const mk = e.target.closest('g[data-mark]'); gest = { type:'pan', sx:e.clientX, sy:e.clientY, vx:view.x, vy:view.y, moved:false, mk: mk ? PLAN.marks[+mk.dataset.mark] : null }; return; }
   selId = it.id; selPin = null;
   setItems(state.items.filter(i => i !== it).concat(it));   // 맨 위로
   drag = { it, dx: p.x - it.x, dy: p.y - it.y };
@@ -1216,7 +1302,7 @@ svg.addEventListener('pointermove', e => {
     const q = gest.p, pin = { id:newId(), x:Math.round(q.x), y:Math.round(q.y), kind:'memo', text:'' };
     state.pins.push(pin); selPin = pin.id; save(); renderPins(); render(); openNote('pin', pin);
   }
-  if (gest && gest.type === 'pan' && !gest.moved && t === 'pointerup') { selId = null; selPin = null; render(); }
+  if (gest && gest.type === 'pan' && !gest.moved && t === 'pointerup') { selId = null; selPin = null; render(); if (gest.mk) $('hint').textContent = `${MARK[gest.mk.k][1]}: ${gest.mk.t} · 바닥에서 약 ${gest.mk.z}mm (사진 어림)`; }
   if (ptrs.size === 0 || (gest && gest.type !== 'pinch')) gest = null;
 }));
 svg.addEventListener('wheel', e => { e.preventDefault(); const p = pt(e.clientX, e.clientY); zoomAt(p.x, p.y, e.deltaY < 0 ? 1.2 : 1 / 1.2); }, { passive:false });
@@ -1227,6 +1313,7 @@ $('zFit').onclick = () => { view = null; applyView(); render(); };
 $('zMeas').onclick = () => setTool('measure');
 $('pinAdd').onclick = () => { if (mode !== '2d') setMode('2d'); setTool('pin'); if (window.innerWidth <= 860) $('stageCol').scrollIntoView({ behavior:'smooth', block:'start' }); };
 $('pinShow').onchange = () => render();
+$('markShow').onchange = () => { state.hideMarks = !$('markShow').checked; save(); render(); };
 $('dimShow').onchange = () => render();
 $('dimAdd').onclick = () => { if (mode !== '2d') setMode('2d'); setTool('dim'); if (window.innerWidth <= 860) $('stageCol').scrollIntoView({ behavior:'smooth', block:'start' }); };
 
@@ -1308,7 +1395,7 @@ function flipAll() {
   view = null; meas = null; aiUndoStack = []; aiUndoBtn(); save(); renderFlip(); render(); touch3d();   // 반전하면 되돌리기 기록은 좌표가 안 맞아 비운다
 }
 $('flipBtn').onclick = flipAll;
-$('exp').onclick = () => { $('ioBox').classList.remove('hide'); $('io').value = JSON.stringify({ plan: PLAN.id, flip: !!state.flip, k: K(), ceil: state.ceil, meas: state.meas, look: state.look, opts: state.opts, plans: state.plans, pi: state.pi, pins: state.pins, dims: state.dims, myMeas: state.myMeas, mine: state.mine, hideSell: !!state.hideSell }); $('io').select(); };
+$('exp').onclick = () => { $('ioBox').classList.remove('hide'); $('io').value = JSON.stringify({ plan: PLAN.id, flip: !!state.flip, k: K(), ceil: state.ceil, meas: state.meas, look: state.look, opts: state.opts, plans: state.plans, pi: state.pi, pins: state.pins, dims: state.dims, myMeas: state.myMeas, mine: state.mine, hideSell: !!state.hideSell, hideMarks: !!state.hideMarks }); $('io').select(); };
 $('imp').onclick = () => { $('ioBox').classList.remove('hide'); $('io').value = ''; $('io').placeholder = '받은 내용을 여기에 붙여 넣으세요'; $('io').focus(); };
 $('ioClose').onclick = () => $('ioBox').classList.add('hide');
 $('ioCopy').onclick = () => { $('io').select(); try { navigator.clipboard.writeText($('io').value); } catch (e) { document.execCommand('copy'); } };
@@ -1325,7 +1412,7 @@ $('ioLoad').onclick = () => {
     if (Array.isArray(d.pins)) state.pins = d.pins.filter(q => q && isFinite(q.x) && isFinite(q.y)).map(q => ({ id:String(q.id || newId()), x:+q.x, y:+q.y, kind:PINK[q.kind] ? q.kind : 'memo', text:String(q.text || '') }));
     if (Array.isArray(d.dims)) state.dims = d.dims.filter(q => q && [q.x1, q.y1, q.x2, q.y2].every(isFinite)).map(q => ({ id:String(q.id || newId()), x1:+q.x1, y1:+q.y1, x2:+q.x2, y2:+q.y2, text:String(q.text || '') }));
     if (Array.isArray(d.myMeas)) state.myMeas = d.myMeas.filter(q => q && typeof q === 'object').map(q => ({ id:String(q.id || newId()), name:String(q.name || ''), v: isFinite(q.v) && q.v !== '' && q.v !== null ? +q.v : '' }));
-    state.hideSell = !!d.hideSell;
+    state.hideSell = !!d.hideSell; state.hideMarks = !!d.hideMarks;
     if (Array.isArray(d.mine)) state.mine = d.mine.filter(i => i && i.w > 0 && i.h > 0).map(i => { const c = clean(i); return { name:c.name, w:c.w, h:c.h, z:c.z, kind:c.kind, color:c.color }; });
     PLAN.options.forEach(o => { if (d.opts && o.choices.some(c => c[0] === d.opts[o.id])) state.opts[o.id] = d.opts[o.id]; });
     if (d.k > 0.6 && d.k < 1.4) state.k = d.k;
@@ -1335,7 +1422,7 @@ $('ioLoad').onclick = () => {
     state.flip = !!d.flip; if (state.flip !== !!PLAN.flipped) mirrorPlan();   // 불러온 가구 좌표는 그 평면 방향 기준
     const pv = d.plan === PLAN.id ? 0 : d.plan === 'hw60-5' ? 2 : 1; if (pv) shiftOldZones(state.plans, state.flip, K(), pv);   // 예전 평면에서 내보낸 글자면 냉장고 두 칸 가구를 새 자리로
     applyMeas(); renderMeas(); fillLook(); renderFlip();
-    selId = null; selPin = null; view = null; aiUndoStack = []; aiUndoBtn(); closeNote(); save(); renderMine(); renderPins(); renderDims(); renderMy(); render(); $('ioBox').classList.add('hide');
+    selId = null; selPin = null; view = null; aiUndoStack = []; aiUndoBtn(); closeNote(); save(); renderMine(); renderPins(); renderDims(); renderMy(); renderMarks(); render(); $('ioBox').classList.add('hide');
   } catch (e) { note('내용을 읽을 수 없어요. 내보내기로 만든 글자를 그대로 붙여 넣었는지 확인해 주세요.'); }
 };
 $('clr').onclick = () => ask(`'${state.plans[state.pi].name}'에 놓아 둔 가구를 전부 지울까요?`, () => { setItems([]); selId = null; save(); render(); });
@@ -1692,6 +1779,21 @@ function buildScene() {
       [0, 1, 2].forEach(i => { const cx = c0 + cw * (i + 0.5), cy = f.y + (i === 1 ? 300 : 480); pb(cx - 85, cy - 85, T + 8, cx + 85, cy + 85, T + 22, hex('#4a4e55')); }); }
   });
   if (!low) PLAN.zones.forEach(f => { if (f.cap && f.cap < H) pb(f.x, f.y, f.cap, f.x + f.w, f.y + f.h, H, FIX); });
+  if (!state.hideMarks) {   // 아트월(돌 타일 + 줄눈)과 벽 설비 — 사전점검 사진으로 어림
+    PLAN.finishes.forEach(a => { const nx = NRM[a.f][0], x0 = nx > 0 ? a.x : a.x - 12, x1 = x0 + 12, xs0 = nx > 0 ? x1 : x0 - 2, SM = hex('#a39880');
+      pb(x0, a.y0, 0, x1, a.y1, WH, hex(a.color));
+      for (let y = a.y1 - a.tile; y > a.y0 + 50; y -= a.tile) pb(xs0, y - 4, 0, xs0 + 2, y + 4, WH, SM);
+      const zs = Math.round(H * 0.48); if (zs < WH) pb(xs0, a.y0, zs - 4, xs0 + 2, a.y1, zs + 4, SM); });
+    PLAN.marks.forEach(m => { if (m.z > WH - 60) return;
+      const [nx, ny] = NRM[m.f], [w, h] = m.k === 'pad' ? [370, 190] : m.k === 'tap' ? [170, 70] : m.k === 'tv' ? [80, 80] : [80, 125], dp = m.k === 'tap' ? 60 : m.k === 'pad' ? 22 : 14;
+      const plate = (ww, hh, d0, d1, c) => { if (nx) { const a = m.x + nx * d0, b = m.x + nx * d1; pb(Math.min(a, b), m.y - ww / 2, m.z - hh / 2, Math.max(a, b), m.y + ww / 2, m.z + hh / 2, c); }
+        else { const a = m.y + ny * d0, b = m.y + ny * d1; pb(m.x - ww / 2, Math.min(a, b), m.z - hh / 2, m.x + ww / 2, Math.max(a, b), m.z + hh / 2, c); } };
+      if (m.k === 'pad') { plate(w, h, 0, dp, hex('#b9bcc0')); plate(w - 70, h - 50, dp, dp + 2, hex('#4b5058')); }   // 월패드: 은색 테 + 어두운 화면
+      else if (m.k === 'tap') plate(w, h, 0, dp, hex('#c0c4c8'));
+      else if (m.k === 'ctl') { plate(150, 115, 0, dp, hex('#2b2d31')); plate(95, 45, dp, dp + 2, hex('#5d626b')); }   // 보일러·조명 패드: 검은 판 + 작은 창
+      else plate(w, h, 0, dp, hex(m.c || '#2b2d31'));   // 사진: 대부분 검은 판, 냉장고 자리·다용도실·실외기실은 흰 판
+    });
+  }
   // 가구 (+ 바닥 그림자)
   vis().forEach(it => {
     const sel = it.id === selId;
@@ -2374,6 +2476,7 @@ function aiContext() {
   return {
     방: activeRooms().map(r => { const s = roomSides(r); return { 이름:r.name, 크기:`${r5(r.w * k)}×${r5(r.h * k)}`, 위:sideText(s.위), 아래:sideText(s.아래), 왼쪽:sideText(s.왼쪽), 오른쪽:sideText(s.오른쪽) }; }),
     붙박이: fixtures().map(f => ({ 이름:f.name, 크기:`${r5(f.w)}×${r5(f.h)}`, 높이: f.z || '천장까지', 위치:posText(f) })),
+    벽설비: PLAN.marks.map(m => ({ 이름:m.t, 방:markRoom(m), 높이:m.z, 위치:posText({ x:m.x * k - 1, y:m.y * k - 1, w:2, h:2 }), 참고:'사진 어림' })).concat(PLAN.finishes.map(a => ({ 이름:a.name, 방:'거실', 위치:posText({ x:a.x * k - 1, y:a.y0 * k, w:2, h:(a.y1 - a.y0) * k }) }))),
     자리표시: PLAN.zones.map(z => ({ 이름:z.name, 크기:`${r5(z.w * k)}×${r5(z.h * k)}`, 위치:posText({ x:z.x * k, y:z.y * k, w:z.w * k, h:z.h * k }) })),
     놓인가구: state.items.map(i => Object.assign({ id:i.id, 이름:i.name, 크기:`${i.w}×${i.h}×${i.z}`, 상태:KST[i.st], 위치:posText(itemBox(i)) },
       HASBACK[i.kind] ? { 뒷면: BACKW[i.rot & 3] + ' 쪽' } : {},
@@ -2560,7 +2663,7 @@ applyMeas();
 renderFlip();
 renderMine();
 renderPins();
-renderDims(); renderMy();
+renderDims(); renderMy(); renderMarks();
 renderMeas();
 render();
 setMode('2d');
