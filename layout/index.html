@@ -63,6 +63,12 @@
   .tag { font-size:12px; padding:2px 7px; border-radius:10px; background:#fff7ed; color:var(--warn); border:1px solid #fed7aa; flex:none; }
   .tag.ok { background:#ecfdf5; color:#047857; border-color:#a7f3d0; }
   .measRow { display:flex; align-items:center; gap:6px; margin:6px 0; font-size:14px; }
+  .noteBar { display:flex; gap:6px; align-items:center; margin:6px 0; padding:6px; border:1px solid #c7d2fe; background:#eef2ff; border-radius:8px; }
+  .noteBar input { flex:1; min-width:0; }
+  .noteBar span { font-size:13px; font-weight:700; color:#3730a3; white-space:nowrap; }
+  .myRow { display:flex; gap:6px; align-items:center; margin-top:6px; }
+  .myRow input[type=text] { flex:1; min-width:0; }
+  .myRow input[type=number] { width:92px; }
   .measRow span.l { flex:1; min-width:0; }
   .pinRow b { width:26px; height:26px; border-radius:50%; color:#fff; display:flex; align-items:center; justify-content:center; font-size:13px; flex:none; }
   .chips { display:flex; flex-wrap:wrap; gap:6px; }
@@ -108,6 +114,12 @@
         <button data-k="b" title="뒤로">▼</button>
         <button data-k="tr" title="오른쪽으로 돌기">↷</button>
       </div>
+    </div>
+    <div class="noteBar hide" id="noteBar">
+      <span id="noteNo"></span>
+      <input type="text" id="noteText" placeholder="내용">
+      <button id="noteOk" class="pri">확인</button>
+      <button id="noteEnd">끝내기</button>
     </div>
     <div class="under">
       <div class="muted" id="hint"></div>
@@ -227,6 +239,16 @@
         </div>
         <div id="pinList"></div>
         <div class="muted" id="pinNone" style="margin-top:6px">콘센트 위치, 사전점검 때 본 하자, 잰 치수를 평면 위에 적어 둬요.</div>
+        <div class="muted" style="margin-top:6px">핀 추가를 누르면 「끝내기」를 누를 때까지 계속 찍을 수 있어요. 찍을 때마다 평면 아래 칸에 내용을 적어요. 개수 제한은 없어요.</div>
+      </div>
+      <div class="card">
+        <h2>치수선 <span class="muted">· 잰 길이를 평면에 선으로</span></h2>
+        <div class="btns" style="margin-top:0">
+          <button id="dimAdd" class="pri">치수선 추가</button>
+          <label style="display:flex;align-items:center;gap:6px;font-size:14px"><input type="checkbox" id="dimShow" checked> 치수선 보이기</label>
+        </div>
+        <div id="dimList"></div>
+        <div class="muted" id="dimNone" style="margin-top:6px">두 점을 차례로 누르거나 끌어서 선을 긋고, 줄자로 잰 값을 적어요(예: 2,350). 벽·가구 변에 저절로 붙어요.</div>
       </div>
     </div>
 
@@ -245,6 +267,12 @@
         <h2>사전점검 때 잰 값 <span class="muted">· mm</span></h2>
         <div class="muted">비워 두면 가정값으로 그려요.</div>
         <div id="measList"></div>
+      </div>
+      <div class="card">
+        <h2>내가 잰 곳 <span class="muted">· 이름과 길이를 자유롭게</span></h2>
+        <div id="myList"></div>
+        <div class="btns"><button id="myAdd">+ 잰 곳 추가</button></div>
+        <div class="muted">위 칸에 없는 곳(예: 거실 창~벽, 현관 신발장 옆 폭)을 적어 둬요. 평면 위에 선으로 남기려면 메모 탭의 치수선을 써요.</div>
       </div>
       <details class="card fold">
         <summary>치수 안내 · 보는 법</summary>
@@ -590,11 +618,13 @@ if (state.planVer !== PLAN_VER) {
   if (moved) { try { localStorage.removeItem(KEY + ':undo'); } catch (e) {} save(); }   // 되돌리기 기록은 예전 좌표라 비운다
 }
 state.pins = Array.isArray(state.pins) ? state.pins : [];
+state.dims = Array.isArray(state.dims) ? state.dims : [];     // 치수선 [{ id, x1, y1, x2, y2, text }] (평면 좌표, 핀과 같은 단위)
+state.myMeas = Array.isArray(state.myMeas) ? state.myMeas : [];   // 내가 잰 곳 [{ id, name, v }]
 state.look = state.look && typeof state.look === 'object' ? state.look : {};
 state.meas = state.meas && typeof state.meas === 'object' ? state.meas : {};
 state.mine = state.mine || [];
 let selId = null, drag = null, mode = '2d', view = null, grid = null, gridKey = '';
-let tool = null, meas = null, selPin = null, dragPin = null;   // tool: null | 'measure' | 'pin'
+let tool = null, meas = null, selPin = null, dragPin = null, noteOn = null;   // tool: null | 'measure' | 'pin' | 'dim', note: 방금 찍은 핀·치수선 (아래 칸에 내용 적기)
 function setItems(arr) { state.items = arr; state.plans[state.pi].items = arr; }
 function vis() { return state.hideSell ? state.items.filter(i => i.st !== 'sell') : state.items; }
 
@@ -864,7 +894,7 @@ function render() {
     g.appendChild(tg);
     svg.appendChild(g);
   });
-  drawClear(); drawMeasure(); drawPins();
+  drawClear(); drawMeasure(); drawDims(); drawPins();
   if (!drag) { renderOpts(); renderPlans(); renderStatus(); renderChecks(); }
   renderSel();
   touch3d();
@@ -913,16 +943,37 @@ function snapPt(q) {   // 재는 점을 벽·가구의 변에 붙인다
   return { x:Math.round(x), y:Math.round(y) };
 }
 function drawMeasure() {
-  if (!meas || mode !== '2d') return;
+  if (!meas || mode !== '2d' || tool === 'dim') return;
   const a = meas.a, b = meas.b || meas.a;
   dimLine(a.x, a.y, b.x, b.y, meas.b ? Math.round(Math.hypot(b.x - a.x, b.y - a.y)) + ' mm' : '', '#7c3aed');
 }
 function setTool(t) {
-  tool = tool === t ? null : t; if (tool !== 'measure') meas = null;
-  $('zMeas').classList.toggle('on', tool === 'measure'); $('pinAdd').classList.toggle('on', tool === 'pin');
-  $('hint').textContent = tool === 'measure' ? '두 점을 차례로 누르거나 끌어서 재요. 단추를 다시 누르면 꺼져요.' : tool === 'pin' ? '핀을 놓을 자리를 누르세요.' : HINTS[mode];
+  tool = tool === t ? null : t; if (tool !== 'measure' && tool !== 'dim') meas = null;
+  if (!noteOn || noteOn.kind !== tool) closeNote();
+  $('zMeas').classList.toggle('on', tool === 'measure'); $('pinAdd').classList.toggle('on', tool === 'pin'); $('dimAdd').classList.toggle('on', tool === 'dim');
+  $('hint').textContent = tool === 'measure' ? '두 점을 차례로 누르거나 끌어서 재요. 단추를 다시 누르면 꺼져요.' : tool === 'pin' ? '핀을 놓을 자리를 계속 누르세요. 다 찍으면 「끝내기」.' : tool === 'dim' ? '치수선: 두 점을 차례로 누르거나 끌어요. 다 그으면 「끝내기」.' : HINTS[mode];
   render();
 }
+/* 방금 찍은 핀·치수선의 내용을 평면 바로 아래 칸에 적는다 (휴대폰에서 탭을 오가지 않게) */
+function openNote(kind, obj) {
+  noteOn = { kind, obj };
+  const list = kind === 'pin' ? state.pins : state.dims, n = list.indexOf(obj) + 1;
+  $('noteNo').textContent = kind === 'pin' ? `핀 ${n}` : `치수선 ${n}`;
+  $('noteText').value = obj.text || ''; $('noteText').placeholder = kind === 'pin' ? '내용 (예: 콘센트 2구, 하자: 걸레받이 들뜸)' : `잰 길이 (평면상 ${dimLen(obj)} mm)`;
+  $('noteText').disabled = false; $('noteOk').classList.remove('hide');
+  $('noteBar').classList.remove('hide'); setTimeout(() => $('noteText').focus(), 30);
+}
+function closeNote() {   // 적을 대상은 없어도 핀·치수선 도구가 켜져 있으면 칸은 남겨 「끝내기」를 바로 누를 수 있게
+  noteOn = null; const on = tool === 'pin' || tool === 'dim';
+  $('noteBar').classList.toggle('hide', !on); $('noteOk').classList.add('hide');
+  $('noteText').value = ''; $('noteText').disabled = true;
+  $('noteNo').textContent = tool === 'pin' ? `핀 ${state.pins.length}개` : `치수선 ${state.dims.length}개`;
+  $('noteText').placeholder = tool === 'pin' ? '평면에서 다음 자리를 누르세요' : '평면에서 두 점을 누르거나 끄세요';
+}
+$('noteText').oninput = () => { if (!noteOn) return; noteOn.obj.text = $('noteText').value; save(); render(); };
+$('noteText').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('noteOk').click(); } };
+$('noteOk').onclick = () => { $('noteText').blur(); closeNote(); renderPins(); renderDims(); };   // 도구는 켜 둔 채 — 다음 자리를 누르면 된다
+$('noteEnd').onclick = () => { $('noteText').blur(); closeNote(); if (tool === 'pin' || tool === 'dim') setTool(tool); renderPins(); renderDims(); };
 function drawPins() {
   if (mode !== '2d' || !$('pinShow').checked) return;
   const r = Math.max(110, Math.min(260, view.w * 0.016));
@@ -930,10 +981,43 @@ function drawPins() {
     const c = (PINK[q.kind] || PINK.memo)[1], g = el('g', { 'data-pin': q.id, style:'cursor:grab' });
     g.appendChild(el('circle', { cx:q.x, cy:q.y, r, fill:c, stroke: q.id === selPin ? '#111827' : '#fff', 'stroke-width':r * 0.18 }));
     g.appendChild(el('text', { x:q.x, y:q.y + r * 0.38, 'text-anchor':'middle', 'font-size':r * 1.1, 'font-weight':700, fill:'#fff', 'pointer-events':'none' }, i + 1));
-    if (q.text) g.appendChild(el('text', { x:q.x + r * 1.3, y:q.y + r * 0.38, 'font-size':r * 0.95, 'font-weight':700, fill:c, stroke:'#fff', 'stroke-width':r * 0.25, 'paint-order':'stroke', 'pointer-events':'none' }, q.text.length > 14 ? q.text.slice(0, 14) + '…' : q.text));
+    if (q.text) g.appendChild(el('text', { x:q.x + r * 1.3, y:q.y + r * 0.38, 'font-size':r * 0.95, 'font-weight':700, fill:c, stroke:'#fff', 'stroke-width':r * 0.25, 'paint-order':'stroke', 'pointer-events':'none' }, q.text.length > 40 ? q.text.slice(0, 40) + '…' : q.text));
     svg.appendChild(g);
   });
 }
+function dimLen(d) { return Math.round(Math.hypot(d.x2 - d.x1, d.y2 - d.y1)); }   // 줄자 도구와 같은 단위 (평면 배율 반영)
+function drawDims() {
+  if (mode !== '2d' || !$('dimShow').checked) return;
+  state.dims.forEach((d, i) => dimLine(d.x1, d.y1, d.x2, d.y2, `${i + 1}) ${d.text || dimLen(d) + ' (평면)'}`, noteOn && noteOn.obj === d ? '#111827' : '#be185d'));
+  if (tool === 'dim' && meas) { const a = meas.a, b = meas.b || meas.a; dimLine(a.x, a.y, b.x, b.y, meas.b ? Math.round(Math.hypot(b.x - a.x, b.y - a.y)) + ' mm' : '', '#be185d'); }
+}
+function renderDims() {
+  const box = $('dimList'); box.textContent = '';
+  state.dims.forEach((d, i) => {
+    const row = document.createElement('div'); row.className = 'pinRow';
+    const b = document.createElement('b'); b.textContent = i + 1; b.style.background = '#be185d';
+    const t = document.createElement('input'); t.type = 'text'; t.value = d.text || ''; t.placeholder = `잰 길이 (평면상 ${dimLen(d)} mm)`;
+    t.oninput = () => { d.text = t.value; save(); render(); };
+    const x = document.createElement('button'); x.className = 'danger'; x.textContent = '×'; x.title = '치수선 지우기';
+    x.onclick = () => { state.dims = state.dims.filter(o => o !== d); if (noteOn && noteOn.obj === d) closeNote(); save(); renderDims(); render(); };
+    row.append(b, t, x); box.appendChild(row);
+  });
+  $('dimNone').classList.toggle('hide', state.dims.length > 0);
+}
+function renderMy() {
+  const box = $('myList'); box.textContent = '';
+  state.myMeas.forEach(m => {
+    const row = document.createElement('div'); row.className = 'myRow';
+    const n = document.createElement('input'); n.type = 'text'; n.value = m.name || ''; n.placeholder = '어디 (예: 거실 창~벽)';
+    const v = document.createElement('input'); v.type = 'number'; v.step = 1; v.value = isFinite(m.v) && m.v !== '' ? m.v : ''; v.placeholder = 'mm';
+    n.oninput = () => { m.name = n.value; save(); };
+    v.oninput = () => { m.v = v.value === '' ? '' : +v.value; save(); };
+    const x = document.createElement('button'); x.className = 'danger'; x.textContent = '×'; x.title = '지우기';
+    x.onclick = () => { state.myMeas = state.myMeas.filter(o => o !== m); save(); renderMy(); };
+    row.append(n, v, x); box.appendChild(row);
+  });
+}
+$('myAdd').onclick = () => { state.myMeas.push({ id:newId(), name:'', v:'' }); save(); renderMy(); const ins = $('myList').querySelectorAll('input[type=text]'); if (ins.length) ins[ins.length - 1].focus(); };
 function renderPins() {
   const box = $('pinList'); box.textContent = '';
   state.pins.forEach((q, i) => {
@@ -947,7 +1031,7 @@ function renderPins() {
     t.oninput = () => { q.text = t.value; save(); render(); };
     t.onfocus = () => { if (selPin !== q.id) { selPin = q.id; render(); } };
     const x = document.createElement('button'); x.className = 'danger'; x.textContent = '×'; x.title = '핀 지우기';
-    x.onclick = () => { state.pins = state.pins.filter(o => o !== q); save(); renderPins(); render(); };
+    x.onclick = () => { state.pins = state.pins.filter(o => o !== q); if (noteOn && noteOn.obj === q) closeNote(); save(); renderPins(); render(); };
     row.append(b, s, t, x); box.appendChild(row);
   });
   $('pinNone').classList.toggle('hide', state.pins.length > 0);
@@ -1066,15 +1150,13 @@ svg.addEventListener('pointerdown', e => {
   }
   if (ptrs.size > 2) return;
   const p = pt(e.clientX, e.clientY);
-  if (tool === 'pin') {
-    const pin = { id:newId(), x:Math.round(p.x), y:Math.round(p.y), kind:'memo', text:'' };
-    state.pins.push(pin); selPin = pin.id; tool = null; gest = { type:'none' };
-    $('pinAdd').classList.remove('on'); $('hint').textContent = HINTS[mode];
-    save(); renderPins(); render();
-    setTimeout(() => { const inp = $('pinList').querySelector('input[data-pin="' + pin.id + '"]'); if (inp) inp.focus(); }, 60);
+  if (tool === 'pin') {   // 핀 도구는 「끝내기」까지 켜 둔다: 살짝 누르면 새 핀, 핀을 끌면 옮기기, 빈 곳을 끌면 화면 이동
+    const gp = e.target.closest('g[data-pin]'), hit = gp && state.pins.find(q => q.id === gp.dataset.pin);
+    gest = { type:'pinTap', p, hit, sx:e.clientX, sy:e.clientY, vx:view.x, vy:view.y };
+    if (hit) { selPin = hit.id; render(); }
     return;
   }
-  if (tool === 'measure') {
+  if (tool === 'measure' || tool === 'dim') {
     const q = snapPt(p);
     if (!meas || meas.b) meas = { a:q, b:null, drag:true, sx:e.clientX, sy:e.clientY }; else { meas.b = q; meas.drag = false; }
     gest = { type:'meas' }; render(); return;
@@ -1100,6 +1182,10 @@ svg.addEventListener('pointermove', e => {
     view.y = gest.cy - (q.y - rc.top) / rc.height * (view.w * f.h / f.w);
     applyView(); return;
   }
+  if (gest && gest.type === 'pinTap' && Math.abs(e.clientX - gest.sx) + Math.abs(e.clientY - gest.sy) > 6) {
+    if (gest.hit) { dragPin = { p:gest.hit, dx:gest.p.x - gest.hit.x, dy:gest.p.y - gest.hit.y }; gest = { type:'none' }; }
+    else gest = { type:'pan', sx:gest.sx, sy:gest.sy, vx:gest.vx, vy:gest.vy, moved:true };
+  }
   if (gest && gest.type === 'pan') {
     const dx = e.clientX - gest.sx, dy = e.clientY - gest.sy;
     if (Math.abs(dx) + Math.abs(dy) > 6) gest.moved = true;
@@ -1121,7 +1207,15 @@ svg.addEventListener('pointermove', e => {
   ptrs.delete(e.pointerId);
   if (drag) { drag = null; save(); render(); }
   if (meas) meas.drag = false;
+  if (tool === 'dim' && meas && meas.b && (meas.b.x !== meas.a.x || meas.b.y !== meas.a.y)) {   // 치수선 하나 완성 → 저장하고 잰 값 적기
+    const d = { id:newId(), x1:meas.a.x, y1:meas.a.y, x2:meas.b.x, y2:meas.b.y, text:'' };
+    state.dims.push(d); meas = null; save(); renderDims(); render(); openNote('dim', d);
+  }
   if (dragPin) { dragPin = null; save(); }
+  if (gest && gest.type === 'pinTap' && t === 'pointerup' && tool === 'pin') {
+    const q = gest.p, pin = { id:newId(), x:Math.round(q.x), y:Math.round(q.y), kind:'memo', text:'' };
+    state.pins.push(pin); selPin = pin.id; save(); renderPins(); render(); openNote('pin', pin);
+  }
   if (gest && gest.type === 'pan' && !gest.moved && t === 'pointerup') { selId = null; selPin = null; render(); }
   if (ptrs.size === 0 || (gest && gest.type !== 'pinch')) gest = null;
 }));
@@ -1133,6 +1227,8 @@ $('zFit').onclick = () => { view = null; applyView(); render(); };
 $('zMeas').onclick = () => setTool('measure');
 $('pinAdd').onclick = () => { if (mode !== '2d') setMode('2d'); setTool('pin'); if (window.innerWidth <= 860) $('stageCol').scrollIntoView({ behavior:'smooth', block:'start' }); };
 $('pinShow').onchange = () => render();
+$('dimShow').onchange = () => render();
+$('dimAdd').onclick = () => { if (mode !== '2d') setMode('2d'); setTool('dim'); if (window.innerWidth <= 860) $('stageCol').scrollIntoView({ behavior:'smooth', block:'start' }); };
 
 /* ---------- 가구 목록 ---------- */
 function chip(box, label, sub, title, fn) {
@@ -1206,12 +1302,13 @@ function flipAll() {
   const W = PW();
   state.plans.forEach(p => p.items.forEach(it => { it.x = W - it.x - ew(it); if (it.rot & 1) it.rot ^= 2; clamp(it); }));   // 왼쪽을 보던 가구는 오른쪽을 보게 (90° ↔ 270°)
   state.pins.forEach(q => { q.x = W - q.x; });
+  state.dims.forEach(d => { d.x1 = W - d.x1; d.x2 = W - d.x2; });
   mirrorPlan(); applyMeas(); state.flip = !!PLAN.flipped;
   cam.tx = W - cam.tx; cam.px = W - cam.px; cam.yaw = -cam.yaw; cam.wyaw = -cam.wyaw;
   view = null; meas = null; aiUndoStack = []; aiUndoBtn(); save(); renderFlip(); render(); touch3d();   // 반전하면 되돌리기 기록은 좌표가 안 맞아 비운다
 }
 $('flipBtn').onclick = flipAll;
-$('exp').onclick = () => { $('ioBox').classList.remove('hide'); $('io').value = JSON.stringify({ plan: PLAN.id, flip: !!state.flip, k: K(), ceil: state.ceil, meas: state.meas, look: state.look, opts: state.opts, plans: state.plans, pi: state.pi, pins: state.pins, mine: state.mine, hideSell: !!state.hideSell }); $('io').select(); };
+$('exp').onclick = () => { $('ioBox').classList.remove('hide'); $('io').value = JSON.stringify({ plan: PLAN.id, flip: !!state.flip, k: K(), ceil: state.ceil, meas: state.meas, look: state.look, opts: state.opts, plans: state.plans, pi: state.pi, pins: state.pins, dims: state.dims, myMeas: state.myMeas, mine: state.mine, hideSell: !!state.hideSell }); $('io').select(); };
 $('imp').onclick = () => { $('ioBox').classList.remove('hide'); $('io').value = ''; $('io').placeholder = '받은 내용을 여기에 붙여 넣으세요'; $('io').focus(); };
 $('ioClose').onclick = () => $('ioBox').classList.add('hide');
 $('ioCopy').onclick = () => { $('io').select(); try { navigator.clipboard.writeText($('io').value); } catch (e) { document.execCommand('copy'); } };
@@ -1226,6 +1323,8 @@ $('ioLoad').onclick = () => {
       state.pi = Math.max(0, Math.min(state.plans.length - 1, d.pi | 0)); state.items = state.plans[state.pi].items;
     } else setItems(cleanList(d.items));
     if (Array.isArray(d.pins)) state.pins = d.pins.filter(q => q && isFinite(q.x) && isFinite(q.y)).map(q => ({ id:String(q.id || newId()), x:+q.x, y:+q.y, kind:PINK[q.kind] ? q.kind : 'memo', text:String(q.text || '') }));
+    if (Array.isArray(d.dims)) state.dims = d.dims.filter(q => q && [q.x1, q.y1, q.x2, q.y2].every(isFinite)).map(q => ({ id:String(q.id || newId()), x1:+q.x1, y1:+q.y1, x2:+q.x2, y2:+q.y2, text:String(q.text || '') }));
+    if (Array.isArray(d.myMeas)) state.myMeas = d.myMeas.filter(q => q && typeof q === 'object').map(q => ({ id:String(q.id || newId()), name:String(q.name || ''), v: isFinite(q.v) && q.v !== '' && q.v !== null ? +q.v : '' }));
     state.hideSell = !!d.hideSell;
     if (Array.isArray(d.mine)) state.mine = d.mine.filter(i => i && i.w > 0 && i.h > 0).map(i => { const c = clean(i); return { name:c.name, w:c.w, h:c.h, z:c.z, kind:c.kind, color:c.color }; });
     PLAN.options.forEach(o => { if (d.opts && o.choices.some(c => c[0] === d.opts[o.id])) state.opts[o.id] = d.opts[o.id]; });
@@ -1236,7 +1335,7 @@ $('ioLoad').onclick = () => {
     state.flip = !!d.flip; if (state.flip !== !!PLAN.flipped) mirrorPlan();   // 불러온 가구 좌표는 그 평면 방향 기준
     const pv = d.plan === PLAN.id ? 0 : d.plan === 'hw60-5' ? 2 : 1; if (pv) shiftOldZones(state.plans, state.flip, K(), pv);   // 예전 평면에서 내보낸 글자면 냉장고 두 칸 가구를 새 자리로
     applyMeas(); renderMeas(); fillLook(); renderFlip();
-    selId = null; selPin = null; view = null; aiUndoStack = []; aiUndoBtn(); save(); renderMine(); renderPins(); render(); $('ioBox').classList.add('hide');
+    selId = null; selPin = null; view = null; aiUndoStack = []; aiUndoBtn(); closeNote(); save(); renderMine(); renderPins(); renderDims(); renderMy(); render(); $('ioBox').classList.add('hide');
   } catch (e) { note('내용을 읽을 수 없어요. 내보내기로 만든 글자를 그대로 붙여 넣었는지 확인해 주세요.'); }
 };
 $('clr').onclick = () => ask(`'${state.plans[state.pi].name}'에 놓아 둔 가구를 전부 지울까요?`, () => { setItems([]); selId = null; save(); render(); });
@@ -1780,7 +1879,7 @@ const HINTS = {
 };
 function setMode(mo) {
   if (mo !== '2d' && !glInit()) { note('이 기기(브라우저)에서는 3D를 켤 수 없어요. 평면(2D)은 그대로 쓸 수 있어요.'); mo = '2d'; }
-  mode = mo; tool = null; meas = null; $('zMeas').classList.remove('on'); $('pinAdd').classList.remove('on');
+  mode = mo; tool = null; meas = null; closeNote(); $('zMeas').classList.remove('on'); $('pinAdd').classList.remove('on'); $('dimAdd').classList.remove('on');
   const k = K();
   if (!cam.init) { cam.init = true; cam.tx = PW() / 2; cam.tz = PH() / 2 + 400; cam.px = livingCX() * k; cam.pz = 5000 * k; }
   if (!okPos(cam.px, cam.pz)) { cam.px = livingCX() * k; cam.pz = 5000 * k; }
@@ -2461,6 +2560,7 @@ applyMeas();
 renderFlip();
 renderMine();
 renderPins();
+renderDims(); renderMy();
 renderMeas();
 render();
 setMode('2d');
