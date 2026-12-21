@@ -473,6 +473,7 @@ const PLAN = {
     { k:'out', x:5060,  y:0,    z:1300, f:'S', t:'콘센트 2구 + 스위치 (주방 창 왼쪽 벽)' },
     { k:'sw',  x:7660,  y:1910, z:1200, f:'W', t:'스위치 (주방, 유리문 옆)' },
     { k:'out', x:7660,  y:2140, z:1170, f:'W', t:'콘센트 2구 (주방, 아일랜드 위 벽)' },
+    { k:'out', x:4060,  y:1795, z:400,  f:'E', t:'콘센트 (냉장고 자리 안 — 사진에서 칸막이에 가려 위치·높이는 김치냉장고 칸과 같게 어림)', id:'fridge', c:'#f3f3f0' },
     { k:'out', x:4060,  y:2970, z:400,  f:'E', t:'콘센트 2구 (김치냉장고 자리 안)', id:'kimchi', c:'#f3f3f0' },
     { k:'sw',  x:3580,  y:4840, z:1200, f:'W', t:'스위치 (침실1 문 옆)' },
     { k:'out', x:3580,  y:5100, z:300,  f:'W', t:'콘센트 (침실1)' },
@@ -714,6 +715,7 @@ function applyMeas() {   // 잰 값을 평면 데이터에 반영 (창 높이, �
   KCORNER[2] = z[0].w; KCORNER[0] = fx(4060, KCORNER[2]);   // 모서리 채운 벽은 냉장고장 앞면과 같은 줄
   const sk = PLAN.fixtures.find(f => f.name === '싱크대'); sk.w = 3540 - z[0].w; sk.x = fx(4060 + z[0].w, sk.w);   // 오른쪽 끝(7600)과 동쪽 벽 사이 약 60 틈
   const ko = PLAN.marks.find(m => m.id === 'kimchi'); ko.y = Math.round(z[1].y + z[1].h * 0.57);   // 김치냉장고 자리 안 콘센트 (사진: 칸 가운데보다 조금 아래)
+  const fo = PLAN.marks.find(m => m.id === 'fridge'); fo.y = Math.round(z[0].y + z[0].h * 0.57);   // 냉장고 자리 안 콘센트 (사용자 확인, 자리는 김치냉장고 칸과 같게 어림)
   const is = PLAN.fixtures.find(f => f.name === '아일랜드');
   is.w = mv('isL'); is.h = mv('isW'); is.x = fx(7660 - is.w, is.w); is.y = 870 + mv('isG');
 }
