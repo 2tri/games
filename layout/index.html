@@ -405,7 +405,7 @@ const PLAN = {
   ],
   // 붙박이로 들어가는 것 (끌 수 없음). z = 높이(없으면 천장까지), upper = 상부장 구간
   fixtures: [
-    { name:'싱크대',   x:4820,  y:0,    w:2840, h:870,  z:870, upper:[[4870,6800]], hood:[6820,7420] },   // 사진: 왼쪽 끝은 채운 벽, 상부장은 그 벽에서 조금 떨어져 창 위로, 오른쪽 끝은 후드
+    { name:'싱크대',   x:4820,  y:0,    w:2840, h:870,  z:870, upper:[[4870,6800]], hood:[6820,7420], basin:[5400,6250], cook:[6830,7410] },   // basin 개수대(창 아래), cook 가스레인지(후드 아래) — 사진으로 어림   // 사진: 왼쪽 끝은 채운 벽, 상부장은 그 벽에서 조금 떨어져 창 위로, 오른쪽 끝은 후드
     { name:'냉장고장 옆판', x:4060, y:870,  w:760, h:230 },   // 냉장고 두 칸의 위·아래 옆판 (applyMeas 가 자리 크기에 맞춘다)
     { name:'냉장고장 옆판', x:4060, y:3440, w:760, h:235 },
     { name:'냉장고장 칸막이', x:4060, y:2320, w:760, h:30 },   // 냉장고 칸과 김치냉장고 칸 사이 격벽 (applyMeas 가 맞춘다)
@@ -651,7 +651,7 @@ function mirrorPlan() {
   PLAN.rooms.forEach(r => { r.x = W - r.x - r.w; });
   PLAN.solids.forEach(fr); PLAN.openings.forEach(o => fr(o.r)); PLAN.windows.forEach(o => fr(o.r));
   PLAN.gates.forEach(o => { o.p[0] = W - o.p[0]; o.p[2] = W - o.p[2]; });
-  PLAN.fixtures.forEach(f => { f.x = W - f.x - f.w; if (f.upper) f.upper = f.upper.map(u => [W - u[1], W - u[0]]); if (f.hood) f.hood = [W - f.hood[1], W - f.hood[0]]; });
+  PLAN.fixtures.forEach(f => { f.x = W - f.x - f.w; if (f.upper) f.upper = f.upper.map(u => [W - u[1], W - u[0]]); ['hood', 'basin', 'cook'].forEach(n => { if (f[n]) f[n] = [W - f[n][1], W - f[n][0]]; }); });
   PLAN.zones.forEach(f => { f.x = W - f.x - f.w; });
   PLAN.flipped = !PLAN.flipped;
 }
@@ -813,6 +813,8 @@ function render() {
   };
   PLAN.fixtures.filter(f => on(f.when)).forEach(f => {
     P2.appendChild(el('rect', { x:f.x, y:f.y, width:f.w, height:f.h, fill:'#d3ccc0', stroke:'#8a8378', 'stroke-width':20 }));
+    if (f.basin) P2.appendChild(el('rect', { x:f.basin[0], y:f.y + 170, width:f.basin[1] - f.basin[0], height:470, rx:60, fill:'#e5e7eb', stroke:'#8a8378', 'stroke-width':12 }));   // 개수대
+    if (f.cook) { const cw = (f.cook[1] - f.cook[0]) / 3; [0, 1, 2].forEach(i => P2.appendChild(el('circle', { cx:f.cook[0] + cw * (i + 0.5), cy:f.y + (i === 1 ? 300 : 480), r:85, fill:'none', stroke:'#5b5348', 'stroke-width':14 }))); }   // 가스레인지 화구
     boxLabel(f, '#5b5348');
   });
   PLAN.zones.forEach(f => {
@@ -1568,6 +1570,12 @@ function buildScene() {
     if (f.upper && !low) f.upper.forEach(u => pb(u[0], f.y, 1500, u[1], f.y + 350, Math.min(2250, H), FIX));
     if (f.hood && !low) { const [h0, h1] = f.hood, hc = (h0 + h1) / 2;   // 후드(가스레인지 위): 아래 넓은 판(검은 유리) + 천장까지 올라가는 스테인리스 기둥
       pb(h0, f.y, 1500, h1, f.y + 480, 1540, hex('#2e3238')); pb(hc - 160, f.y, 1540, hc + 160, f.y + 300, H, hex('#b9bdc1')); }
+    if (f.basin && !low) { const [b0, b1] = f.basin, T = f.z + 25, fp = b0 + (b1 - b0) * 0.42, ST = hex('#b4b8bb');   // 개수대(스테인리스, 안쪽은 어둡게) + 수전
+      pb(b0, f.y + 170, T, b1, f.y + 640, T + 3, hex('#c9ccce')); pb(b0 + 30, f.y + 200, T + 3, b1 - 30, f.y + 610, T + 4, hex('#8f9498'));
+      pb(fp - 25, f.y + 70, T, fp + 25, f.y + 120, T + 380, ST); pb(fp - 15, f.y + 70, T + 340, fp + 15, f.y + 330, T + 370, ST); }
+    if (f.cook && !low) { const [c0, c1] = f.cook, T = f.z + 25, cw = (c1 - c0) / 3;   // 가스레인지(3구): 검은 상판 + 화구 받침
+      pb(c0, f.y + 150, T, c1, f.y + 660, T + 8, hex('#25282d'));
+      [0, 1, 2].forEach(i => { const cx = c0 + cw * (i + 0.5), cy = f.y + (i === 1 ? 300 : 480); pb(cx - 85, cy - 85, T + 8, cx + 85, cy + 85, T + 22, hex('#4a4e55')); }); }
   });
   if (!low) PLAN.zones.forEach(f => { if (f.cap && f.cap < H) pb(f.x, f.y, f.cap, f.x + f.w, f.y + f.h, H, FIX); });
   // 가구 (+ 바닥 그림자)
