@@ -439,7 +439,7 @@ const PLAN = {
     { r:[7660,330,180,1370],   door:true, glass:true },     // 다용도실 문: 유리 미닫이 두 짝, 가스레인지 옆(싱크대 끝 뒤)부터 아일랜드 앞까지 (사전점검 사진으로 어림)
     { r:[8920,260,110,750],    door:true },                 // 실외기실 문
     { r:[10785,2490,160,750],  door:true },                 // 욕실1 문
-    { r:[1890,6975,1500,205],  door:true },                 // 발코니 문
+    { r:[1890,6975,1500,205],  door:true, glass:true, tall:true, hand:'W' }, // 발코니 문: 유리 미닫이 두 짝, 천장 가까이까지 (사진으로 어림). 손잡이는 안방에서 볼 때 오른쪽 끝에만 (사용자)
     { r:[1760,7490,120,900],   door:true },                 // 피난구실 문
     { r:[12880,3790,120,1100], door:true, entrance:true },  // 현관문
     { r:[1180,2700,120,800],   door:true, when:{o8:'y'} },  // 드레스룸 입구 (안내 그림 기준, 대략)
@@ -567,6 +567,10 @@ const MYHOME = [
     src:'린클 그래비티 미생물 음식물처리기 1.5kg RC-GT500 — 렌트리 판매 페이지 실제 사이즈 315×348×522mm(가로×세로×높이). 색은 베이지·실버·그린 중 베이지로 둠(집에 있는 색 미확인). 모양은 대략(위 뚜껑)' },
   { name:'키친랙 (하우스하우스 400)', w:400, d:230, z:800, kind:'shelf', lift:900, on:'아일랜드', color:'#c9cbcd', model:'haus400',
     src:'하우스하우스 키친랙 400 — 공식몰 사이즈 그림: 가로 40×깊이 23×높이 80cm(오차 0.5cm 내외), 스테인리스 판 0.8mm, 약 8kg. 안쪽 칸(가로×높이) 위에서부터 36×12 · 36×14 · 36×25(접시꽂이, 파이프 간격 3.5~5.5cm) · 36×15. 벽에 달아 쓰지 않음(사용자) — 목록에서 누르면 아일랜드 상판(바닥에서 900) 위 가운데에 놓임. 높이는 아래 막대 ↑↓로 자유롭게: 벽에 붙여 띄우면 벽걸이처럼, 「위에 올리기」로 아일랜드·조리대 위에 올리면 올려 쓰는 모습. 와인잔 걸이(옵션)는 몸통 아래에 매달려서 3D에는 앞 아래 고리 자리만 그림' },
+  { name:'커피머신 (브레빌)', w:334, d:316, z:405, kind:'appl', chk:true, color:'#b9bcbf', model:'barista', in:'홈카페 수납장',
+    src:'브레빌 바리스타 익스프레스 BES870으로 봄 — 사용자: 약 110만원, 우유 거품(스팀) 가능. 국내 공식가가 바리스타 익스프레스 120만원 · 바리스타 프로 140만원이라 가장 가까운 모델로 추정(불확실함). 공식 한국 페이지 크기 「40.5 x 33.4 x 31.6 cm」를 높이·가로·깊이로 읽음(세로로 긴 기계). 목록에서 누르면 홈카페 수납장 가운데 오픈 칸(작업대 위)에 놓임' },
+  { name:'턴테이블 (오디오테크니카)', w:360, d:373, z:98, kind:'appl', chk:true, color:'#26272a', model:'lp60x', on:'거실 수납장',
+    src:'오디오테크니카 AT-LP60X로 봄(가장 많이 팔리는 입문 모델 — 실제 모델 미확인, 불확실함). 공식 제원 가로 359.5 × 높이 97.5 × 깊이 373.3mm, 2.6kg. 목록에서 누르면 TV 옆 거실 수납장(유리장) 위 가운데에 놓임' },
   { name:'거실 수납장 (유리장)', w:800, d:400, z:750, kind:'shelf', color:'#5b3b29', model:'seto',
     src:'세토 스퀘어 유리장 — 원목 3단, 직접 잰 값. 공식 판매 페이지: 색 월넛 브라운, 재질 민디 무늬목·MDF·유리, 간살 미닫이문 + 유리 미닫이문' },
   { name:'컴퓨터 의자', w:650, d:510, z:1100, kind:'chair', color:'#e3e4e2', model:'t50',
@@ -766,7 +770,7 @@ function applyMeas() {   // 잰 값을 평면 데이터에 반영 (창 높이, �
 function mirrorPlan() {
   const W = PLAN.w, fr = r => { r[0] = W - r[0] - r[2]; };
   PLAN.rooms.forEach(r => { r.x = W - r.x - r.w; });
-  PLAN.solids.forEach(fr); PLAN.openings.forEach(o => fr(o.r)); PLAN.windows.forEach(o => fr(o.r));
+  PLAN.solids.forEach(fr); PLAN.openings.forEach(o => { fr(o.r); if (o.hand) o.hand = o.hand === 'W' ? 'E' : o.hand === 'E' ? 'W' : o.hand; }); PLAN.windows.forEach(o => fr(o.r));
   PLAN.gates.forEach(o => { o.p[0] = W - o.p[0]; o.p[2] = W - o.p[2]; });
   PLAN.fixtures.forEach(f => { f.x = W - f.x - f.w; if (f.upper) f.upper = f.upper.map(u => [W - u[1], W - u[0]]); ['hood', 'basin', 'cook'].forEach(n => { if (f[n]) f[n] = [W - f[n][1], W - f[n][0]]; }); if (f.fronts) f.fronts = f.fronts.map(q => [W - q[1], W - q[0], q[2]]); });
   PLAN.zones.forEach(f => { f.x = W - f.x - f.w; });
@@ -779,7 +783,14 @@ function activeRooms() { return PLAN.rooms.filter(r => on(r.when)); }
 function fixtures() { const k = K(); return PLAN.fixtures.filter(f => on(f.when)).map(f => ({ name:f.name, x:f.x * k, y:f.y * k, w:f.w * k, h:f.h * k, z:f.z, rot:0 })); }
 /* 높이가 겹칠 때만 부딪힌 것으로 본다 (벽걸이 TV 아래 낮은 수납장은 괜찮음). z 가 없으면 천장까지 */
 function vOver(a, b) { const a0 = a.lift > 0 ? +a.lift : 0, b0 = b.lift > 0 ? +b.lift : 0, a1 = a0 + (a.z > 0 ? +a.z : 9999), b1 = b0 + (b.z > 0 ? +b.z : 9999); return a0 < b1 - 5 && b0 < a1 - 5; }
-function hitsOther(it) { return vis().some(o => o !== it && o.kind !== 'mat' && it.kind !== 'mat' && vOver(it, o) && overlaps(it, o)) || fixtures().some(f => vOver(it, f) && overlaps(it, f)); }
+function hitsOther(it) { return vis().some(o => o !== it && o.kind !== 'mat' && it.kind !== 'mat' && vOver(it, o) && overlaps(it, o) && !inNiche(it, o) && !inNiche(o, it)) || fixtures().some(f => vOver(it, f) && overlaps(it, f)); }
+/* 가구 안 칸(홈카페 오픈 칸 같은 곳): 모양(MODELS)에 niche 가 있으면 [u0, v0, z0, u1, v1, z1] (가구 안쪽 좌표). 그 안에 쏙 들어간 가구는 겹친 것으로 보지 않는다 */
+function nichesOf(o) { const md = o.model && MODELS[o.model]; return md && md.kind === o.kind && md.niche ? md.niche(o.w, o.h, o.z) : []; }
+function nicheFor(it, o) {   // it 의 바닥 자리가 o 의 안 칸 바닥 자리 안에 들어가면 그 칸 (높이는 보지 않음)
+  const rs = rectsOf(it);
+  return nichesOf(o).find(n => { const b = toWorld(o, n); return rs.every(r => r.x >= b.x0 - 2 && r.y >= b.y0 - 2 && r.x + r.w <= b.x1 + 2 && r.y + r.h <= b.y1 + 2); }) || null;
+}
+function inNiche(it, o) { const n = nicheFor(it, o); if (!n) return false; const l = (+it.lift || 0) - (+o.lift || 0); return l >= n[2] - 2 && l + (+it.z || 0) <= n[5] + 2; }
 function blocked(it) { return hitsOther(it) || hitsWall(it); }
 function normOpts() {
   PLAN.options.forEach(o => {
@@ -1381,7 +1392,7 @@ function chip(box, label, sub, title, fn) {
 PALETTE.forEach(([n, w, h, z, kind, c]) => chip($('palette'), n, '', `${w}×${h}×${z} mm`, () => addItem(n, w, h, z, kind, c)));
 function renderMine() {
   const box = $('mine'); box.textContent = '';
-  MYHOME.forEach(q => chip(box, q.name, `${q.w}×${q.d}×${q.z}${q.chk ? ' ※' : ''}`, q.src || '', () => { const it = addItem(q.name, q.w, q.d, q.z, q.kind, q.color, q); if (q.on) putOnFixture(it, q.on); }));
+  MYHOME.forEach(q => chip(box, q.name, `${q.w}×${q.d}×${q.z}${q.chk ? ' ※' : ''}`, q.src || '', () => { const it = addItem(q.name, q.w, q.d, q.z, q.kind, q.color, q); if (q.on || q.in) putOnTarget(it, q); }));
   $('mineChk').classList.toggle('hide', !MYHOME.some(q => q.chk));
   state.mine.forEach((q, idx) => {
     chip(box, q.name, `${q.w}×${q.h}×${q.z}`, '직접 넣은 크기', () => addItem(q.name, q.w, q.h, q.z, q.kind, q.color));
@@ -1478,21 +1489,28 @@ function supportTop(it) {
   fixtures().forEach(f => { if (f.z > 0 && f.z < lim && overlaps(it, f)) S.push({ b:0, t:f.z, name:f.name }); });
   vis().forEach(o => {
     if (o === it || o.kind === 'mat' || o.kind === 'tv' || !overlaps(it, o)) return;
-    const b = +o.lift || 0, t = b + (+o.z || 0); if (t < lim) S.push({ b, t, name:o.name });
+    const b = +o.lift || 0, t = b + (+o.z || 0), n = nicheFor(it, o);
+    if (n) { S.push({ b, t:b + n[2], name:o.name + ' 안 칸' }); if (b + n[5] < lim) S.push({ b:b + n[5], t, name:o.name }); return; }   // 안 칸: 칸 바닥까지와 칸 위쪽을 따로
+    if (t < lim) S.push({ b, t, name:o.name });
   });
-  let lift = +it.lift || 0, top = 0, name = '';
-  for (let n = 0; n < 12; n++) {
-    top = 0; name = '';
-    S.forEach(q => { if ((q.t <= lift + 5 || (q.b < lift + z - 5 && lift < q.t - 5)) && q.t > top) { top = q.t; name = q.name; } });
-    if (top === lift) break; lift = top;
+  let top = 0, name = '';   // 먼저 지금 높이 아래에서 가장 높은 받침으로 떨어뜨리고
+  S.forEach(q => { if (q.t <= (+it.lift || 0) + 5 && q.t > top) { top = q.t; name = q.name; } });
+  for (let n = 0; n < 12; n++) {   // 그 높이에서 받침과 부딪히면 부딪힌 것 위로 밀어 올린다
+    let up = top, un = name;
+    S.forEach(q => { if (q.b < top + z - 5 && top < q.t - 5 && q.t > up) { up = q.t; un = q.name; } });
+    if (up === top) break; top = up; name = un;
   }
-  return { top, name };
+  return { top: Math.round(top), name };
 }
-function putOnFixture(it, fname) {   // 정해 둔 붙박이(예: 아일랜드) 위 가운데에 올린다. 그 붙박이가 지금 평면에 없으면 바닥 높이로
-  const f = fixtures().find(q => q.name === fname);
-  if (f) { it.x = Math.round(f.x + (f.w - ew(it)) / 2); it.y = Math.round(f.y + (f.h - eh(it)) / 2); it.lift = f.z; clamp(it); }
+function hostItem(prefix, it) { return vis().find(o => o !== it && o.name.startsWith(prefix)); }
+function putOnTarget(it, q) {   // 정해 둔 곳에 놓기: on = 붙박이(예: 아일랜드)나 가구(예: 거실 수납장) 윗면 가운데, in = 가구 안 칸(예: 홈카페 오픈 칸). 못 찾으면 그 자리 높이
+  const f = q.on && fixtures().find(x => x.name === q.on), host = !f && (q.on || q.in) && hostItem(q.on || q.in, it), n = host && q.in && nichesOf(host)[0];
+  if (f) { it.x = Math.round(f.x + (f.w - ew(it)) / 2); it.y = Math.round(f.y + (f.h - eh(it)) / 2); it.lift = f.z; }
+  else if (n) { it.rot = host.rot; const cu = (n[0] + n[3]) / 2, cv = (n[1] + n[4]) / 2, b = toWorld(host, [cu - it.w / 2, cv - it.h / 2, 0, cu + it.w / 2, cv + it.h / 2, 0]);
+    it.x = Math.round(b.x0); it.y = Math.round(b.y0); it.lift = Math.round((+host.lift || 0) + n[2]); }
+  else if (host) { it.rot = host.rot; it.x = Math.round(host.x + (ew(host) - ew(it)) / 2); it.y = Math.round(host.y + (eh(host) - eh(it)) / 2); it.lift = Math.round((+host.lift || 0) + (+host.z || 0)); }
   else it.lift = supportTop(it).top;
-  save(); render(); touch3d();
+  clamp(it); save(); render(); touch3d();
 }
 $('sbOn').onclick = () => {
   const it = cur(); if (!it) return;
@@ -1678,6 +1696,32 @@ const MODELS = {
     [60, 110, 160, 210, 260, 320].forEach(u => mdDisc(add, u * sx, d - 40, 6, H(214), H(474), lt, 1, 3));            // 세로 파이프(오른쪽으로 갈수록 간격이 넓어짐)
     [0.21, 0.51, 0.81].forEach(a => add(w * a - 5, d, 3, w * a + 5, d + 1, F - 3, dk));                               // 앞 아래 고리 자리(와인잔 걸이 옵션)
   } },
+  // 브레빌 바리스타 익스프레스(공식 사진 기준 대략): 스테인리스 몸통, 위 왼쪽 원두 통(반투명 갈색), 앞판 가운데 압력계,
+  // 왼쪽 분쇄 받침, 가운데~오른쪽 그룹헤드와 포터필터(검은 손잡이), 오른쪽 스팀봉, 아래 물받이
+  barista: { kind:'appl', draw({ w, d, z, c, add }) { const zb = z - 95, F = d - 55, lt = mix(c, WHITE, 0.15), dk = [0.13, 0.13, 0.14], st = mix(c, WHITE, 0.3);
+    add(4, 0, 22, w - 4, F, zb, c); add(10, 10, 0, w - 10, F - 20, 22, dk);                                         // 몸통 · 받침
+    add(6, F - 60, 0, w - 6, d, 22, dk); add(10, F - 55, 22, w - 10, d - 3, 26, mix(c, BLACK, 0.35));                  // 물받이 · 거름판
+    add(6, F, zb * 0.55, w - 6, F + 6, zb - 6, lt);                                                                  // 앞판(위쪽)
+    mdRound(add, w * 0.5, zb * 0.8, 26, F + 6, F + 9, dk, 8); mdRound(add, w * 0.5, zb * 0.8, 21, F + 9, F + 10, [0.92, 0.92, 0.9], 8);   // 압력계
+    [0.24, 0.32, 0.68, 0.76].forEach(a => add(w * a - 9, F + 6, zb * 0.63, w * a + 9, F + 10, zb * 0.63 + 14, dk));   // 단추
+    add(w * 0.08, F - 10, zb * 0.36, w * 0.3, F + 22, zb * 0.42, dk);                                               // 분쇄 받침(왼쪽)
+    mdDisc(add, w * 0.58, F + 10, 34, zb * 0.42, zb * 0.55, st); mdDisc(add, w * 0.58, F + 10, 31, zb * 0.36, zb * 0.42, st);   // 그룹헤드 · 포터필터
+    add(w * 0.58 - 11, F + 10, zb * 0.37, w * 0.58 + 11, d, zb * 0.41, dk);                                          // 포터필터 손잡이
+    mdDisc(add, w - 24, F + 14, 5, zb * 0.2, zb * 0.55, st); add(w - 4, F - 60, zb * 0.62, w, F - 30, zb * 0.62 + 30, dk);   // 스팀봉 · 옆 손잡이
+    mdDisc(add, w * 0.3, d * 0.36, 72, zb, z - 14, [0.3, 0.24, 0.2], 0.55); mdDisc(add, w * 0.3, d * 0.36, 75, z - 14, z, dk);   // 원두 통 · 뚜껑
+  } },
+  // 오디오테크니카 AT-LP60X(대략): 검은 받침, 둥근 플래터와 레코드, 오른쪽 톤암, 앞 오른쪽 단추, 반투명 먼지 덮개
+  lp60x: { kind:'appl', draw({ w, d, z, c, add }) { const P = Math.min(58, z * 0.6), cu = w * 0.42, cv = d * 0.52, R = Math.min(150, cu - 2, cv - 2, d - cv - 2);
+    [[20, 20], [w - 50, 20], [20, d - 50], [w - 50, d - 50]].forEach(([u, v]) => add(u, v, 0, u + 30, v + 30, 6, INK));   // 발
+    add(0, 0, 6, w, d, P, c);                                                                                        // 받침
+    mdDisc(add, cu, cv, R, P, P + 6, mix(c, WHITE, 0.1)); mdDisc(add, cu, cv, R - 4, P + 6, P + 8, [0.05, 0.05, 0.06]);   // 플래터 · 레코드
+    mdDisc(add, cu, cv, 45, P + 8, P + 9, [0.85, 0.3, 0.2]); mdDisc(add, cu, cv, 4, P + 9, P + 14, STEEL);              // 라벨 · 가운데 축
+    mdDisc(add, w * 0.86, d * 0.22, 22, P, P + 12, mix(c, WHITE, 0.15));                                             // 톤암 받침
+    mdBar(add, w * 0.86, d * 0.22, w * 0.86, d * 0.62, 7, P + 12, P + 17, STEEL); mdBar(add, w * 0.86, d * 0.62, w * 0.74, d * 0.74, 7, P + 12, P + 17, STEEL);   // 톤암
+    add(w * 0.72, d * 0.72, P + 8, w * 0.78, d * 0.8, P + 18, INK);                                                  // 헤드셸
+    [[0.7, 0.8], [0.84, 0.94]].forEach(([a, b]) => add(w * a, d - 4, P * 0.35, w * b, d, P * 0.7, mix(c, WHITE, 0.25)));   // 앞 단추
+    if (z > P + 20) add(1, 1, P, w - 1, d - 1, z, [0.35, 0.36, 0.38], 0.22);                                         // 먼지 덮개(반투명)
+  } },
   // 밀리언 스틸 프레임 테이블(사용자 사진): 흰 상판 + 합판 옆면, 스틸 다리, 뒤쪽 X 가새
   million: { kind:'table', draw({ w, d, z, c, add }) { const T = 25, s = 22, lu = [w * 0.08, w * 0.92], lv = [d * 0.08, d * 0.92];
     add(0, 0, z - T, w, d, z - 2, [0.86, 0.75, 0.57]); add(1, 1, z - 2, w - 1, d - 1, z, c);
@@ -1722,7 +1766,8 @@ const MODELS = {
     add(cu - 15, 20, b1, cu + 15, 40, b1 + 40, F); add(cu - w * 0.2, 10, b1 + 40, cu + w * 0.2, 60, z, c);   // 헤드레스트
   } },
   // 트리니홈 피크 홈카페 1000 · 하부장 로봇청소기 플러스형: 흰 몸통 + 검은 모서리, 위장 · LED 오픈 칸 · 아래장(왼쪽 칸 아래가 트여 로봇청소기 드나듦)
-  peak: { kind:'tall', draw({ w, d, z, c, add }) { const WB = [0.95, 0.95, 0.94], ED = [0.16, 0.16, 0.17], LEG = 25, S = 18, zl = z * 0.44, zu = z * 0.73, RB = 120, ub = w * 0.6;
+  peak: { kind:'tall', niche:(w, d, z) => [[18, 12, Math.round(z * 0.44), w - 18, d, Math.round(z * 0.73)]],   // 가운데 LED 오픈 칸: 작업대 위 ~ 위장 아래
+    draw({ w, d, z, c, add }) { const WB = [0.95, 0.95, 0.94], ED = [0.16, 0.16, 0.17], LEG = 25, S = 18, zl = z * 0.44, zu = z * 0.73, RB = 120, ub = w * 0.6;
     [[30, 30], [w - 60, 30], [30, d - 60], [w - 60, d - 60]].forEach(([u, v]) => add(u, v, 0, u + 30, v + 30, LEG, ED));
     add(0, 0, LEG, S, d - 4, z, WB); add(w - S, 0, LEG, w, d - 4, z, WB); add(S, 0, LEG, w - S, 12, z, WB);          // 옆판 · 뒤판
     add(0, d - 4, LEG, S, d, z, ED); add(w - S, d - 4, LEG, w, d, z, ED);                                           // 검은 모서리
@@ -1939,7 +1984,7 @@ function buildScene() {
     }
     const o = g.ops[q.t - 10];
     if (o.door) {
-      const dh = o.entrance ? Math.min(ENTH, H) : DH;
+      const dh = o.entrance ? Math.min(ENTH, H) : o.tall ? H - 40 : DH;   // tall: 천장 가까이까지 오는 유리문
       wall(q.x0, q.y0, dh, q.x1, q.y1, H);
       // 문틀 (양쪽 기둥)
       const jh = Math.min(dh, WH), J = 35;
@@ -1953,8 +1998,9 @@ function buildScene() {
           sl(l0, l1, 0, dh, GLASS, { a:0.3, flat:true });
           sl(l0, l1, 0, F, DF); sl(l0, l1, dh - F, dh, DF); sl(l0, l0 + F, 0, dh, DF); sl(l1 - F, l1, 0, dh, DF);
         });
-        const hx = am - 40;   // 손잡이 (싱크대 쪽 짝의 끝)
-        if (thin) pb(mx - 30 - 30, hx - 12, 950, mx - 30 + 30, hx + 12, 1150, hex('#9a958a')); else pb(hx - 12, my - 30 - 30, 950, hx + 12, my - 30 + 30, 1150, hex('#9a958a'));
+        // 손잡이: hand 가 있으면 그쪽 끝(W·N = 작은 쪽, E·S = 큰 쪽)의 짝 끝에만, 없으면 가운데 맞닿는 곳 (다용도실: 싱크대 쪽 짝의 끝)
+        const hs = o.hand === 'W' || o.hand === 'N' ? -1 : o.hand === 'E' || o.hand === 'S' ? 1 : 0, hx = hs < 0 ? a0 + 45 : hs > 0 ? a1 - 45 : am - 40, ho = hs > 0 ? 30 : -30;
+        if (thin) pb(mx + ho - 30, hx - 12, 950, mx + ho + 30, hx + 12, 1150, hex('#9a958a')); else pb(hx - 12, my + ho - 30, 950, hx + 12, my + ho + 30, 1150, hex('#9a958a'));
       }
     }
   });
@@ -2288,7 +2334,7 @@ function winHit(it) {   // 창을 가리는지: 보통 창은 창 아래 끝보�
 }
 function hitWho(it) {
   if (it.kind === 'mat') return null;
-  return vis().find(o => o !== it && o.kind !== 'mat' && vOver(it, o) && overlaps(it, o)) || fixtures().find(f => vOver(it, f) && overlaps(it, f)) || null;
+  return vis().find(o => o !== it && o.kind !== 'mat' && vOver(it, o) && overlaps(it, o) && !inNiche(it, o) && !inNiche(o, it)) || fixtures().find(f => vOver(it, f) && overlaps(it, f)) || null;
 }
 
 /* ---------- 지나갈 길: 현관에서 걸어서 갈 수 있는지 (50mm 칸으로 계산) ---------- */
