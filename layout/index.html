@@ -799,6 +799,11 @@ function toWorld(it, b) {
   }
 }
 
+function ptWorld(it, u, v) {   // 가구 안쪽 점(u, v) → 평면 좌표 (toWorld 와 같은 회전)
+  const w = it.w, d = it.h;
+  switch (it.rot & 3) { case 1: return [it.x + d - v, it.y + u]; case 2: return [it.x + w - u, it.y + d - v]; case 3: return [it.x + v, it.y + w - u]; default: return [it.x + u, it.y + v]; }
+}
+
 /* ---------- 벽 계산: 평면을 칸으로 나눠 바닥·벽·문·창을 가린다 (2D 겹침 검사와 3D 벽에 같이 씀) ---------- */
 function inR(x, y, r) { return x > r[0] && x < r[0] + r[2] && y > r[1] && y < r[1] + r[3]; }
 function buildGrid() {
@@ -1574,11 +1579,22 @@ const BLACK = [0, 0, 0], WHITE = [1, 1, 1];
    ============================================================ */
 const GLASS3 = [0.72, 0.84, 0.9], STEEL = [0.78, 0.79, 0.81], INK = [0.1, 0.1, 0.11];
 // 위에서 본 원(유리 상판): 띠 n 개로 근사
-function mdDisc(add, cu, cv, r, z0, z1, col, a, n) { for (let i = 0; i < n; i++) { const v0 = cv - r + 2 * r * i / n, v1 = v0 + 2 * r / n, m = (v0 + v1) / 2 - cv, h = Math.sqrt(Math.max(0, r * r - m * m)); add(cu - h, v0, z0, cu + h, v1, z1, col, a); } }
+/* 둥근 바닥 모양 꼭짓점: 원·타원(mdCirc), 원 두 쪽 사이에 곧은 판이 낀 모양(mdStadium: 늘인 식탁) */
+function mdCirc(cu, cv, ru, rv, n) { n = n || Math.max(10, Math.min(48, Math.round(Math.max(ru, rv) / 8) + 8)); const p = []; for (let i = 0; i < n; i++) { const t = 2 * Math.PI * i / n; p.push([cu + ru * Math.cos(t), cv + rv * Math.sin(t)]); } return p; }
+function mdStadium(cu, cv, L, R, n) {
+  if (!(L > 0)) return mdCirc(cu, cv, R, R, 2 * (n || 24));
+  n = n || 24; const p = [];
+  for (let i = 0; i <= n; i++) { const t = -Math.PI / 2 + Math.PI * i / n; p.push([cu + L / 2 + R * Math.cos(t), cv + R * Math.sin(t)]); }
+  for (let i = 0; i <= n; i++) { const t = Math.PI / 2 + Math.PI * i / n; p.push([cu - L / 2 + R * Math.cos(t), cv + R * Math.sin(t)]); }
+  return p;
+}
+function mdDisc(add, cu, cv, r, z0, z1, col, a, n) { if (add.poly) { add.poly(mdCirc(cu, cv, r, r), z0, z1, col, a); return; } for (let i = 0; i < n; i++) { const v0 = cv - r + 2 * r * i / n, v1 = v0 + 2 * r / n, m = (v0 + v1) / 2 - cv, h = Math.sqrt(Math.max(0, r * r - m * m)); add(cu - h, v0, z0, cu + h, v1, z1, col, a); } }
 // 앞에서 본 원(세탁기 문): 높이 띠 n 개
 function mdRound(add, cu, cz, r, v0, v1, col, n) { for (let i = 0; i < n; i++) { const z0 = cz - r + 2 * r * i / n, z1 = z0 + 2 * r / n, m = (z0 + z1) / 2 - cz, h = Math.sqrt(Math.max(0, r * r - m * m)); add(cu - h, v0, z0, cu + h, v1, z1, col); } }
 // 위에서 본 비스듬한 막대: 작은 상자를 이어 붙인다
-function mdBar(add, u0, v0, u1, v1, s, z0, z1, col) { const n = Math.max(1, Math.ceil(Math.hypot(u1 - u0, v1 - v0) / (s * 0.6))); for (let i = 0; i <= n; i++) { const u = u0 + (u1 - u0) * i / n, v = v0 + (v1 - v0) * i / n; add(u - s / 2, v - s / 2, z0, u + s / 2, v + s / 2, z1, col); } }
+function mdBar(add, u0, v0, u1, v1, s, z0, z1, col) {
+  if (add.poly) { const L = Math.hypot(u1 - u0, v1 - v0) || 1, tu = (u1 - u0) / L * s / 2, tv = (v1 - v0) / L * s / 2;   // 비스듬한 네모 막대 그대로
+    add.poly([[u0 - tu - tv, v0 - tv + tu], [u1 + tu - tv, v1 + tv + tu], [u1 + tu + tv, v1 + tv - tu], [u0 - tu + tv, v0 - tv - tu]], z0, z1, col, 1, true); return; } const n = Math.max(1, Math.ceil(Math.hypot(u1 - u0, v1 - v0) / (s * 0.6))); for (let i = 0; i <= n; i++) { const u = u0 + (u1 - u0) * i / n, v = v0 + (v1 - v0) * i / n; add(u - s / 2, v - s / 2, z0, u + s / 2, v + s / 2, z1, col); } }
 // 앞에서 본 비스듬한 막대(X 가새). v 는 고정
 function mdBarUZ(add, u0, z0, u1, z1, s, v0, v1, col) { const n = Math.max(1, Math.ceil(Math.hypot(u1 - u0, z1 - z0) / (s * 0.6))); for (let i = 0; i <= n; i++) { const u = u0 + (u1 - u0) * i / n, z = z0 + (z1 - z0) * i / n; add(u - s / 2, v0, z - s / 2, u + s / 2, v1, z + s / 2, col); } }
 const MODELS = {
@@ -1621,9 +1637,9 @@ const MODELS = {
   // 한샘 모디프 확장형 식탁(판매 페이지 그림): 원형 상판(가운데 이음선), 늘이면 가운데 판이 끼워져 타원형(이음선 2줄),
   // 상판 아래 네모 틀(다리 사이 755×585, 늘이면 늘어난 만큼 길어짐) + 둥근 원목 다리 4개, 상판 아래 높이 660
   modif: { kind:'table', draw({ w, d, z, c, add }) {
-    const cu = w / 2, cv = d / 2, R = Math.min(w, d) / 2, L = Math.max(0, w - d), T = 25, za = z - T, ap = Math.max(0, za - 660), n = 15;
+    const cu = w / 2, cv = d / 2, R = Math.min(w, d) / 2, L = Math.max(0, w - d), T = 25, za = z - T, ap = Math.max(0, za - 660);
     const fu = Math.min(w / 2 - 60, (755 + L) / 2), fv = Math.min(d / 2 - 60, 585 / 2), lg = 22, rim = mix(c, BLACK, 0.12), seam = mix(c, BLACK, 0.5);
-    for (let i = 0; i < n; i++) { const v0 = cv - R + 2 * R * i / n, v1 = v0 + 2 * R / n, m = (v0 + v1) / 2 - cv, h = Math.sqrt(Math.max(0, R * R - m * m)); add(cu - L / 2 - h, v0, za, cu + L / 2 + h, v1, z, c); }
+    add.poly(mdStadium(cu, cv, L, R), za, z, c);                                                                   // 상판: 원형 / 늘이면 타원형
     (L ? [cu - L / 2, cu + L / 2] : [cu]).forEach(u => add(u - 3, cv - R + 30, z, u + 3, cv + R - 30, z + 1, seam));   // 상판 이음선
     add(cu - fu, cv - fv, za - ap, cu + fu, cv - fv + 20, za, rim); add(cu - fu, cv + fv - 20, za - ap, cu + fu, cv + fv, za, rim);   // 틀(앞·뒤)
     add(cu - fu, cv - fv, za - ap, cu - fu + 20, cv + fv, za, rim); add(cu + fu - 20, cv - fv, za - ap, cu + fu, cv + fv, za, rim);   // 틀(양옆)
@@ -1694,8 +1710,8 @@ const MODELS = {
   } },
   // 시디즈 T50 라이트: 5발 받침, 좌판, 아래가 좁은 메쉬 등판, 고리형 팔걸이, 헤드레스트 (흰 몸통)
   t50: { kind:'chair', draw({ w, d, z, c, add }) { const cu = w / 2, cv = d / 2, SH = Math.min(470, z * 0.43), F = [0.95, 0.95, 0.94], G = [0.7, 0.71, 0.73], r = Math.min(w, d) / 2 - 25;
-    for (let i = 0; i < 5; i++) { const a = Math.PI / 2 + i * 2 * Math.PI / 5, eu = cu + Math.cos(a) * r, ev = cv + Math.sin(a) * r; mdBar(add, cu, cv, eu, ev, 40, 45, 80, F); add(eu - 22, ev - 22, 0, eu + 22, ev + 22, 50, INK); }
-    add(cu - 28, cv - 28, 80, cu + 28, cv + 28, SH - 110, G);                                            // 가스 실린더
+    for (let i = 0; i < 5; i++) { const a = Math.PI / 2 + i * 2 * Math.PI / 5, eu = cu + Math.cos(a) * r, ev = cv + Math.sin(a) * r; mdBar(add, cu, cv, eu, ev, 40, 45, 80, F); mdDisc(add, eu, ev, 22, 0, 50, INK, 1, 5); }
+    mdDisc(add, cu, cv, 28, 80, SH - 110, G, 1, 5);                                                      // 가스 실린더
     add(cu - 120, cv - 110, SH - 120, cu + 120, cv + 110, SH - 60, F); add(70, d * 0.16, SH - 60, w - 70, d - 15, SH, c);   // 좌판
     [[20, 70], [w - 70, w - 20]].forEach(([a, b]) => { add(a + 10, d * 0.35, SH - 80, b - 10, d * 0.35 + 30, SH + 200, F); add(a + 10, d * 0.68, SH - 80, b - 10, d * 0.68 + 30, SH + 200, F); add(a, d * 0.28, SH + 200, b, d * 0.82, SH + 235, F); });
     const b0 = SH + 60, b1 = z - 190;
@@ -1766,6 +1782,9 @@ const MODELS = {
 function parts(it) {
   const w = it.w, d = it.h, z = it.z, c = hex(it.color), dk = mix(c, BLACK, 0.28), lt = mix(c, WHITE, 0.55), wood = [0.72, 0.6, 0.47], P = [];
   const add = (u0, v0, z0, u1, v1, z1, col, a) => { if (u1 > u0 && v1 > v0 && z1 > z0) P.push([u0, v0, z0, u1, v1, z1, col || c, a == null ? 1 : a]); };   // a: 투명도(유리)
+  add.poly = (pts, z0, z1, col, a, sharp) => {   // 바닥 모양이 볼록 다각형인 세로 기둥(원·타원 상판, 둥근 다리, 비스듬한 막대). 앞 6칸은 감싸는 상자
+    if (pts.length < 3 || !(z1 > z0)) return; const us = pts.map(q => q[0]), vs = pts.map(q => q[1]);
+    P.push([Math.min(...us), Math.min(...vs), z0, Math.max(...us), Math.max(...vs), z1, col || c, a == null ? 1 : a, pts, !!sharp]); };
   const legs = (h, s, i) => { [[i, i], [w - i - s, i], [i, d - i - s], [w - i - s, d - i - s]].forEach(q => add(q[0], q[1], 0, q[0] + s, q[1] + s, h, dk)); };
   const md = it.model && MODELS[it.model];
   if (md && md.kind === it.kind) { md.draw({ it, w, d, z, c, add }); return P; }   // 제품 모양은 가구 모양(kind)이 같을 때만
@@ -1787,7 +1806,7 @@ function parts(it) {
       add(aw, bt, 0, w - aw, d, sh * 0.6, dk); add(aw + 10, bt, sh * 0.6, w - aw - 10, d - 10, sh, lt);
       break; }
     case 'table':
-      if (it.round) { const a = 0.15; add(w * a, 0, z - 40, w * (1 - a), d, z, c); add(0, d * a, z - 40, w, d * (1 - a), z, c); add(w * 0.05, d * 0.05, z - 40, w * 0.95, d * 0.95, z, c); legs(z - 40, 60, Math.min(w, d) * 0.22); }
+      if (it.round) { add.poly(mdCirc(w / 2, d / 2, w / 2, d / 2), z - 40, z, c); legs(z - 40, 60, Math.min(w, d) * 0.22); }
       else { add(0, 0, z - 40, w, d, z, c); legs(z - 40, 60, 50); }
       break;
     case 'desk': add(0, 0, z - 30, w, d, z, c); add(0, 0, 0, 30, d, z - 30, dk); add(w - 30, 0, 0, w, d, z - 30, dk); add(30, 0, z * 0.45, w - 30, 20, z - 30, dk); break;
@@ -1851,6 +1870,22 @@ function buildScene() {
     quad(arr, c, s[3], a, [[x0, z0, y1], [x1, z0, y1], [x1, z1, y1], [x0, z1, y1]], g);
     quad(arr, c, s[4], a, [[x0, z0, y0], [x0, z0, y1], [x0, z1, y1], [x0, z1, y0]], g);
     quad(arr, c, s[5], a, [[x1, z0, y0], [x1, z0, y1], [x1, z1, y1], [x1, z1, y0]], g);
+  };
+  // prism: 바닥 모양이 볼록 다각형인 세로 기둥. 명암은 상자와 같게(위 1, 아래 0.6, 옆은 바라보는 쪽에 따라), sharp 가 아니면 꼭짓점마다 부드럽게 이어서 둥글게 보이게
+  const prism = (pts, z0, z1, c, o, sharp) => {
+    o = o || {}; const a = o.a == null ? 1 : o.a, arr = a < 1 ? B : A, n = pts.length, top = o.top || c;
+    const V = (x, z, y, col, m) => arr.push(x * S, z * S, y * S, col[0] * m, col[1] * m, col[2] * m, a);
+    let ar = 0; for (let i = 0; i < n; i++) { const p = pts[i], q = pts[(i + 1) % n]; ar += p[0] * q[1] - q[0] * p[1]; }
+    const sg = ar >= 0 ? 1 : -1, br = q => o.flat ? 1 : 0.84 + 0.035 * q[0] + 0.085 * q[1];
+    const gb = o.flat ? 1 : z1 - z0 > 900 ? 0.85 : z1 - z0 > 250 ? 0.91 : 0.97, bot = o.flat ? 1 : 0.6;
+    for (let i = 1; i < n - 1; i++) { [pts[0], pts[i], pts[i + 1]].forEach(p => V(p[0], z1, p[1], top, 1)); [pts[0], pts[i + 1], pts[i]].forEach(p => V(p[0], z0, p[1], c, bot)); }
+    const en = pts.map((p, i) => { const q = pts[(i + 1) % n], nx = (q[1] - p[1]) * sg, ny = (p[0] - q[0]) * sg, l = Math.hypot(nx, ny) || 1; return [nx / l, ny / l]; });
+    const vn = sharp ? null : en.map((e1, i) => { const e0 = en[(i + n - 1) % n], x = e0[0] + e1[0], y = e0[1] + e1[1], l = Math.hypot(x, y) || 1; return [x / l, y / l]; });
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n, p = pts[i], q = pts[j], mi = br(sharp ? en[i] : vn[i]), mj = br(sharp ? en[i] : vn[j]);
+      V(p[0], z0, p[1], c, mi * gb); V(q[0], z0, q[1], c, mj * gb); V(q[0], z1, q[1], c, mj);
+      V(p[0], z0, p[1], c, mi * gb); V(q[0], z1, q[1], c, mj); V(p[0], z1, p[1], c, mi);
+    }
   };
   const pb = (x0, y0, z0, x1, y1, z1, c, o) => box(x0 * k, y0 * k, z0, x1 * k, y1 * k, z1, c, o);   // 평면 데이터용 (치수 맞추기 반영)
   const flat = (x0, y0, x1, y1, z, c, a) => quad(a < 1 ? B : A, c, 1, a, [[x0, z, y0], [x1, z, y0], [x1, z, y1], [x0, z, y1]]);   // 바닥에 붙는 납작한 면
@@ -1971,8 +2006,9 @@ function buildScene() {
   vis().forEach(it => {
     const sel = it.id === selId;
     const up = it.lift || 0, ghost = it.st === 'sell' ? { a:0.45 } : null;   // 처분 예정은 반투명
-    parts(it).forEach(p => { const b = toWorld(it, p), o = p[7] < 1 ? { a: ghost ? Math.min(p[7], ghost.a) : p[7], flat:true } : ghost;
-      box(b.x0, b.y0, p[2] + up, b.x1, b.y1, p[5] + up, sel ? mix(p[6], [0.25, 0.5, 1], 0.3) : p[6], o); });
+    parts(it).forEach(p => { const o = p[7] < 1 ? { a: ghost ? Math.min(p[7], ghost.a) : p[7], flat:true } : ghost, col = sel ? mix(p[6], [0.25, 0.5, 1], 0.3) : p[6];
+      if (p[8]) prism(p[8].map(q => ptWorld(it, q[0], q[1])), p[2] + up, p[5] + up, col, o, p[9]);
+      else { const b = toWorld(it, p); box(b.x0, b.y0, p[2] + up, b.x1, b.y1, p[5] + up, col, o); } });
     if (!up && !ghost && it.kind !== 'mat') rectsOf(it).forEach(r => shadow(r.x, r.y, r.x + r.w, r.y + r.h));
   });
   if (walk) pb(-WT, -WT, H, PLAN.w + WT, PLAN.h + WT, H + 60, hex('#f7f6f2'), { flat:true });
