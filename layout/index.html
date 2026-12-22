@@ -547,6 +547,10 @@ const LIGHTS = [
   ['침실1', 1760, 5330, -80, 0.5], ['침실1 안쪽', 1100, 3500, -200, 0.42], ['침실2', 8920, 6720, -80, 0.46], ['침실3', 11517, 6660, -80, 0.48], ['세면실', 9994, 3047, -60, 0.46], ['욕실1', 11900, 2450, -60, 0.46], ['욕실2', 3100, 2500, -60, 0.46],
   ['현관', 11960, 4300, -60, 0.4], ['다용도실', 8380, 900, -100, 0.42], ['실외기실', 9740, 555, -100, 0.38], ['발코니', 2720, 8200, 1600, 0.44], ['피난구실', 955, 8000, 1600, 0.4]
 ];
+/* 등 색: 약간 노란빛이 도는 따뜻한 흰색 (사용자 확인, 진하기는 등을 켠 거실·주방·작은 방 사진의 벽 색에 맞춘 어림).
+   3D 색에 곱한다 [빨강, 초록, 파랑]. 위에서 볼 때는 절반만. 더 노랗게 하려면 파랑을 낮춘다 */
+const LAMP_TINT = [1.03, 0.98, 0.925];
+function lampTint() { return mode === 'walk' ? LAMP_TINT : LAMP_TINT.map(v => (v + 1) / 2); }
 /* 천장 (사진에서 계산한 자리): coffer 거실 우물천장 [x0, y0, x1, y1] 이 up 만큼 높음 · led 네모 등 [x0, y0, x1, y1, 두께, 우물 안] · ac 시스템에어컨 · down 매입등 */
 const CEILING = {
   up:70, coffer:[4367, 4904, 6824, 7200],
@@ -2416,7 +2420,7 @@ function hash2(i, j) { const n = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; r
 function buildRoom(T) {
   const { A, B, S, quad, prism, pm, pb, flat, shadow, k, H, DH, WH, walk, low } = T, W = PLAN.w, g = getGrid();
   const WALL = lookHex('wall', WALLS, 'real'), WOODF = lookHex('floor', FLOORS, 'real'), TILEF = lookHex('tile', TILES, 'real'), CUT = hex('#525a66');
-  const FIX = hex('#cbc3b4'), GLASS = [0.62, 0.8, 0.95], FRAME = hex('#bcb3a3'), TRIM = hex('#b9b0a1'), DOORC = hex('#d3ccbf'), BASEB = hex('#beb6a7'), STONE = hex('#cdc7bc'), CER = hex('#efeeea'), CHR = hex('#bdbcb8');
+  const FIX = hex('#cbc3b4'), GLASS = [0.62, 0.8, 0.95].map((v, i) => v / lampTint()[i]), FRAME = hex('#bcb3a3'), TRIM = hex('#b9b0a1'), DOORC = hex('#d3ccbf'), BASEB = hex('#beb6a7'), STONE = hex('#cdc7bc'), CER = hex('#efeeea'), CHR = hex('#bdbcb8');
   const BATH = { '욕실1':1, '욕실2':1, '세면실':1 }, UTIL = { '다용도실':1, '실외기실':1, '피난구실':1, '발코니':1 };
   const rooms = activeRooms(), roomIn = (x, y) => rooms.find(r => x > r.x && x < r.x + r.w && y > r.y && y < r.y + r.h), has = n => rooms.some(r => r.name === n);
 
@@ -2691,12 +2695,12 @@ function buildRoom(T) {
   g.ops.forEach(o => pb(o.r[0], o.r[1], H, o.r[0] + o.r[2], o.r[1] + o.r[3], H + 20, mix(CE, BLACK, 0.12)));
   const edge = (t, z0, z1, c) => [[co.x0 - t, co.y0 - t, co.x1 + t, co.y0], [co.x0 - t, co.y1, co.x1 + t, co.y1 + t], [co.x0 - t, co.y0, co.x0, co.y1], [co.x1, co.y0, co.x1 + t, co.y1]].forEach(q => pb(q[0], q[1], z0, q[2], q[3], z1, c));
   edge(6, H, H + up, mix(CE, BLACK, 0.05)); edge(18, H - 6, H, mix(CE, BLACK, 0.16));
-  const LED = hex('#fffefa'), RIM = hex('#d9d6cf');
+  const LED = hex('#fff8f1'), RIM = hex('#d9d6cf');
   CEILING.led.forEach(([x0, y0, x1, y1, t, inner]) => { const h = inner ? H + up : H; pb(x0, y0, h - t, x1, y1, h, RIM); pb(x0 + 18, y0 + 18, h - t - 2, x1 - 18, y1 - 18, h - t, LED);
     quad(A, LED, 1.03, 1, [[x0 + 18, y0 + 18], [x1 - 18, y0 + 18], [x1 - 18, y1 - 18], [x0 + 18, y1 - 18]].map(q => [q[0] * k, h - t - 2.5, q[1] * k])); });
   CEILING.ac.forEach(([x0, y0, x1, y1]) => { const D = hex('#c4c3be'), y = (y0 + y1) / 2; pb(x0, y0, H - 14, x1, y1, H, hex('#f1f0ec')); pb(x0 + 60, y + 60, H - 17, x1 - 60, y + 95, H - 14, D); pb(x0 + 40, y0 + 40, H - 16, x1 - 40, y0 + 46, H - 14, D); });
   CEILING.down.forEach(([x, y]) => { const c = r => [...Array(18)].map((_, i) => [(x + r * Math.cos(i / 18 * 6.2832)) * k, (y + r * Math.sin(i / 18 * 6.2832)) * k]), p = c(48); prism(c(62), H - 6, H, RIM, { flat:true });
-    for (let i = 1; i < 17; i++) [p[0], p[i], p[i + 1]].forEach(q => A.push(q[0] * S, (H - 7) * S, q[1] * S, 1.02, 1.02, 1, 1)); });
+    for (let i = 1; i < 17; i++) [p[0], p[i], p[i + 1]].forEach(q => A.push(q[0] * S, (H - 7) * S, q[1] * S, 1.02, 1, 0.95, 1)); });
 }
 function buildScene() {
   const k = K(), H = ceilH(), DH = Math.min(doorH(), H), walk = mode === 'walk', low = !walk && $('low').checked, WH = low ? 900 : H;
@@ -2774,12 +2778,12 @@ function glInit() {
   if (!gl) return false;
   const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; };
   const pr = gl.createProgram();
-  gl.attachShader(pr, sh(gl.VERTEX_SHADER, 'attribute vec3 p; attribute vec4 c; uniform mat4 m; varying vec4 v; void main(){ v=c; gl_Position=m*vec4(p,1.0); }'));
+  gl.attachShader(pr, sh(gl.VERTEX_SHADER, 'attribute vec3 p; attribute vec4 c; uniform mat4 m; uniform vec3 t; varying vec4 v; void main(){ v=vec4(c.rgb*t,c.a); gl_Position=m*vec4(p,1.0); }'));
   gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, 'precision mediump float; varying vec4 v; void main(){ gl_FragColor=v; }'));
   gl.linkProgram(pr);
   if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return false;
   gl.useProgram(pr);
-  G3.gl = gl; G3.aP = gl.getAttribLocation(pr, 'p'); G3.aC = gl.getAttribLocation(pr, 'c'); G3.uM = gl.getUniformLocation(pr, 'm');
+  G3.gl = gl; G3.aP = gl.getAttribLocation(pr, 'p'); G3.aC = gl.getAttribLocation(pr, 'c'); G3.uM = gl.getUniformLocation(pr, 'm'); G3.uT = gl.getUniformLocation(pr, 't');
   ['bufA', 'bufB', 'bufRA', 'bufRB'].forEach(n => { G3[n] = gl.createBuffer(); });   // 가구 / 방(R), 불투명 A / 투명 B
   gl.enableVertexAttribArray(G3.aP); gl.enableVertexAttribArray(G3.aC);
   gl.enable(gl.DEPTH_TEST); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
@@ -2818,7 +2822,7 @@ function draw3d() {
     const e = [cam.px / 1000, EYE / 1000, cam.pz / 1000], d = walkDir();
     M = mul(persp(FOVW, w / h, 0.05, 80), lookAt(e, [e[0] + d[0], e[1] + d[1], e[2] + d[2]], [0, 1, 0]));
   }
-  gl.uniformMatrix4fv(G3.uM, false, new Float32Array(M));
+  gl.uniformMatrix4fv(G3.uM, false, new Float32Array(M)); gl.uniform3fv(G3.uT, lampTint());
   const pass = (buf, n) => { if (!n) return; gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.vertexAttribPointer(G3.aP, 3, gl.FLOAT, false, 28, 0); gl.vertexAttribPointer(G3.aC, 4, gl.FLOAT, false, 28, 12); gl.drawArrays(gl.TRIANGLES, 0, n); };
   gl.disable(gl.BLEND); gl.depthMask(true); pass(G3.bufRA, G3.nRA); pass(G3.bufA, G3.nA);
   gl.enable(gl.BLEND); gl.depthMask(false); pass(G3.bufRB, G3.nRB); pass(G3.bufB, G3.nB); gl.depthMask(true);
