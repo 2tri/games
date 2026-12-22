@@ -66,11 +66,11 @@ async function myboxList() {
       const kind = f => f.fileType === 'V' ? '영상' : f.mediaType === 'live-photo' ? '라이브 포토' : '사진';
       const rows = [['찍은 시각', '올린 시각', '크기(바이트)', '종류', '가로', '세로', '바꾼 시각']].concat(list.map(f => [time(f.exifDate), time(f.uploadDate), f.fileSize, kind(f), f.viewWidth, f.viewHeight, time(f.modifyDate)]));
       const csv = '\ufeff' + rows.map(r => r.map(x => String(x == null ? '' : x).replace(/[",\r\n]/g, ' ')).join(',')).join('\r\n') + '\r\n';
-      const less = total != null && got.size < total, d = new Date(), p = n => String(n).padStart(2, '0');
+      const miss = total == null ? 0 : Math.max(0, total - got.size), less = miss > Math.max(5, total * 0.001), d = new Date(), p = n => String(n).padStart(2, '0');
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
       a.download = `MYBOX목록_${from}부터_${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}${less ? '_덜받음' : ''}.csv`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
       const gb = list.reduce((s, f) => s + (Number(f.fileSize) || 0), 0) / 1073741824, c = k => n0(list.filter(f => kind(f) === k).length);
-      say.textContent = `${n0(list.length)}건, ${gb.toFixed(1)}GB를 저장했어요.\n사진 ${c('사진')}, 라이브 포토 ${c('라이브 포토')}, 영상 ${c('영상')}` + (less ? `\nMYBOX가 알려 준 전체는 ${n0(total)}건인데 ${n0(got.size)}건만 받았어요. 다시 받아 보세요.` : '');
+      say.textContent = `목록 ${n0(list.length)}줄을 파일 하나로 저장했어요. 사진은 받지 않았어요.\n목록에 적힌 용량을 더하면 ${gb.toFixed(1)}GB예요.\n사진 ${c('사진')}, 라이브 포토 ${c('라이브 포토')}, 영상 ${c('영상')}` + (miss ? `\nMYBOX가 알려 준 전체(${n0(total)}건)보다 ${n0(miss)}건 적어요. ` + (less ? '다시 받아 보세요.' : '차이가 작아서 그대로 써도 돼요.') : '');
     } catch (e) { say.textContent = '멈췄어요: ' + (e && e.message || e) + '\n저장한 것은 없어요.'; }
     finally { go.hidden = close.hidden = false; stop.hidden = true; year.disabled = mon.disabled = false; go.textContent = '다시 받기'; }
   };
