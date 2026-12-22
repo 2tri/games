@@ -3,7 +3,8 @@
    node sort.js <사진 폴더> --preview  미리보기만
    node sort.js <사진 폴더> --go       묻지 않고 옮긴다
    node sort.js --undo <정리 폴더>     마지막으로 옮긴 것을 제자리로 되돌린다
-   덧붙이기: --to <정리 폴더>, --list <MYBOX목록.csv>, --phone <아이폰_사진목록.csv>, --now(방금 받은 폴더여도 진행) */
+   덧붙이기: --to <정리 폴더>, --list <MYBOX목록.csv>, --phone <아이폰_사진목록.csv>, --now(방금 받은 폴더여도 진행),
+   --whole 웨딩=본식원본,스튜디오원본  적은 폴더는 나누지 않고 통째로 「0_웨딩」에 둔다 */
 'use strict';
 const fs = require('fs'), path = require('path'), os = require('os'), crypto = require('crypto'), C = require('./core.js');
 const LOG = '기록', DUP = '6_똑같은파일', TWIN = '7_같은사진_다른파일', TOPS = ['1_카메라', '2_폰사진', '3_영상', '4_화면캡처', '5_받은사진', DUP, TWIN];
@@ -122,27 +123,30 @@ function markTwin(units, kept) {
 }
 
 /* ── 계획 ── */
-async function plan(src, to, listFile, phoneFile) {
+async function plan(src, to, listFile, phoneFile, whole = '') {
+  const [wname, wdirs = ''] = whole.normalize('NFC').split('='), wset = new Set(wdirs.split(',').map(x => x.trim()).filter(Boolean)), WHOLE = '0_' + wname.trim();
+  if (whole && (!wset.size || !wname.trim() || /[\\/:*?"<>|]/.test(wname))) throw new Error('--whole 은 「웨딩=폴더1,폴더2」처럼 적어 주세요');
   const { files: paths, rest } = walk(src, path.resolve(to)), old = [];
-  for (const t of TOPS) if (fs.existsSync(path.join(to, t))) walk(path.join(to, t), '', old);
+  if (fs.existsSync(to)) for (const t of fs.readdirSync(to)) if (TOPS.includes(t.normalize('NFC')) || /^0_/.test(t)) walk(path.join(to, t), '', old);
   const rows = readList(listFile), bySize = new Map(); for (const m of rows) { const k = m.kind + m.size; (bySize.get(k) || bySize.set(k, []).get(k)).push(m); }
   const files = await readAll(paths, src, '사진 읽는 중'), done = await readAll(old, to, '정리된 사진 읽는 중');
   const byName = new Map(readList(phoneFile).filter(m => m.wall != null).map(m => [m.name.toLowerCase() + '|' + m.size, m.wall]));
   for (const f of [...files, ...done]) setDate(f, bySize, byName);
-  const tOf = f => f.src === 'file' ? null : f.kst, units = C.makeUnits(files, tOf), stay = C.makeUnits(done, tOf), top = u => u.main.folder.split('/')[0], kept = stay.filter(u => top(u) !== DUP && top(u) !== TWIN);   // 파일 날짜는 짝을 가르는 데 쓰지 않는다
-  markSame(units, kept); const unsure = markTwin(units, kept), swapped = kept.filter(u => u.twin);
+  const tOf = f => f.src === 'file' ? null : f.kst, every = C.makeUnits(files, tOf), stay = C.makeUnits(done, tOf), top = u => u.main.folder.split('/')[0], kept = stay.filter(u => top(u) !== DUP && top(u) !== TWIN), isW = u => wset.has(top(u).normalize('NFC')), W = every.filter(isW), units = every.filter(u => !isW(u));   // 파일 날짜는 짝을 가르는 데 쓰지 않는다
+  for (const d of wset) if (!W.some(u => top(u).normalize('NFC') === d)) throw new Error('통째로 둘 폴더에 사진이 없어요: ' + d);
+  markSame(units, [...kept, ...W]); const unsure = markTwin(units, kept.filter(u => !/^0_/.test(top(u)))), swapped = kept.filter(u => u.twin);
   const taken = new Set(), left = new Set(), exists = p => taken.has(p.toLowerCase()) || !left.has(p.toLowerCase()) && fs.existsSync(p), moves = [];
   for (const u of swapped) for (const f of [u.main, ...u.extra, ...(u.live || [])]) left.add(f.path.toLowerCase());     // 더 나은 것이 들어오면 먼저 있던 것을 비켜 준다
-  for (const u of [...swapped, ...units]) {
-    u.cat = classify(u); const all = [u.main, ...u.extra, ...(u.live || [])];
-    const dir = path.join(to, u.same ? path.join(DUP, u.main.folder) : u.twin ? path.join(TWIN, C.fmtTime(u.main.when).slice(0, 4)) : folderOf(u.cat, u.main.when)); if (u.same) u.cat = DUP; else if (u.twin) u.cat = TWIN;
+  for (const u of [...swapped, ...W, ...units]) {
+    const inW = isW(u) && !u.twin; u.cat = inW ? WHOLE : classify(u); const all = [u.main, ...u.extra, ...(u.live || [])];
+    const dir = path.join(to, inW ? path.join(WHOLE, u.main.folder) : u.same ? path.join(DUP, u.main.folder) : u.twin ? path.join(TWIN, C.fmtTime(u.main.when).slice(0, 4)) : folderOf(u.cat, u.main.when)); if (u.same) u.cat = DUP; else if (u.twin) u.cat = TWIN;
     for (let n = 1; ; n++) {                        // 이름이 겹치면 한 묶음에 같은 번호를 붙인다. 덮어쓰지 않는다
       const names = all.map(f => { const e = path.extname(f.name); return path.join(dir, n === 1 ? f.name : `${f.name.slice(0, f.name.length - e.length)} (${n})${e}`); });
       if (names.some(exists)) continue;
       names.forEach((p, i) => { taken.add(p.toLowerCase()); moves.push({ from: all[i].path, to: p, size: all[i].size }); }); break;
     }
   }
-  return { src, to, units, kept: stay, swapped, unsure, moves, rest, rows, listFile, unread: paths.length - files.length };
+  return { src, to, whole: W.length ? WHOLE : '', units: [...W, ...units], kept: stay, swapped, unsure, moves, rest, rows, listFile, unread: paths.length - files.length };
 }
 /* MYBOX 목록과 견줘 아직 안 받은 것 세기 */
 function received(pl) {
@@ -162,7 +166,7 @@ function received(pl) {
 /* ── 알림 ── */
 const n0 = n => n.toLocaleString('ko-KR'), gb = b => b >= 1073741824 ? (b / 1073741824).toFixed(1) + 'GB' : b >= 1048576 ? (b / 1048576).toFixed(1) + 'MB' : Math.ceil(b / 1024) + 'KB';
 const sizeOf = u => [u.main, ...u.extra, ...(u.live || [])].reduce((a, f) => a + f.size, 0);
-function sums(pl) { return TOPS.map(t => { const us = [...pl.swapped, ...pl.units].filter(u => u.cat === t); return { t, n: us.length, z: us.reduce((a, u) => a + sizeOf(u), 0), us }; }); }
+function sums(pl) { return [...(pl.whole ? [pl.whole] : []), ...TOPS].map(t => { const us = [...pl.swapped, ...pl.units].filter(u => u.cat === t); return { t, n: us.length, z: us.reduce((a, u) => a + sizeOf(u), 0), us }; }); }
 function report(pl, rc, id) {
   const esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';'), url = p => 'file:///' + p.split(path.sep).map(encodeURIComponent).join('/').replace(/^\/+/, '').replace(/^([A-Za-z])%3A/, '$1:');
   const S = sums(pl), dev = new Map(); for (const u of pl.units) if (u.main.kind === 'p') { const k = u.main.model || u.main.make || '기기 정보 없음'; dev.set(k, (dev.get(k) || 0) + 1); }
@@ -224,7 +228,7 @@ const ask = q => new Promise(r => { const l = require('readline').createInterfac
 const showBad = b => { b.slice(0, 10).forEach(x => console.log('  ' + x)); if (b.length > 10) console.log(`  … 모두 ${b.length}개`); };
 
 async function main(argv) {
-  const opt = {}, rest = []; for (let i = 0; i < argv.length; i++) { const a = argv[i]; if (a === '--to' || a === '--list' || a === '--phone') opt[a.slice(2)] = argv[++i]; else if (a.startsWith('--')) opt[a.slice(2)] = true; else rest.push(a); }
+  const opt = {}, rest = []; for (let i = 0; i < argv.length; i++) { const a = argv[i]; if (a === '--to' || a === '--list' || a === '--phone' || a === '--whole') opt[a.slice(2)] = argv[++i]; else if (a.startsWith('--')) opt[a.slice(2)] = true; else rest.push(a); }
   let src = rest[0]; if (!src && process.stdin.isTTY) src = await ask(opt.undo ? '되돌릴 「사진정리」 폴더를 이 창에 끌어다 놓고 Enter: ' : '사진 폴더를 이 창에 끌어다 놓고 Enter: ');
   if (!src) { console.log('폴더를 알려 주세요.'); return 1; }
   src = src.replace(/^["']|["']$/g, ''); if (/^[A-Za-z]:$/.test(src)) src += '\\'; src = path.resolve(src);
@@ -235,7 +239,7 @@ async function main(argv) {
   const to = path.resolve(opt.to || path.join(path.dirname(src), '사진정리')), no = refuse(src, to); if (no) { console.log(no); return 1; }
   const list = opt.list || findList(/^MYBOX목록_.*\.csv$/), phone = opt.phone || findList(/^아이폰_?사진목록_.*\.csv$/); console.log(`읽는 폴더: ${src}\n정리 폴더: ${to}\nMYBOX 목록: ${list || '없음'}\n아이폰 목록: ${phone || '없음'}`);
   if (!opt.now && fresh(src)) { console.log('방금 전까지 파일이 들어온 폴더예요. 받기가 끝난 뒤 3분쯤 지나서 다시 해 주세요.'); return 1; }
-  const pl = await plan(src, to, list, phone); if (!pl.units.length) { console.log('이 폴더에 사진이나 영상이 없어요.' + (pl.rest.zip ? ` 압축 파일 ${pl.rest.zip}개를 먼저 풀어 주세요.` : '')); return 1; }
+  const pl = await plan(src, to, list, phone, opt.whole); if (!pl.units.length) { console.log('이 폴더에 사진이나 영상이 없어요.' + (pl.rest.zip ? ` 압축 파일 ${pl.rest.zip}개를 먼저 풀어 주세요.` : '')); return 1; }
   const id = stamp(new Date()), rc = received(pl), page = report(pl, rc, id);
   for (const s of sums(pl)) console.log(`  ${s.t}: ${n0(s.n)}장, ${gb(s.z)}`);
   if (rc) console.log(`MYBOX 목록 ${n0(rc.all)}건 가운데 못 찾은 것 ${n0(rc.miss.length)}건`);

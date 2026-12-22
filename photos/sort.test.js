@@ -83,6 +83,14 @@ const rel = (d, name) => all(d).filter(p => path.basename(p) === name).map(p => 
     const r = require('child_process').spawnSync(process.execPath, [path.join(__dirname, 'sort.js'), src, '--preview', '--now', '--phone', csv], { encoding: 'utf8' });
     assert.match(r.stdout, /아이폰 목록: .*폰\.csv/); const d = path.join(root, 'd', '사진정리', '기록'); assert.match(fs.readFileSync(path.join(d, fs.readdirSync(d).find(n => /^계획/.test(n))), 'utf8'), /아이폰 목록/);
   });
+  await ok('통째로 둘 폴더는 나누지 않는다', async () => {
+    const src = path.join(root, 'e', '사진'), out = path.join(root, 'e', '사진정리'), a = jpg({ t: '2026:01:10 12:00:00', make: 'SONY', model: 'ILCE-7M4', w: 7008, h: 4672, pad: 'w1' });
+    put(path.join(src, '본식', 'JH_1.JPG'), a); put(path.join(src, '본식', '하위', 'JH_2.JPG'), jpg({ t: '2026:01:10 12:00:00', make: 'SONY', model: 'ILCE-7M4', w: 7008, h: 4672, pad: 'w2' })); put(path.join(src, '낱개', 'JH_1.JPG'), a); put(path.join(src, '낱개', 'IMG_5.JPG'), jpg({ t: '2026:01:10 12:00:00', ...I, pad: 'p' }));
+    const b0 = [...sums(src)].sort(), q = await S.plan(src, out, null, null, '웨딩=본식'); assert.equal(q.unsure, 0); assert.deepEqual(S.sums(q).filter(x => x.n).map(x => [x.t, x.n]), [['0_웨딩', 2], ['2_폰사진', 1], ['6_똑같은파일', 1]]);
+    assert.deepEqual(S.run(q, '20260103_000000').bad, []); assert.ok(fs.existsSync(path.join(out, '0_웨딩', '본식', '하위', 'JH_2.JPG'))); assert.ok(fs.existsSync(path.join(out, '0_웨딩', '본식', 'JH_1.JPG')));
+    put(path.join(src, '또', 'x.JPG'), a); assert.equal((await S.plan(src, out, null, null)).units[0].cat, '6_똑같은파일');
+    await assert.rejects(S.plan(src, out, null, null, '웨딩=없는폴더')); fs.rmSync(path.join(src, '또'), { recursive: true }); assert.deepEqual(S.undo(out).bad, []); assert.deepEqual([...sums(src)].sort(), b0);
+  });
   await ok('받는 중인 폴더를 알아본다', () => assert.equal(S.fresh(src), true));
   await ok('넓은 폴더와 정리한 폴더는 거절한다', () => { const h = os.homedir(); for (const d of [path.parse(h).root, h, path.dirname(h)]) assert(S.refuse(d, path.join(root, 'x')), d); assert(S.refuse(to, to)); assert(S.refuse(path.join(root, '없는폴더'), to)); assert.equal(S.refuse(src, to), ''); });
   await ok('파일 이름에서 날짜', () => { const d = s => { const t = S.nameDate(s); return t == null ? null : C.fmtTime(t); }; assert.equal(d('Screenshot_2024-03-01-12-34-56.png'), '2024-03-01 12:34:56'); assert.equal(d('20210102_030405.jpg'), '2021-01-02 03:04:05'); assert.equal(d('IMG_1234.JPG'), null); assert.equal(d('1612345678901.jpg'), null); });
