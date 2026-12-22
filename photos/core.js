@@ -119,21 +119,22 @@ function readTiff(dv, base) {                      // EXIF 안쪽(TIFF 꼴)
       const e = off + 2 + i * 12; if (e + 12 > dv.byteLength) return;
       const tag = u16(e); if (!(tag in want)) continue;
       const type = u16(e + 2), cnt = u32(e + 4);
-      if (type === 2) { const at = cnt > 4 ? base + u32(e + 8) : e + 8; out[want[tag]] = str(dv, at, cnt).replace(/\0.*$/s, '').trim(); }
+      if (type === 7 && tag === 0x9286) out.note = str(dv, base + u32(e + 8), Math.min(cnt, 64)).replace(/\0/g, '').replace(/^ASCII/, '').trim();
+      else if (type === 2) { const at = cnt > 4 ? base + u32(e + 8) : e + 8; out[want[tag]] = str(dv, at, cnt).replace(/\0.*$/s, '').trim(); }
       else out[want[tag]] = type === 3 ? u16(e + 8) : u32(e + 8);
     }
   };
-  dir(base + u32(base + 4), { 0x8769: 'exif' });
-  if (out.exif) dir(base + out.exif, { 0x9003: 'shot', 0x9004: 'digi', 0x9011: 'off', 0x9012: 'off2', 0xa002: 'w', 0xa003: 'h' });
+  dir(base + u32(base + 4), { 0x8769: 'exif', 0x010f: 'make', 0x0110: 'model', 0x0131: 'soft' });
+  if (out.exif) dir(base + out.exif, { 0x9003: 'shot', 0x9004: 'digi', 0x9011: 'off', 0x9012: 'off2', 0xa002: 'w', 0xa003: 'h', 0x9286: 'note' });
   const raw = out.shot || out.digi, z = out.shot ? out.off : out.off2;
   const t = raw ? parseTime(raw + (z && /^[+-]\d\d:\d\d$/.test(z) ? z : '')) : null;
-  return { t, w: out.w || null, h: out.h || null };
+  return { t, w: out.w || null, h: out.h || null, make: out.make || '', model: out.model || '', soft: out.soft || '', note: out.note || '' };
 }
 async function readJpeg(file) {
   const dv = await slice(file, 0, 262144), r = { t: null, w: null, h: null }; let o = 2;
   while (o + 9 < dv.byteLength && dv.getUint8(o) === 0xff) {
     const mk = dv.getUint8(o + 1), len = dv.getUint16(o + 2);
-    if (mk === 0xe1 && !r.t && str(dv, o + 4, 4) === 'Exif') { const x = readTiff(dv, o + 10); if (x) { r.t = x.t; r.w = x.w; r.h = x.h; } }
+    if (mk === 0xe1 && !r.t && str(dv, o + 4, 4) === 'Exif') { const x = readTiff(dv, o + 10); if (x) Object.assign(r, x); }
     if (mk >= 0xc0 && mk <= 0xcf && mk !== 0xc4 && mk !== 0xc8 && mk !== 0xcc) { r.h = dv.getUint16(o + 5) || r.h; r.w = dv.getUint16(o + 7) || r.w; break; }
     if (mk === 0xda) break;
     o += 2 + len;
@@ -144,7 +145,7 @@ async function readPng(file) {
   const dv = await slice(file, 0, 1048576); let o = 8, r = { t: null, w: dv.getUint32(16), h: dv.getUint32(20) };
   while (o + 8 < dv.byteLength) {
     const len = dv.getUint32(o), ty = str(dv, o + 4, 4);
-    if (ty === 'eXIf') { const x = readTiff(dv, o + 8); if (x && x.t) r.t = x.t; }
+    if (ty === 'eXIf') { const x = readTiff(dv, o + 8); if (x) Object.assign(r, x, { w: r.w, h: r.h }); }
     else if (ty === 'iTXt' && !r.t) { const m = /(?:photoshop:DateCreated|exif:DateTimeOriginal|xmp:CreateDate)(?:="|>)([^"<]+)/.exec(str(dv, o + 8, Math.min(len, 65536))); if (m) r.t = parseTime(m[1]); }
     else if (ty === 'IEND') break;
     o += 12 + len;
@@ -197,7 +198,7 @@ async function readHeic(file) {
     if (it !== id) continue;
     const ex = how === 1 ? new DataView(dv.buffer, idat + at, len) : await slice(file, at, at + Math.min(len, 1048576));
     const r = ex.byteLength > 12 ? readTiff(ex, 4 + ex.getUint32(0)) : null;
-    return { t: r ? r.t : null, w: none.w || (r && r.w), h: none.h || (r && r.h) };
+    return { ...none, ...r, w: none.w || (r && r.w), h: none.h || (r && r.h) };
   }
   return none;
 }
@@ -242,7 +243,7 @@ async function readFile(file, path) {
   let t = r && r.t, src = 'exif';
   if (!t) { const d = new Date(file.lastModified); t = { wall: Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds()) / 1000, off: null, sec: true }; src = 'file'; }
   const dir = String(path || file.webkitRelativePath || '').split('/').slice(0, -1).join('/');
-  const f = makeFile({ name: file.name, folder: dir, kind, t, size: file.size, w: r && r.w, h: r && r.h, src, alt: r && r.alt }); f.fail = fail;
+  const f = makeFile({ name: file.name, folder: dir, kind, t, size: file.size, w: r && r.w, h: r && r.h, src, alt: r && r.alt }); f.fail = fail; f.make = r && r.make || ''; f.model = r && r.model || ''; f.soft = r && r.soft || ''; f.note = r && r.note || '';
   return f;
 }
 
