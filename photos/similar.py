@@ -24,6 +24,9 @@ def heic_size(p):
     """HEIC 머리에 적힌 그림 크기 가운데 가장 큰 것(조각 크기가 아니라 전체 크기)"""
     with open(p, 'rb') as f: b = f.read(1 << 17)
     l = [(int.from_bytes(b[m.end() + 4:m.end() + 8], 'big'), int.from_bytes(b[m.end() + 8:m.end() + 12], 'big')) for m in re.finditer(b'ispe', b)]
+    if not l:
+        o = subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', str(p)], stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=30).stdout
+        l = [(int(a), int(b)) for a, b in re.findall(r'(\d+),(\d+)', o)]
     return max(l, key=lambda x: x[0] * x[1], default=(0, 0))
 
 
@@ -32,9 +35,10 @@ def one(p, thumbs):
     st = p.stat(); t = thumbs / (hashlib.sha1(f'{p}|{st.st_size}'.encode()).hexdigest()[:20] + '.jpg'); when, w, h = name_time(p.name), 0, 0
     if p.suffix.lower() in ('.heic', '.heif'):
         w, h = heic_size(p); sc = 'scale=240:240:force_original_aspect_ratio=decrease'
-        for how in (['-vf', sc], ['-filter_complex', '[0:g:0]' + sc]):       # 조각 하나만 나오면(비율이 다르면) 조각을 모두 이어 붙이는 방법으로 다시
+        for how in (['-filter_complex', '[0:g:0]' + sc], ['-vf', sc]):       # 폰 HEIC는 조각을 이어 붙여 열고, 조각이 없는 HEIC는 그냥 연다
             if t.exists(): break
-            q = t.with_name(t.stem + '.tmp.jpg'); subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', str(p), *how, '-frames:v', '1', str(q)], check=True, capture_output=True, timeout=60)
+            q = t.with_name(t.stem + '.tmp.jpg'); x = subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-y', '-i', str(p), *how, '-frames:v', '1', str(q)], stdin=subprocess.DEVNULL, capture_output=True, timeout=30)
+            if x.returncode or not q.exists(): continue
             with Image.open(q) as im: ok = not w or abs(min(im.size) / max(im.size) - min(w, h) / max(w, h)) < .02
             if ok: q.replace(t)
             else: q.unlink()
