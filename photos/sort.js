@@ -49,12 +49,14 @@ function nameDate(name) {                           // KakaoTalk_20240301_123456
   const m = /(?:^|\D)(20[0-3]\d)[-_.]?(0[1-9]|1[0-2])[-_.]?(0[1-9]|[12]\d|3[01])(?:[-_. T]*([01]\d|2[0-3])[-_.]?([0-5]\d)(?:[-_.]?([0-5]\d))?)?(?!\d{5})/.exec(name);
   return m ? Date.UTC(+m[1], m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0)) / 1000 : null;
 }
+/* MYBOX 자동 올리기가 붙인 이름: P20241112_143320758_….JPG (찍은 시각이 1000분의 1초까지 들어 있다) */
+const BOXY = /^[pv]\d{8}_\d{9}_[0-9a-f-]{8,}/i;
 function setDate(f, list, phone) {
   if (f.src !== 'file') { f.when = f.wall; f.from = '촬영 정보'; return; }
   const ph = phone.get(f.name.toLowerCase() + '|' + f.size); if (ph != null) { f.when = ph; f.from = '아이폰 목록'; return; }
   const c = list.get(f.kind + f.size) || [], hit = c.filter(m => dims(m) && dims(m) === dims(f)), n = nameDate(f.name);
   if (hit.length && hit.every(m => C.month(m.wall) === C.month(hit[0].wall)) && hit[0].wall != null) { f.when = hit[0].wall; f.from = 'MYBOX 목록'; }
-  else if (n) { f.when = n; f.from = '파일 이름'; }
+  else if (n) { f.when = n; f.from = BOXY.test(f.name) ? 'MYBOX 이름' : '파일 이름'; }
   else if (f.born - f.mtime > 864e5) { f.when = f.wall; f.from = '파일 날짜'; }      // 내려받은 날보다 하루 넘게 앞선 날짜만 믿는다
   else { f.when = null; f.from = ''; }
 }
@@ -84,22 +86,22 @@ function markSame(units, kept) {
   for (const u of all) for (const f of files(u)) count.set(f.size, (count.get(f.size) || 0) + 1);
   const id = f => f.size && count.get(f.size) > 1 ? (f.hash ??= (() => { try { return hash(f.path); } catch { return ''; } })()) || null : null;
   /* 남길 것을 먼저: 이미 정리한 것 → (1) 같은 꼬리표가 없는 이름 → 이름 순 */
-  const tail = u => /\(\d+\)|copy|복사본/i.test(u.main.name) ? 1 : 0, seen = new Map();
-  const add = u => { for (const f of files(u)) { const h = id(f); if (h && !seen.has(h)) seen.set(h, f); } };
+  const tail = u => /\(\d+\)|copy|복사본/i.test(u.main.name) ? 1 : BOXY.test(u.main.name) ? 0.5 : 0, seen = new Map(), owner = new Map();
+  const add = u => { for (const f of files(u)) { const h = id(f); if (h && !seen.has(h)) { seen.set(h, f); owner.set(h, u); } } };
   kept.forEach(add);
   for (const u of units.slice().sort((a, b) => tail(a) - tail(b) || files(b).length - files(a).length || (a.main.path < b.main.path ? -1 : 1))) {
     const hs = files(u).map(id);
-    if (hs.every(h => h && seen.has(h))) u.same = seen.get(hs[0]); else add(u);       // 라이브 포토는 사진과 영상이 모두 같아야 한다
+    if (hs.every(h => h && seen.has(h))) { u.same = seen.get(hs[0]); owner.get(hs[0]).paired = true; } else add(u);       // 라이브 포토는 사진과 영상이 모두 같아야 한다
   }
 }
 
-/* 같은 사진인데 파일이 다른 것: 찍은 초와 사진 이름(번호)이 모두 같을 때만. 딸린 파일이 많은 쪽 → 가로세로가 큰 쪽 → 용량이 큰 쪽을 남긴다.
+/* 같은 사진인데 파일이 다른 것: 찍은 초와 사진 이름(번호)이 모두 같을 때, 또는 MYBOX가 이름을 바꾼 것. 딸린 파일이 많은 쪽 → 가로세로가 큰 쪽 → 용량이 큰 쪽을 남긴다.
    초는 같은데 이름이 다르면 연속 사진일 수 있어 건드리지 않고 수만 센다 */
-const SURE = new Set(['촬영 정보', 'MYBOX 목록', '아이폰 목록']);
+const SURE = new Set(['촬영 정보', 'MYBOX 목록', 'MYBOX 이름', '아이폰 목록']);
 function markTwin(units, kept) {
   const g = new Map(), files = u => [u.main, ...u.extra, ...(u.live || [])], sum = u => files(u).reduce((a, f) => a + f.size, 0), px = u => (u.main.w || 0) * (u.main.h || 0);
   for (const u of [...kept, ...units]) if (!u.same && u.main.when != null && SURE.has(u.main.from)) { const k = u.main.kind + u.main.when; (g.get(k) || g.set(k, []).get(k)).push(u); }
-  let unsure = 0; const isNew = new Set(units);
+  let unsure = 0; const isNew = new Set(units), same0 = (by, u) => (by.get(u.main.stem || u.main.name.toLowerCase()) || []).some(x => x.twin === u);
   for (const l of g.values()) {
     if (l.length < 2) continue;
     const by = new Map(); for (const u of l) { const k = u.main.stem || u.main.name.toLowerCase(); (by.get(k) || by.set(k, []).get(k)).push(u); }
@@ -107,8 +109,14 @@ function markTwin(units, kept) {
       same.sort((a, b) => files(b).length - files(a).length || px(b) - px(a) || sum(b) - sum(a) || isNew.has(a) - isNew.has(b));
       for (const u of same.slice(1)) u.twin = same[0];
     }
-    const left = l.filter(u => !u.twin), a = left.filter(u => isNew.has(u)), b = left.filter(u => !isNew.has(u));
-    if (a.length && b.length) unsure += Math.min(a.length, b.length);
+    /* MYBOX가 이름을 바꾼 것: 같은 초의 폰 이름 쪽과 장수가 같고 가로세로 비율이 맞을 때만. 여러 장이면 짝을 헷갈릴 수 있으니 한쪽을 통째로 남긴다 */
+    const left = l.filter(u => !u.twin && !u.paired && !same0(by, u)), a = left.filter(u => !BOXY.test(u.main.name)), b = left.filter(u => BOXY.test(u.main.name));
+    if (!a.length || !b.length || !left.some(u => isNew.has(u))) { const n = left.filter(u => isNew.has(u)).length; unsure += Math.min(n, left.length - n); continue; }
+    const shape = u => { const d = [u.main.w, u.main.h].filter(Boolean).sort((x, y) => x - y); return d.length === 2 ? d[0] / d[1] : null; }, near = (x, y) => x == null || y == null || Math.abs(x - y) < 0.02;
+    const sa = a.map(shape).sort(), sb = b.map(shape).sort();
+    if (a.length !== b.length || !sa.every((x, i) => near(x, sb[i]))) { unsure += Math.min(a.length, b.length); continue; }
+    const tot = (x, f) => x.reduce((n, u) => n + f(u), 0), aWin = (tot(a, u => files(u).length) - tot(b, u => files(u).length) || tot(a, px) - tot(b, px) || tot(a, sum) - tot(b, sum)) >= 0, [win, lose] = aWin ? [a, b] : [b, a];
+    const ord = (x, y) => x.main.name < y.main.name ? -1 : 1; win.sort(ord); lose.sort(ord).forEach((u, i) => { u.twin = win[i]; });
   }
   return unsure;
 }
@@ -144,8 +152,9 @@ function received(pl) {
     const f = u.main, zs = new Set([f.size, ...(u.live || []).map(v => f.size + v.size)]);
     for (const z of zs) { put(size, f.kind + z + dims(f), u); for (const t of new Set([f.wall, f.kst, f.alt].filter(x => x != null))) put(time, f.kind + z + '|' + t, u); }
   }
+  for (const u of [...pl.kept, ...pl.units]) if (u.live) for (const t of new Set([u.main.wall, u.main.kst, u.main.when].filter(x => x != null))) put(time, 'L|' + t, u);
   const used = new Set(), years = new Map(), miss = [], take = l => { const u = (l || []).find(u => !used.has(u)); if (u) used.add(u); return !!u; };
-  const left = pl.rows.filter(m => !take(time.get(m.kind + m.size + '|' + m.wall))).filter(m => !take(size.get(m.kind + m.size + dims(m)))); const gone = new Set(left);
+  const left = pl.rows.filter(m => !take(time.get(m.kind + m.size + '|' + m.wall)) && !(m.live && take(time.get('L|' + m.wall)))).filter(m => !take(size.get(m.kind + m.size + dims(m)))); const gone = new Set(left);
   for (const m of pl.rows) { const y = m.wall == null ? '모름' : C.fmtTime(m.wall).slice(0, 4), r = years.get(y) || years.set(y, { all: 0, miss: 0 }).get(y); r.all++; if (gone.has(m)) { r.miss++; miss.push(m); } }
   return { all: pl.rows.length, miss, years: [...years].sort((a, b) => a[0] < b[0] ? -1 : 1) };
 }
@@ -162,7 +171,7 @@ function report(pl, rc, id) {
   const html = `<!DOCTYPE html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>사진 분류 미리보기</title><style>body{margin:0 auto;max-width:1100px;padding:24px 16px 60px;font:16px/1.55 "Noto Sans KR","Malgun Gothic",sans-serif;color:#111;background:#fff;word-break:keep-all}h1{font-size:34px;line-height:1.2;margin:0 0 6px}h2{margin:34px 0 8px;font-size:22px;border-top:4px solid #111;padding-top:14px}table{border-collapse:collapse;width:100%}th{text-align:left;color:#555;font-size:14px;border-bottom:2px solid #111;padding:6px 8px 6px 0}td{border-bottom:1px solid #ddd;padding:8px 8px 8px 0;vertical-align:top}.r{text-align:right}.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px}.g img{width:100%;height:110px;object-fit:cover;background:#eee}.s{color:#555;font-size:14px}b.x{color:#c40024}</style>
 <h1>${n0(pl.units.length)}장을 이렇게 나눕니다</h1><p>${esc(pl.src)} → ${esc(pl.to)}<br>옮기기만 하고 지우지 않습니다. 라이브 포토는 사진과 짧은 영상을 한 장으로 세고 함께 옮깁니다.</p>
 <table><tr><th>폴더</th><th class="r">개수</th><th class="r">용량</th></tr>${S.map(s => `<tr><td>${s.t}</td><td class="r">${n0(s.n)}</td><td class="r">${gb(s.z)}</td></tr>`).join('')}</table>
-<p class="s">${pl.units.some(u => u.twin) || pl.swapped.length ? `「${TWIN}」은 찍은 초와 이름이 같은 사진 가운데 작은 쪽입니다. ` : ''}${pl.swapped.length ? `이미 정리한 것 가운데 ${n0(pl.swapped.length)}장은 더 큰 파일이 들어와 그 폴더로 비켜 줍니다. ` : ''}${pl.unsure ? `<b class="x">같은 초에 찍었지만 이름이 달라 그대로 둔 것이 ${n0(pl.unsure)}장 있습니다.</b> ` : ''}${none ? `찍은 날을 알 수 없는 것 ${n0(none)}장은 「날짜모름」 폴더로 갑니다. ` : ''}${pl.rest.n ? `사진·영상이 아닌 파일 ${n0(pl.rest.n)}개는 그대로 둡니다. ` : ''}${pl.rest.zip ? `<b class="x">압축 파일 ${pl.rest.zip}개는 먼저 풀어 주세요.</b>` : ''}</p>
+<p class="s">${pl.units.some(u => u.twin) || pl.swapped.length ? `「${TWIN}」은 같은 때 찍은 같은 사진 가운데 작은 쪽입니다. ` : ''}${pl.swapped.length ? `이미 정리한 것 가운데 ${n0(pl.swapped.length)}장은 더 큰 파일이 들어와 그 폴더로 비켜 줍니다. ` : ''}${pl.unsure ? `<b class="x">같은 초에 찍었지만 같은 사진인지 확실하지 않아 그대로 둔 것이 ${n0(pl.unsure)}장 있습니다.</b> ` : ''}${none ? `찍은 날을 알 수 없는 것 ${n0(none)}장은 「날짜모름」 폴더로 갑니다. ` : ''}${pl.rest.n ? `사진·영상이 아닌 파일 ${n0(pl.rest.n)}개는 그대로 둡니다. ` : ''}${pl.rest.zip ? `<b class="x">압축 파일 ${pl.rest.zip}개는 먼저 풀어 주세요.</b>` : ''}</p>
 ${rc ? `<h2>MYBOX에서 다 받았는지</h2><p>목록 ${n0(rc.all)}건 가운데 ${n0(rc.all - rc.miss.length)}건을 받았고, 못 찾은 것은 <b class="x">${n0(rc.miss.length)}건</b>입니다.</p><table><tr><th>찍은 해</th><th class="r">목록</th><th class="r">받은 것</th><th class="r">못 찾은 것</th></tr>${rc.years.map(([y, r]) => `<tr><td>${y}</td><td class="r">${n0(r.all)}</td><td class="r">${n0(r.all - r.miss)}</td><td class="r">${n0(r.miss)}</td></tr>`).join('')}</table>` : ''}
 <h2>찍은 기기</h2><table>${[...dev].sort((a, b) => b[1] - a[1]).slice(0, 30).map(([k, n]) => `<tr><td>${esc(k)}</td><td class="r">${n0(n)}</td></tr>`).join('')}</table>
 ${S.filter(s => s.n).map(s => `<h2>${s.t} <span class="s">${n0(s.n)}장 가운데 몇 장</span></h2><div class="g">${pick(s.us).map(u => `<div><img loading="lazy" src="${url(u.main.path)}" alt=""><div class="s">${esc(u.main.name)}</div></div>`).join('') || '<p class="s">미리 보여 줄 수 있는 형식(JPG·PNG)이 없습니다.</p>'}</div>`).join('')}</html>`;
@@ -230,7 +239,7 @@ async function main(argv) {
   const id = stamp(new Date()), rc = received(pl), page = report(pl, rc, id);
   for (const s of sums(pl)) console.log(`  ${s.t}: ${n0(s.n)}장, ${gb(s.z)}`);
   if (rc) console.log(`MYBOX 목록 ${n0(rc.all)}건 가운데 못 찾은 것 ${n0(rc.miss.length)}건`);
-  if (pl.unsure) console.log(`같은 초에 찍었지만 이름이 달라 그대로 둔 것 ${n0(pl.unsure)}장`);
+  if (pl.unsure) console.log(`같은 초에 찍었지만 같은 사진인지 확실하지 않아 그대로 둔 것 ${n0(pl.unsure)}장`);
   if (pl.unread) console.log(`읽지 못해 그대로 둔 것 ${n0(pl.unread)}개`);
   if (pl.rest.zip) console.log(`압축 파일 ${pl.rest.zip}개는 풀지 않아서 빠졌어요.`);
   console.log(`미리보기: ${page}`);

@@ -63,6 +63,21 @@ const rel = (d, name) => all(d).filter(p => path.basename(p) === name).map(p => 
     assert(fs.readFileSync(path.join(out, d + 'IMG_1.JPG')).includes('big')); assert(fs.readFileSync(path.join(out, d + 'IMG_2.JPG')).includes('bigger one')); assert(fs.readFileSync(path.join(out, w + 'IMG_1.JPG')).includes('small'));
     assert.deepEqual(sums(out), [...b1, ...b2].sort()); assert.deepEqual(S.undo(out).bad, []); assert.deepEqual(sums(ph), b2); assert.deepEqual(sums(out), b1); assert.deepEqual(S.undo(out).bad, []); assert.deepEqual(sums(box), b1);
   });
+  await ok('MYBOX가 이름을 바꾼 사진도 폰 것과 짝을 찾는다', async () => {
+    const box = path.join(root, 'c', 'MYBOX'), ph = path.join(root, 'c', '아이폰'), out = path.join(root, 'c', '사진정리'), U = '_E1780179-1BC0-4A1F-A03F-395E70279698', at = s => `2024:11:14 19:18:${s}`;
+    const live = jpg({ t: at('57'), ...I, pad: 'L' }), mov = Buffer.from('same movie');
+    put(path.join(ph, 'IMG_10.JPG'), live); put(path.join(ph, 'IMG_10.MOV'), mov); put(path.join(box, 'P20241114_191857385' + U + '.JPG'), live); put(path.join(box, 'P20241114_191857385' + U + '.MOV'), mov);     // 내용까지 같음
+    put(path.join(ph, 'IMG_11.JPG'), jpg({ t: '2024:11:12 14:33:20', w: 1400, h: 1050, pad: 'original' })); put(path.join(box, 'P20241112_143320758' + U + '.JPG'), jpg({ w: 1050, h: 1400, pad: 's' }));               // 줄어든 사본, 촬영 정보 없음
+    for (const i of [1, 2]) { put(path.join(ph, `IMG_2${i}.JPG`), jpg({ t: '2024:11:13 10:00:00', ...I, pad: 'burst' + i })); put(path.join(box, `P20241113_100000${i}00${U}.JPG`), jpg({ t: '2024:11:13 10:00:00', ...I, w: 2016, h: 1512, pad: 'b' + i })); }   // 같은 초 두 장씩
+    for (const i of [1, 2]) put(path.join(ph, `IMG_3${i}.JPG`), jpg({ t: '2024:11:13 11:00:00', ...I, pad: 'x' + i })); put(path.join(box, `P20241113_110000100${U}.JPG`), jpg({ t: '2024:11:13 11:00:00', ...I, w: 2016, h: 1512 }));     // 장수가 다르면 그대로
+    put(path.join(ph, 'IMG_41.JPG'), jpg({ t: '2024:11:13 12:00:00', ...I })); put(path.join(box, `P20241113_120000100${U}.JPG`), jpg({ t: '2024:11:13 12:00:00', ...I, w: 1000, h: 1000 }));     // 비율이 다르면 그대로
+    const b0 = [...sums(box), ...sums(ph)].sort(), csv = path.join(root, 'c', 'MYBOX목록_y.csv'); put(csv, C.toCsv([['찍은 시각', '올린 시각', '크기(바이트)', '종류', '가로', '세로', '바꾼 시각'], ['2024-11-14 19:18:57', '', '99999', '라이브 포토', 4032, 3024, '']]));
+    for (const [i, d] of [box, ph].entries()) { const q = await S.plan(d, out, csv, null); if (!i) assert.equal(S.received(q).miss.length, 0); else assert.equal(q.unsure, 2); assert.deepEqual(S.run(q, '2026010' + (i + 1) + '_000000').bad, []); }
+    const main = all(out).map(p => path.relative(out, p).split(path.sep).join('/')).filter(p => !/^[67]_/.test(p)).map(p => path.basename(p)).sort();
+    assert.deepEqual(main.filter(n => /^IMG/.test(n)), ['IMG_11.JPG', 'IMG_21.JPG', 'IMG_22.JPG', 'IMG_31.JPG', 'IMG_32.JPG', 'IMG_41.JPG']);
+    assert.deepEqual(main.filter(n => /^P/.test(n)).map(n => n.slice(0, 18)), ['P20241113_11000010', 'P20241113_12000010', 'P20241114_19185738', 'P20241114_19185738']);
+    assert.deepEqual([...sums(box), ...sums(ph), ...sums(out)].sort(), b0); S.undo(out); assert.deepEqual(S.undo(out).bad, []); assert.deepEqual([...sums(box), ...sums(ph)].sort(), b0);
+  });
   await ok('받는 중인 폴더를 알아본다', () => assert.equal(S.fresh(src), true));
   await ok('넓은 폴더와 정리한 폴더는 거절한다', () => { const h = os.homedir(); for (const d of [path.parse(h).root, h, path.dirname(h)]) assert(S.refuse(d, path.join(root, 'x')), d); assert(S.refuse(to, to)); assert(S.refuse(path.join(root, '없는폴더'), to)); assert.equal(S.refuse(src, to), ''); });
   await ok('파일 이름에서 날짜', () => { const d = s => { const t = S.nameDate(s); return t == null ? null : C.fmtTime(t); }; assert.equal(d('Screenshot_2024-03-01-12-34-56.png'), '2024-03-01 12:34:56'); assert.equal(d('20210102_030405.jpg'), '2021-01-02 03:04:05'); assert.equal(d('IMG_1234.JPG'), null); assert.equal(d('1612345678901.jpg'), null); });
