@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>사진 목록 대조</title>
+<meta name="claude:search" content="폰 사진 목록과 클라우드(MYBOX) 사진 목록을 맞춰 보고, 클라우드에 없는 사진을 찾아 주는 한국어 화면. 사진 폴더나 CSV 목록 두 개를 고르면 그 기기 안에서만 읽어 판정 한 줄, 달별 표, 없음·애매함 목록을 보여 주고 파일로 저장한다. 흰 바탕에 검정과 빨강 큰 숫자. 사진 백업 확인, 사진 비교, 누락 찾기 도구.">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#f3f3f1);--sub:light-dark(#5b5b58,#aaaaa5);--line:light-dark(#d9d9d5,#33332f);--soft:light-dark(#f2f2ef,#1c1c1a);
+--slab:light-dark(#111,#262624);--red:#d90429;--redink:light-dark(#c40024,#ff6b78);--mid:light-dark(#a3a39d,#7d7d77)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,-apple-system,"Malgun Gothic",sans-serif;overflow-x:clip;word-break:keep-all;overflow-wrap:anywhere}
+h1,h2,h3,p,ul,dl,dd{margin:0;padding:0}ul{list-style:none}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer;background:none;border:0;padding:0;text-align:inherit}
+:focus-visible{outline:3px solid var(--redink);outline-offset:2px}
+[hidden]{display:none!important}
+.band{padding-inline:max(16px,calc((100vw - 1120px)/2))}
+.sub{color:var(--sub);font-size:14px}.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.btn{min-height:44px;padding:8px 16px;border:2px solid currentColor;font-weight:700;display:inline-flex;align-items:center;justify-content:center}
+.btn.main{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.btn:disabled{opacity:.45;cursor:default}
+header{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;justify-content:space-between;padding-block:14px}
+h1{font-size:20px;font-weight:900}
+.link{min-height:44px;font-weight:700;text-decoration:underline;text-underline-offset:4px}
+/* 두 목록 */
+#slots{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.slot{color:#fff;padding:clamp(20px,4vw,44px) max(16px,calc((100vw - 1120px)/2)) clamp(20px,4vw,40px) 28px;display:grid;gap:14px;align-content:start}
+.slot.phone{background:var(--slab);padding-right:28px;padding-left:max(16px,calc((100vw - 1120px)/2))}.slot.box{background:var(--red)}
+.slot h2{font-size:clamp(30px,5.4vw,52px);line-height:1.05;font-weight:900}
+.slot .acts{display:flex;flex-wrap:wrap;gap:10px}
+.slot .btn.fill{background:#fff;color:#111;border-color:#fff}
+.slot .state{font-size:17px;font-weight:700;min-height:1.55em}
+.slot p,.slot li{max-width:34em}.slot details{font-size:15px}.slot summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:700;text-decoration:underline;text-underline-offset:4px}
+.slot details ul{display:grid;gap:8px;list-style:disc;padding-left:1.2em}
+#slots:not(.done) .slot{min-height:min(58vh,540px)}
+.slot.over{outline:4px dashed #fff;outline-offset:-12px}
+.slot progress{width:100%;height:10px;accent-color:#fff}
+.done .slot{padding-block:16px;gap:6px}.done .slot h2{font-size:20px}.done .slot .help{display:none}.done .slot .btn{min-height:44px;padding:4px 12px;font-size:15px;border-width:1.5px}
+@media(max-width:640px){#slots:not(.done) .slot{min-height:0}#slots{grid-template-columns:minmax(0,1fr)}.slot,.slot.phone{padding-inline:16px}.done#slots{grid-template-columns:minmax(0,1fr)}}
+.msg{padding-block:12px;border-bottom:1px solid var(--line);font-weight:500}.msg.bad{color:var(--redink);font-weight:700}
+/* 판정 */
+#verdict{padding-block:clamp(24px,5vw,52px) 24px;display:grid;gap:18px}
+#verdict h2{font-size:clamp(27px,5.6vw,48px);line-height:1.22;font-weight:900;text-wrap:balance}
+#verdict h2 b{color:var(--redink);font-weight:900}
+.split{display:flex;gap:3px;height:clamp(34px,6vw,56px)}
+.split i{display:block;min-width:3px}.s-ok{background:var(--ink)}.s-maybe{background:repeating-linear-gradient(135deg,var(--mid) 0 5px,var(--bg) 5px 9px)}.s-no{background:var(--red)}
+.keys{display:flex;flex-wrap:wrap;gap:4px 22px;font-size:15px}.keys span::before{content:"";display:inline-block;width:13px;height:13px;margin-right:8px;vertical-align:-1px;background:var(--k)}
+.keys .k-ok{--k:var(--ink)}.keys .k-no{--k:var(--red)}.keys .k-maybe::before{background:repeating-linear-gradient(135deg,var(--mid) 0 3px,var(--bg) 3px 5px);outline:1px solid var(--mid);outline-offset:-1px}
+#notes{border-top:2px solid var(--ink);display:grid}
+#notes li{padding:10px 0;border-bottom:1px solid var(--line)}#notes li.warn{font-weight:700;color:var(--redink)}
+section.part{border-top:4px solid var(--ink);padding-block:20px 34px;display:grid;gap:14px}
+.part>h2{font-size:clamp(21px,3.6vw,28px);font-weight:900;line-height:1.25}
+table{border-collapse:collapse;width:100%}th{font-size:14px;font-weight:700;color:var(--sub);text-align:left;padding:8px 10px 8px 0;border-bottom:2px solid var(--ink);vertical-align:bottom}
+td{padding:9px 10px 9px 0;border-bottom:1px solid var(--line);vertical-align:top}th.r,td.r{text-align:right}td:last-child,th:last-child{padding-right:0}
+#months td{vertical-align:middle;padding-block:0;height:44px}#months .mbar{width:32%}#months .mbar div{display:flex;gap:2px;height:14px}#months .mbar i{display:block}
+#months button{min-height:44px;font-weight:700;text-decoration:underline;text-underline-offset:4px;white-space:nowrap}#months tr[aria-selected=true]{background:var(--soft)}
+#months .hot{color:var(--redink);font-weight:900}
+.tabs{display:flex;flex-wrap:wrap;gap:0}.tabs button{min-height:44px;padding:6px 16px;border:2px solid var(--ink);margin-right:-2px;font-weight:700}.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.tools{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
+.tools input[type=search],.tools select{min-height:44px;border:2px solid var(--line);background:var(--bg);padding:6px 12px;font-size:16px}.tools input[type=search]{flex:1 1 220px;max-width:360px}
+.tools label{display:inline-flex;align-items:center;gap:8px;min-height:44px;font-weight:700}input[type=checkbox]{width:20px;height:20px;accent-color:var(--red)}
+#rows td:nth-child(3),#rows th:nth-child(3){padding-right:24px}#months td:nth-child(5),#months th:nth-child(5){padding-right:24px}
+#rows .nm{font-weight:700}#rows .why{color:var(--sub);font-size:15px}
+.tag{display:inline-block;font-size:13px;font-weight:700;padding:0 7px;border:1.5px solid currentColor;margin-left:6px;white-space:nowrap}.tag.no{background:var(--red);border-color:var(--red);color:#fff}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0 24px}.figs div{border-top:1px solid var(--line);padding:10px 0}.figs dt{font-size:14px;color:var(--sub)}.figs dd{font-size:26px;font-weight:900;line-height:1.25}
+footer{border-top:1px solid var(--line);padding-block:18px 40px}
+@media(max-width:600px){#months .mbar{display:none}#months table{font-size:15px}
+#months td:nth-child(5),#months th:nth-child(5){padding-right:0}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:block;border:0;padding:2px 0;text-align:left!important}}
+</style>
+</head>
+<body>
+<header class="band"><h1>사진 목록 대조</h1><button class="link" id="demo" type="button">예시 자료로 보기</button></header>
+
+<div id="slots">
+  <div class="slot phone" id="slotP">
+    <h2>폰 사진</h2>
+    <p class="help">폰에서 PC로 옮긴 사진 폴더를 고르면, 사진마다 이름·찍은 시각·크기만 읽어요.</p>
+    <p class="state" id="stP" aria-live="polite">아직 없어요</p>
+    <progress id="pg" max="1" value="0" hidden></progress>
+    <div class="acts">
+      <button class="btn fill" id="pickDir" type="button">사진 폴더 고르기</button>
+      <button class="btn" id="pickP" type="button">목록 파일 고르기</button>
+      <button class="btn" id="stop" type="button" hidden>멈춤</button>
+      <button class="btn" id="saveP" type="button" hidden>목록 저장</button>
+    </div>
+    <details class="help"><summary>폰에서 옮기기 전에 볼 것</summary><ul>
+      <li>아이폰 설정 → 앱 → 사진 맨 아래 「Mac 또는 PC로 전송」을 「원본 유지」로 둡니다. 「자동」이면 형식이 바뀌어 이름과 크기가 달라져요.</li>
+      <li>설정 → 내 이름 → iCloud → 사진에서 「저장 공간 최적화」가 켜져 있으면 폰에 원본이 없는 사진이 있어요. 이때는 폴더에 들어온 사진이 전부가 아닐 수 있어요.</li>
+      <li>폴더를 고를 때 크롬이 「업로드」라는 말로 물을 수 있어요. 이 화면이 읽도록 허락하는 것이고, 밖으로 보내는 것은 없어요. 폴더를 여기로 끌어다 놓아도 돼요.</li>
+    </ul></details>
+  </div>
+  <div class="slot box" id="slotB">
+    <h2>MYBOX</h2>
+    <p class="help">MYBOX에서 받은 사진 목록 파일(CSV)을 고르세요. 사진은 필요 없고 목록만 있으면 돼요.</p>
+    <p class="state" id="stB" aria-live="polite">아직 없어요</p>
+    <div class="acts"><button class="btn fill" id="pickB" type="button">목록 파일 고르기</button></div>
+    <details class="help"><summary>목록 파일에 있어야 할 칸</summary><ul>
+      <li>첫 줄은 칸 이름이에요: 파일 이름, 찍은 시각, 올린 시각, 크기(바이트), 종류, 가로, 세로, 폴더.</li>
+      <li>「파일 이름」은 꼭 있어야 하고, 「찍은 시각」이 초까지 있어야 가장 정확해요.</li>
+      <li>받은 파일을 엑셀에서 다시 저장하면 초가 빠질 수 있어요. 받은 그대로 넣어 주세요.</li>
+    </ul></details>
+  </div>
+</div>
+<input type="file" id="fDir" webkitdirectory multiple hidden><input type="file" id="fP" accept=".csv,.tsv,.txt" hidden><input type="file" id="fB" accept=".csv,.tsv,.txt" multiple hidden>
+<p class="band msg" id="msg" role="status" hidden></p>
+
+<main class="band" id="out" hidden>
+  <div id="verdict"><h2 id="say"></h2><div class="split" id="split" aria-hidden="true"></div><p class="keys" id="keys"></p><p class="sub" id="say2"></p></div>
+  <ul id="notes"></ul>
+  <section class="part" style="margin-top:30px"><h2 id="mSay"></h2>
+    <div id="months"><table><thead><tr><th>달</th><th class="r">폰</th><th class="r">MYBOX</th><th class="r">없는 것</th><th class="r">애매한 것</th><th class="mbar"></th></tr></thead><tbody></tbody></table></div>
+    <button class="link" id="moreM" type="button" hidden></button>
+  </section>
+  <section class="part" id="lists"><h2 id="lSay"></h2>
+    <div class="tabs" id="tabs" role="group" aria-label="볼 목록"></div>
+    <div class="tools"><input type="search" id="q" placeholder="파일 이름으로 찾기" aria-label="파일 이름으로 찾기"><label><input type="checkbox" id="vid">영상만</label>
+      <select id="sort" aria-label="차례"><option value="t">최근 것부터</option><option value="o">오래된 것부터</option><option value="s">큰 것부터</option></select>
+      <button class="btn" id="mclr" type="button" hidden></button><button class="btn main" id="saveL" type="button">이 목록 저장</button></div>
+    <table class="stack" id="rows"><thead><tr><th>이름</th><th>찍은 시각</th><th class="r">크기</th><th>까닭</th></tr></thead><tbody></tbody></table>
+    <button class="btn" id="more" type="button" hidden></button>
+  </section>
+  <section class="part"><h2>결과가 맞는지 확인</h2><dl class="figs" id="figs"></dl>
+    <p>MYBOX 설정 화면에 나오는 사용량과 위의 용량이 비슷한지 보세요. 고른 기간만 받았다면 그만큼 적은 것이 정상이에요.</p>
+    <p>확실히 올라가 있다고 아는 사진 3장과, 방금 찍어 아직 안 올라간 사진 1장을 위의 「전체」 목록에서 이름으로 찾아보세요. 앞의 3장은 「있음」, 뒤의 1장은 「없음」이어야 해요.</p>
+    <p><label class="tools" style="font-weight:700">MYBOX 목록의 시각 <select id="zone"><option value="auto">알아서 맞추기</option><option value="kst">한국 시간</option><option value="utc">세계 표준시</option></select></label></p>
+  </section>
+</main>
+<footer class="band sub">고른 파일은 이 기기 안에서만 읽고, 어디로도 보내지 않아요. 화면을 닫으면 읽은 내용도 사라져요.</footer>
+
+<script src="core.js"></script>
+<script>
+{
+const C = Core, $ = id => document.getElementById(id), esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const n0 = n => Number(n).toLocaleString('ko-KR'), PAGE = 100, MSHOW = 24;
+const gb = b => b >= 1073741824 ? (b / 1073741824).toFixed(1) + 'GB' : b >= 1048576 ? (b / 1048576).toFixed(1) + 'MB' : b ? Math.max(1, Math.round(b / 1024)) + 'KB' : '0';
+const NAME = { ok: '있음', maybe: '애매함', no: '없음' };
+let phone = null, box = null, R = null, demo = false, tab = 'no', mon = null, shown = PAGE, allM = false, halt = false, busy = false, dl = null;
+let boxNames = '';
+const framed = (() => { try { return self !== top; } catch { return true; } })();
+if (window.claude && claude.use) claude.use('downloads').then(d => { dl = d; }).catch(() => {});
+
+const say = (t, bad) => { $('msg').hidden = !t; $('msg').textContent = t || ''; $('msg').classList.toggle('bad', !!bad); };
+const oops = e => say('읽다가 멈췄어요: ' + (e && e.message || e), true);
+
+/* ── 넣기 ── */
+$('pickDir').onclick = () => $('fDir').click(); $('pickP').onclick = () => $('fP').click(); $('pickB').onclick = () => $('fB').click(); $('stop').onclick = () => { halt = true; };
+$('fDir').onchange = e => { const fs = [...e.target.files].map(f => ({ file: f, path: f.webkitRelativePath })); e.target.value = ''; if (fs.length) readFolder(fs).catch(oops); };
+$('fP').onchange = e => { const f = [...e.target.files]; e.target.value = ''; loadCsv(f, 'phone').catch(oops); };
+$('fB').onchange = e => { const f = [...e.target.files]; e.target.value = ''; loadCsv(f, 'box').catch(oops); };
+
+async function loadCsv(fs, who) {
+  if (!fs.length || busy) return;
+  let files = [], bad = 0;
+  for (const f of fs) {
+    if (/\.xlsx?$/i.test(f.name)) return say(`「${f.name}」은 엑셀 파일이에요. CSV 파일을 넣어 주세요.`, true);
+    const r = C.rowsToFiles(C.parseCsv(C.decodeText(await f.arrayBuffer())));
+    if (r.err) return say(`「${f.name}」: ${r.err}`, true);
+    files = files.concat(r.files); bad += r.bad;
+  }
+  if (fs.length > 1) { const seen = new Set(); files = files.filter(f => { const k = [f.folder, f.name, f.wall, f.size].join('|'); return !seen.has(k) && seen.add(k); }); }
+  if (demo) { demo = false; phone = box = null; }
+  if (who === 'phone') phone = files; else { box = files; boxNames = fs.map(f => f.name).join(', '); }
+  say(bad ? `사진·영상이 아니거나 이름이 없는 줄 ${n0(bad)}개는 뺐어요.` : ''); go();
+}
+async function readFolder(list) {
+  if (busy) return;
+  const todo = list.filter(x => C.kindOf(C.nameParts(x.file.name).ext) && !x.file.name.startsWith('._'));
+  if (!todo.length) return say('고른 폴더에 사진이나 영상이 없어요.', true);
+  if (demo) { demo = false; box = null; } phone = null; R = null; busy = true; halt = false; say(''); draw();
+  $('stop').hidden = $('pg').hidden = false; $('pickDir').disabled = $('pickP').disabled = true; $('pg').max = todo.length;
+  const out = new Array(todo.length); let i = 0, done = 0, last = 0;
+  const work = async () => {
+    while (i < todo.length && !halt) {
+      const k = i++; out[k] = await C.readFile(todo[k].file, todo[k].path); done++;
+      if (performance.now() - last > 120) { last = performance.now(); $('pg').value = done; $('stP').textContent = `${n0(todo.length)}개 가운데 ${n0(done)}개 읽음`; await new Promise(r => setTimeout(r)); }
+    }
+  };
+  try { await Promise.all(Array.from({ length: 8 }, work)); }
+  finally { busy = false; $('stop').hidden = $('pg').hidden = true; $('pickDir').disabled = $('pickP').disabled = false; }
+  if (halt) { say(`멈췄어요. ${n0(todo.length)}개 가운데 ${n0(done)}개까지 읽었고, 다 읽지 않은 목록은 쓰지 않아요. 폴더를 다시 골라 주세요.`, true); return go(); }
+  phone = out.filter(Boolean); const fail = phone.filter(f => f.fail).length, skip = list.length - todo.length;
+  say([fail && `속을 읽지 못한 파일 ${n0(fail)}개는 파일 날짜로 넣었어요.`, skip && `사진·영상이 아닌 파일 ${n0(skip)}개는 뺐어요.`].filter(Boolean).join(' ')); go();
+}
+/* 끌어다 놓기 */
+async function walk(entry, path, out) {
+  if (entry.isFile) out.push({ file: await new Promise((a, b) => entry.file(a, b)), path: path + entry.name });
+  else { const rd = entry.createReader(); for (;;) { const part = await new Promise((a, b) => rd.readEntries(a, b)); if (!part.length) break; for (const e of part) await walk(e, path + entry.name + '/', out); } }
+}
+for (const [id, who] of [['slotP', 'phone'], ['slotB', 'box']]) {
+  const el = $(id);
+  el.ondragover = e => { e.preventDefault(); el.classList.add('over'); }; el.ondragleave = () => el.classList.remove('over');
+  el.ondrop = e => {
+    e.preventDefault(); el.classList.remove('over');
+    const ent = [...e.dataTransfer.items].map(x => x.webkitGetAsEntry && x.webkitGetAsEntry()).filter(Boolean), fs = [...e.dataTransfer.files];
+    if (fs.length && fs.every(f => /\.(csv|tsv|txt|xlsx?)$/i.test(f.name))) return loadCsv(fs, who).catch(oops);
+    if (who === 'box') return say('MYBOX 쪽에는 목록 파일(CSV)을 놓아 주세요.', true);
+    say('폴더 안의 파일을 세고 있어요.');
+    (async () => { const out = []; for (const x of ent) await walk(x, '', out); await readFolder(out); })().catch(oops);
+  };
+}
+for (const t of ['dragover', 'drop']) addEventListener(t, e => e.preventDefault());
+
+/* ── 맞추고 그리기 ── */
+function go() { mon = null; shown = PAGE; allM = false; tab = 'no'; $('q').value = ''; $('vid').checked = false; R = phone && box ? C.match(phone, box, { zone: $('zone').value }) : null; if (R && !R.no && R.maybe) tab = 'maybe'; draw(); if (R) $('slots').scrollIntoView({ block: 'start' }); }
+const cntState = fs => { const v = fs.filter(f => f.kind === 'v').length; return `파일 ${n0(fs.length)}개(사진 ${n0(fs.length - v)}, 영상 ${n0(v)}), ${gb(fs.reduce((a, f) => a + (f.size || 0), 0))}`; };
+function draw() {
+  $('stP').textContent = phone ? (demo ? '예시: ' : '') + cntState(phone) : '아직 없어요'; $('stB').textContent = box ? (demo ? '예시: ' : '') + cntState(box) : '아직 없어요';
+  $('saveP').hidden = !phone || demo; $('slots').classList.toggle('done', !!R); $('out').hidden = !R; $('demo').textContent = demo ? '예시 지우기' : '예시 자료로 보기';
+  if (demo) say('지금 보이는 것은 만든 예시 자료예요. 내 목록을 넣으면 바뀌어요.');
+  if (!R) return;
+  const r = R, pc = n => n / r.total * 100;
+  $('say').innerHTML = `폰 사진 ${n0(r.total)}장 가운데 ${n0(r.ok)}장이 올라가 있어요. 없는 것 <b>${n0(r.no)}장</b>, 애매한 것 ${n0(r.maybe)}장.`;
+  $('split').innerHTML = ['ok', 'maybe', 'no'].filter(k => r[k]).map(k => `<i class="s-${k}" style="flex:${pc(r[k])} 1 0"></i>`).join('');
+  $('keys').innerHTML = ['ok', 'maybe', 'no'].map(k => `<span class="k-${k}">${NAME[k]} <b class="num">${n0(r[k])}</b></span>`).join('');
+  $('say2').textContent = [r.videos && `영상 ${n0(r.videos)}개를 넣어 센 숫자예요.`, r.lives && `라이브 포토 ${n0(r.lives)}장은 사진과 짧은 영상을 한 장으로 셌어요.`, r.edited && `폰에서 고친 사진 ${n0(r.edited)}장도 원본과 한 장으로 셌어요.`].filter(Boolean).join(' ');
+  notes(); months(); list(); figs();
+}
+function notes() {
+  const r = R, L = [], d = w => C.fmtTime(w).slice(0, 10), add = (t, w) => L.push(`<li${w ? ' class="warn"' : ''}>${esc(t)}</li>`);
+  if (r.noTime === r.boxFiles) add('MYBOX 목록에 찍은 시각이 하나도 없어서 이름과 크기로만 맞췄어요.', 1);
+  else if (r.noTime) add(`MYBOX 목록 가운데 ${n0(r.noTime)}개는 찍은 시각이 없어서 이름과 크기로만 맞췄어요.`);
+  if (r.noSec) add(`MYBOX 목록 가운데 ${n0(r.noSec)}개는 시각에 초가 없어서 시각으로 맞추지 못했어요. 엑셀에서 다시 저장한 파일이면 받은 그대로의 파일을 넣어 주세요.`, 1);
+  if (r.before) add(`MYBOX 목록은 ${d(r.lo)}부터예요. 그보다 먼저 찍은 폰 사진 ${n0(r.before)}장은 목록 밖이라 맞춰 보지 못하고 「없음」이나 「애매함」에 들어 있어요. 더 앞 달부터 목록을 다시 받아 주세요.`, 1);
+  if (r.after) add(`MYBOX 목록의 가장 최근 사진은 ${d(r.hi)}에 찍은 것이에요. 그 뒤에 찍은 폰 사진 ${n0(r.after)}장은 올라간 짝이 없어요.`);
+  if (r.shift) add($('zone').value === 'utc' ? 'MYBOX 시각에 9시간을 더해 한국 시간으로 바꿔 맞췄어요.' : 'MYBOX 시각이 세계 표준시로 보여서 9시간을 더해 한국 시간으로 맞췄어요.');
+  if (r.liveMiss) add(`올라가 있는 라이브 포토 가운데 ${n0(r.liveMiss)}장은 MYBOX 목록에 사진만 있고 움직이는 짧은 영상은 보이지 않아요.`, 1);
+  if (r.noShot) add(`폰 사진 ${n0(r.noShot)}장은 사진 안에 찍은 시각이 없어요(화면 캡처, 받은 사진 등). 파일 날짜만 맞은 것은 「있음」으로 보지 않았어요.`);
+  if (r.renamed) add('MYBOX의 파일 이름이 폰과 달라서, 이름은 빼고 찍은 시각 위주로 맞췄어요.');
+  if (r.dup) add(`MYBOX에 같은 사진이 두 번 이상 올라간 것 ${n0(r.dup)}개는 하나로 셌어요.`);
+  $('notes').innerHTML = L.join(''); $('notes').hidden = !L.length;
+}
+const mName = m => m ? `${m.slice(0, 4)}년 ${+m.slice(5)}월` : '날짜 모름';
+function months() {
+  const all = R.months.filter(m => m.phone), only = R.months.filter(m => !m.phone), rows = allM ? R.months : all.slice(0, MSHOW), mx = Math.max(1, ...all.map(m => m.phone)), miss = all.filter(m => m.no);
+  const top = miss.slice().sort((a, b) => b.no - a.no)[0];
+  $('mSay').textContent = !miss.length ? '빠진 사진이 있는 달은 없어요.' : miss.length === 1 ? `빠진 사진은 모두 ${mName(top.month)}에 있어요.` : `${n0(all.length)}달 가운데 ${n0(miss.length)}달에 빠진 사진이 있고, ${mName(top.month)}이 ${n0(top.no)}장으로 가장 많아요.`;
+  $('months').querySelector('tbody').innerHTML = rows.map(m => `<tr aria-selected="${mon === m.month}"><td>${m.phone ? `<button type="button" data-m="${m.month}">${mName(m.month)}</button>` : mName(m.month)}</td><td class="r num">${n0(m.phone)}</td><td class="r num">${n0(m.box)}</td><td class="r num${m.no ? ' hot' : ''}">${n0(m.no)}</td><td class="r num">${n0(m.maybe)}</td><td class="mbar"><div style="width:${m.phone / mx * 100}%">${[['ok', m.phone - m.no - m.maybe], ['maybe', m.maybe], ['no', m.no]].filter(x => x[1]).map(x => `<i class="s-${x[0]}" style="flex:${x[1]} 1 0"></i>`).join('')}</div></td></tr>`).join('');
+  const hid = R.months.length - rows.length; $('moreM').hidden = !hid && !allM; $('moreM').textContent = allM ? '줄여 보기' : `나머지 ${n0(hid)}달 더 보기` + (only.length ? ` (MYBOX에만 있는 달 ${n0(only.length)}달 포함)` : '');
+}
+$('moreM').onclick = () => { allM = !allM; months(); };
+$('months').onclick = e => { const b = e.target.closest('[data-m]'); if (!b) return; mon = mon === b.dataset.m ? null : b.dataset.m; shown = PAGE; months(); list(); if (mon != null) $('lists').scrollIntoView({ block: 'start' }); };
+function picked() {
+  const q = $('q').value.trim().toLowerCase(), v = $('vid').checked, s = $('sort').value;
+  return R.units.filter(u => (tab === 'all' || u.st === tab) && (!v || u.main.kind === 'v') && (mon == null || C.month(u.main.wall) === mon) && (!q || [u.main, ...u.extra, ...(u.live || [])].some(f => f.name.toLowerCase().includes(q))))
+    .sort(s === 's' ? (a, b) => b.size - a.size : s === 'o' ? (a, b) => (a.main.wall ?? 0) - (b.main.wall ?? 0) : (a, b) => (b.main.wall ?? 0) - (a.main.wall ?? 0));
+}
+const label = u => (u.main.kind === 'v' ? '영상' : u.live ? '라이브' : '');
+function list() {
+  const base = R.units.filter(u => (!$('vid').checked || u.main.kind === 'v') && (mon == null || C.month(u.main.wall) === mon)), c = k => base.filter(u => k === 'all' || u.st === k).length;
+  $('tabs').innerHTML = [['no', '없음'], ['maybe', '애매함'], ['ok', '있음'], ['all', '전체']].map(([k, n]) => `<button type="button" data-t="${k}" aria-pressed="${tab === k}">${n} <span class="num">${n0(c(k))}</span></button>`).join('');
+  const L = picked(), sum = L.reduce((a, u) => a + u.size, 0), where = [mon != null && mName(mon), $('vid').checked && '영상', $('q').value.trim() && `「${$('q').value.trim()}」`].filter(Boolean).join(' ');
+  const head = { no: 'MYBOX에 없는 것', maybe: '애매한 것', ok: 'MYBOX에 있는 것', all: '폰에 있는 것' }[tab], vs = L.filter(u => u.main.kind === 'v'), vb = vs.reduce((a, u) => a + u.size, 0);
+  $('lSay').textContent = `${where ? where + ': ' : ''}${head} ${n0(L.length)}장, 모두 ${gb(sum)}` + (vs.length && !$('vid').checked ? ` (그 가운데 영상 ${n0(vs.length)}개가 ${gb(vb)})` : '');
+  $('rows').querySelector('tbody').innerHTML = L.slice(0, shown).map(u => `<tr><td><span class="nm">${esc(u.main.name)}</span>${label(u) ? `<span class="tag">${label(u)}</span>` : ''}${tab === 'all' ? `<span class="tag ${u.st}">${NAME[u.st]}</span>` : ''}</td><td class="num">${C.fmtTime(u.main.wall)}${u.main.src === 'file' ? '<br><span class="sub">파일 날짜</span>' : ''}</td><td class="r num">${gb(u.size)}</td><td class="why">${esc(u.why)}${u.m && u.st !== 'no' ? `<br>MYBOX: ${esc(u.m.name)}${u.m.folder ? ' (' + esc(u.m.folder) + ')' : ''}` : ''}${u.liveMiss ? '<br>짧은 영상은 MYBOX 목록에 없어요' : ''}</td></tr>`).join('') || `<tr><td colspan="4">${where ? '맞는 사진이 없어요.' : '하나도 없어요.'}</td></tr>`;
+  const rest = L.length - shown; $('more').hidden = rest <= 0; $('more').textContent = `${n0(Math.min(PAGE * 5, rest))}장 더 보기 (남은 ${n0(rest)}장)`;
+  $('mclr').hidden = mon == null; $('mclr').textContent = mon == null ? '' : `${mName(mon)}만 보는 중, 모두 보기`; $('saveL').disabled = !L.length;
+}
+$('tabs').onclick = e => { const b = e.target.closest('[data-t]'); if (b) { tab = b.dataset.t; shown = PAGE; list(); } };
+$('more').onclick = () => { shown += PAGE * 5; list(); }; $('mclr').onclick = () => { mon = null; shown = PAGE; months(); list(); };
+$('q').oninput = $('vid').onchange = $('sort').onchange = () => { shown = PAGE; list(); };
+$('zone').onchange = () => { if (R) { R = C.match(phone, box, { zone: $('zone').value }); draw(); } };
+function figs() {
+  const r = R, d = w => w == null ? '모름' : C.month(w).replace('-', '.');
+  $('figs').innerHTML = [['MYBOX 목록 파일', n0(r.boxFiles) + '개'], ['MYBOX 목록 용량', gb(r.boxBytes)], ['MYBOX 목록 기간', r.lo == null ? '모름' : `${d(r.lo)} ~ ${d(r.hi)}`], ['폰 파일', n0(phone.length) + '개']].map(([a, b]) => `<div><dt>${a}</dt><dd class="num">${b}</dd></div>`).join('');
+}
+/* ── 저장 ── */
+async function save(name, text) {
+  if (dl) { try { await dl.save({ filename: name, data: text }); say(`「${name}」 파일을 저장했어요.`); } catch (e) { say(e && e.code === 'declined' ? '저장하지 않았어요.' : '저장하지 못했어요(' + (e && e.code || e) + ').', !(e && e.code === 'declined')); } return; }
+  if (framed) return say('여기서는 파일을 저장할 수 없어요. 크롬에서 이 화면을 열어 저장해 주세요.', true);
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv' })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+const today = () => { const d = new Date(), p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}`; };
+const rowsOut = L => L.map(u => [NAME[u.st], u.main.name, C.fmtTime(u.main.wall), u.size, label(u) || '사진', u.main.folder, u.why, u.m && u.st !== 'no' ? u.m.name : '']), HEADS = ['결과', '파일 이름', '찍은 시각', '크기(바이트)', '종류', '폴더', '까닭', 'MYBOX 파일'];
+$('saveL').onclick = () => save(`사진대조_${{ no: '없음', maybe: '애매함', ok: '있음', all: '전체' }[tab]}${$('vid').checked ? '_영상' : ''}${mon ? '_' + mon : ''}_${today()}.csv`, C.toCsv([HEADS].concat(rowsOut(picked()))));
+$('saveP').onclick = () => save(`폰목록_${today()}.csv`, C.filesToCsv(phone));
+addEventListener('claude:export', e => { if (R) e.detail.setRows('#rows', rowsOut(picked()).map(r => Object.fromEntries(HEADS.map((h, i) => [h, r[i]])))); });
+
+/* ── 예시 자료 ── */
+$('demo').onclick = () => {
+  if (demo) { demo = false; phone = box = R = null; say(''); return draw(); }
+  if ((phone || box) && !demo) return say('넣은 목록이 있어서 예시를 열지 않았어요. 예시를 보려면 화면을 새로 여세요.');
+  let s = 7; const rnd = () => (s = s * 16807 % 2147483647) / 2147483647, T = Date.UTC(2026, 0, 3, 9) / 1000, ph = [], bx = []; let w = T;
+  const mk = (name, wall, size, folder) => C.makeFile({ name, kind: C.kindOf(C.nameParts(name).ext), t: { wall, off: 540, sec: true }, size, folder, src: 'exif' });
+  for (let i = 0; i < 620; i++) {
+    w += Math.floor(rnd() * 88000) + 40; const id = 'IMG_' + String(3100 + i), v = rnd() < .09, live = !v && rnd() < .3, dir = 'DCIM/' + C.month(w).replace('-', '') + '__', a = mk(id + (v ? '.MOV' : '.HEIC'), w, Math.floor((v ? 4e7 + rnd() * 3e8 : 1.4e6 + rnd() * 2.4e6)), dir), m = mk(id + '.MOV', w, Math.floor(2e6 + rnd() * 2e6), dir);
+    ph.push(a); if (live) ph.push(m);
+    const late = i > 585, gone = late || (v ? rnd() < .3 : rnd() < .035); if (gone) { if (!late && rnd() < .3) bx.push(C.makeFile({ name: a.name, kind: a.kind, t: null, size: a.size - 900, folder: '사진' })); continue; }
+    bx.push(mk(a.name, w, a.size, '사진')); if (live && rnd() < .96) bx.push(mk(m.name, w, m.size, '사진'));
+  }
+  for (let i = 0; i < 500; i++) bx.push(mk('IMG_' + String(3300 + i) + '.JPG', T - 9e7 + i * 150000, Math.floor(2e6 + rnd() * 2e6), '예전 폰'));
+  phone = ph; box = bx; demo = true; go();
+};
+draw();
+}
+</script>
+</body>
+</html>
