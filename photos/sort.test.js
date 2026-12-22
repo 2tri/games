@@ -48,6 +48,22 @@ const rel = (d, name) => all(d).filter(p => path.basename(p) === name).map(p => 
   });
   await ok('되돌리면 처음 그대로', () => { const u = S.undo(to); assert.deepEqual(u.bad, []); assert.deepEqual(sums(src), before); assert.equal(rel(src, 'IMG_0001.JPG').length, 2); assert.equal(all(to).length, 0); assert.equal(S.undo(to), null); });
   await ok('있는 파일을 덮어쓰지 않는다', async () => { const p3 = await S.plan(src, to, list), m = p3.moves[0]; put(m.to, Buffer.from('먼저 있던 것')); const r3 = S.run(p3, '20260103_000000'); assert.equal(r3.bad.length, 1); assert(fs.existsSync(m.from)); assert.equal(fs.readFileSync(m.to, 'utf8'), '먼저 있던 것'); });
+  await ok('폰과 MYBOX의 같은 사진: 좋은 쪽만 남기고, 되돌리면 처음 그대로', async () => {
+    const box = path.join(root, 'b', 'MYBOX'), ph = path.join(root, 'b', '아이폰'), out = path.join(root, 'b', '사진정리'), T = '2022:05:06 07:08:09', J = (o) => jpg({ t: T, ...I, ...o });
+    put(path.join(box, 'IMG_1.JPG'), J({ w: 640, h: 480, pad: 'small' })); put(path.join(ph, '202205_a/IMG_1.JPG'), J({ pad: 'big' }));                 // 폰이 크다
+    put(path.join(box, 'IMG_2.JPG'), jpg({ t: '2022:05:07 07:08:09', ...I, pad: 'bigger one' })); put(path.join(ph, '202205_a/IMG_2.JPG'), jpg({ t: '2022:05:07 07:08:09', ...I, pad: 'b' }));   // MYBOX가 크다
+    put(path.join(box, 'IMG_3.JPG'), jpg({ t: '2022:05:08 07:08:09', ...I, pad: 'live2' })); put(path.join(box, 'IMG_3.MOV'), Buffer.from('mov-a')); put(path.join(ph, '202205_a/IMG_3.JPG'), jpg({ t: '2022:05:08 07:08:09', ...I, pad: 'live2' })); put(path.join(ph, '202205_a/IMG_3.MOV'), Buffer.from('mov-bb'));
+    put(path.join(box, 'IMG_4.JPG'), jpg({ t: '2022:05:09 07:08:09', ...I, pad: '4' })); put(path.join(ph, '202205_a/IMG_5.JPG'), jpg({ t: '2022:05:09 07:08:09', ...I, pad: '5' }));               // 같은 초, 다른 이름
+    put(path.join(ph, '202205_a/IMG_6.PNG'), jpg({ w: 1170, h: 2532, pad: '6' })); const pcsv = path.join(root, 'b', '아이폰_사진목록_x.csv'), z6 = fs.statSync(path.join(ph, '202205_a/IMG_6.PNG')).size;
+    put(pcsv, C.toCsv([['파일 이름', '찍은 시각', '크기(바이트)', '종류(사진/영상)', '폴더', '시각 출처'], ['IMG_6.PNG', '2022-06-01 01:02:03', '' + z6, '사진', '202206_a', '파일 날짜']]));
+    const b1 = sums(box), b2 = sums(ph), a = await S.plan(box, out, null, pcsv); assert.deepEqual(S.run(a, '20260101_000000').bad, []);
+    const q = await S.plan(ph, out, null, pcsv); assert.equal(q.unsure, 1); S.report(q, S.received(q), 't'); assert.deepEqual(S.run(q, '20260102_000000').bad, []);
+    const d = '2_폰사진/2022/2022-05/', w = '7_같은사진_다른파일/2022/';
+    assert.deepEqual(all(out).map(p => path.relative(out, p).split(path.sep).join('/')).sort(), [d + 'IMG_1.JPG', d + 'IMG_2.JPG', d + 'IMG_3.JPG', d + 'IMG_3.MOV', d + 'IMG_4.JPG', d + 'IMG_5.JPG', '4_화면캡처/2022/IMG_6.PNG', w + 'IMG_1.JPG', w + 'IMG_2.JPG', w + 'IMG_3.JPG', w + 'IMG_3.MOV'].sort());
+    assert(fs.readFileSync(path.join(out, d + 'IMG_1.JPG')).includes('big')); assert(fs.readFileSync(path.join(out, d + 'IMG_2.JPG')).includes('bigger one')); assert(fs.readFileSync(path.join(out, w + 'IMG_1.JPG')).includes('small'));
+    assert.deepEqual(sums(out), [...b1, ...b2].sort()); assert.deepEqual(S.undo(out).bad, []); assert.deepEqual(sums(ph), b2); assert.deepEqual(sums(out), b1); assert.deepEqual(S.undo(out).bad, []); assert.deepEqual(sums(box), b1);
+  });
+  await ok('받는 중인 폴더를 알아본다', () => assert.equal(S.fresh(src), true));
   await ok('넓은 폴더와 정리한 폴더는 거절한다', () => { const h = os.homedir(); for (const d of [path.parse(h).root, h, path.dirname(h)]) assert(S.refuse(d, path.join(root, 'x')), d); assert(S.refuse(to, to)); assert(S.refuse(path.join(root, '없는폴더'), to)); assert.equal(S.refuse(src, to), ''); });
   await ok('파일 이름에서 날짜', () => { const d = s => { const t = S.nameDate(s); return t == null ? null : C.fmtTime(t); }; assert.equal(d('Screenshot_2024-03-01-12-34-56.png'), '2024-03-01 12:34:56'); assert.equal(d('20210102_030405.jpg'), '2021-01-02 03:04:05'); assert.equal(d('IMG_1234.JPG'), null); assert.equal(d('1612345678901.jpg'), null); });
   console.log(`${n}가지 모두 통과`);
