@@ -64,4 +64,33 @@ t('달별 표 합계가 전체와 같음', () => {
   const p = many(300, i => F(`IMG_${i}.HEIC`, C.fmtTime(C.parseTime(T(0)).wall + i * 90000), 100 + i)), r = run(p, p.filter((_, i) => i % 7));
   const s = k => r.months.reduce((a, m) => a + m[k], 0); assert.equal(s('phone'), 300); assert.equal(s('no'), r.no); assert.equal(r.ok + r.maybe + r.no, 300); assert.equal(s('box'), r.boxUnits);
 });
+/* MYBOX 목록에는 파일 이름이 없다 */
+const M = (t, size, o = {}) => C.makeFile({ name: '', kind: o.kind || 'p', t: C.parseTime(t), size, src: t ? 'exif' : '', w: o.w, h: o.h, live: o.live });
+const base = many(20, i => F(`IMG_${100 + i}.HEIC`, T(50 + i), 3e6 + i)), baseM = base.map(f => M(C.fmtTime(f.wall), f.size));
+t('이름 없는 목록: 시각과 크기로 맞춤', () => { const r = run(base, baseM.slice(1)); assert.equal(r.noName, true); assert.equal(r.renamed, false); assert.equal(r.ok, 19); assert.equal(r.no, 1); assert.equal(r.boxUnits, 19); });
+t('이름 없는 목록: 크기를 그대로 두는데 시각만 같으면 애매함, 폰에서 고친 사진이면 있음', () => {
+  const r = run([...base, F('IMG_1.HEIC', T(1), 4e6), F('IMG_2.HEIC', T(2), 4e6), F('IMG_E2.HEIC', T(2), 5e6)], [...baseM, M(T(1), 9e6), M(T(2), 6e6)]);
+  assert.equal(st(r, 'IMG_1.HEIC'), 'maybe'); assert.equal(st(r, 'IMG_2.HEIC'), 'ok');
+});
+t('이름 없는 목록: 형식을 바꿔 올려 크기가 다 다르면 시각만으로 있음', () => { const r = run(base, baseM.map(m => M(C.fmtTime(m.wall), m.size + 777))); assert.equal(r.ok, 20); });
+t('이름 없는 목록: 연사 가운데 크기가 다른 것은 없음', () => { const r = run([...base, F('IMG_1.HEIC', T(1), 4e6), F('IMG_2.HEIC', T(1), 4.1e6)], [...baseM, M(T(1), 4e6)]); assert.equal(st(r, 'IMG_1.HEIC'), 'ok'); assert.equal(st(r, 'IMG_2.HEIC'), 'no'); });
+t('라이브 포토: 크기가 사진만이든 영상까지 더한 것이든 맞춤, 움직이는 부분도 있음', () => {
+  const p = [F('IMG_1.HEIC', T(1), 3e6), F('IMG_1.MOV', T(1), 2e6), F('IMG_2.HEIC', T(2), 3e6 + 1), F('IMG_2.MOV', T(2), 2e6), F('IMG_3.HEIC', T(3), 3e6 + 2), F('IMG_3.MOV', T(3), 2e6)];
+  const r = run(p, [M(T(1), 5e6, { live: true }), M(T(2), 3e6 + 1, { live: true }), M(T(3), 3e6 + 2)]);
+  assert.equal(r.ok, 3); assert.equal(r.liveMiss, 1); assert.ok(r.units.filter(u => u.st === 'ok').every(u => /크기/.test(u.why)));
+});
+t('찍은 시각이 없는 캡처: 크기와 가로세로가 같으면 있음, 크기만 같으면 애매함', () => {
+  const g = (n, size, w, h) => C.makeFile({ name: n, kind: 'p', t: C.parseTime(T(1)), size, w, h, src: 'file', folder: 'D' });
+  const r = run([g('a.png', 5e5, 1179, 2556), g('b.png', 6e5, 1179, 2556), g('c.png', 7e5, 1179, 2556)], [M(T(9), 5e5, { w: 2556, h: 1179 }), M(T(9), 6e5, { w: 10, h: 20 })]);
+  assert.equal(st(r, 'a.png'), 'ok'); assert.equal(st(r, 'b.png'), 'maybe'); assert.equal(st(r, 'c.png'), 'no');
+});
+t('찍은 시각이 둘 다 있고 크기만 같으면 있음이라 하지 않음', () => { const r = run([F('IMG_1.HEIC', T(1), 3e6)], [M('2019-05-05 01:02:03', 3e6)]); assert.equal(r.maybe, 1); });
+t('이름 없는 목록도 세계 표준시·해외 사진을 맞춤', () => {
+  const r = run(base, baseM.map(m => M(C.fmtTime(m.wall - 32400), m.size + 1))); assert.equal(r.shift, 32400); assert.equal(r.ok, 20);
+  const q = run([F('IMG_1.HEIC', T(1), 3e6)], [M(C.fmtTime(C.parseTime(T(1)).wall + 7 * 3600), 3e6)]); assert.equal(q.ok, 1);
+});
+t('버튼이 만든 CSV 읽기', () => {
+  const r = C.rowsToFiles(C.parseCsv('찍은 시각,올린 시각,크기(바이트),종류,가로,세로,바꾼 시각\r\n2026-12-20 10:39:43,2026-12-21 20:41:56,5980347,라이브 포토,4284,5712,\r\n,2026-12-21 20:41:56,99,영상,1,2,\r\n'));
+  assert.equal(r.err, ''); assert.equal(r.files.length, 2); assert.equal(r.files[0].live, true); assert.equal(r.files[0].kind, 'p'); assert.equal(r.files[1].kind, 'v'); assert.equal(r.files[1].kst, null);
+});
 console.log(n + '가지 모두 통과');

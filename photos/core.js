@@ -75,26 +75,26 @@ function rowsToFiles(rows) {
   const key = s => String(s).replace(/[\s()（）]/g, '').toLowerCase();
   const hs = rows[0].map(key), col = {};
   for (const k in HEAD) { const i = hs.findIndex(h => HEAD[k].includes(h)); if (i >= 0) col[k] = i; }
-  if (col.name == null) return { files: [], bad: 0, err: '「파일 이름」 칸을 찾지 못했어요. 첫 줄이 칸 이름인 CSV 파일을 넣어 주세요.' };
+  if (col.name == null && (col.taken == null || col.size == null)) return { files: [], bad: 0, err: '「찍은 시각」과 「크기」 칸을 찾지 못했어요. 첫 줄이 칸 이름인 CSV 파일을 넣어 주세요.' };
   const get = (r, k) => col[k] == null ? '' : (r[col[k]] || '').trim();
   const files = []; let bad = 0;
   for (const r of rows.slice(1)) {
-    const n = get(r, 'name'); if (!n) { bad++; continue; }
+    const n = get(r, 'name'); if (!n && col.name != null) { bad++; continue; }
     const kd = get(r, 'kind'), ext = nameParts(n).ext;
-    const kind = kindOf(ext) || (/영상|동영상|video|movie/i.test(kd) ? 'v' : /사진|이미지|photo|image/i.test(kd) ? 'p' : '');
+    const kind = kindOf(ext) || (/영상|동영상|video|movie/i.test(kd) ? 'v' : /사진|이미지|라이브|photo|image/i.test(kd) ? 'p' : '');
     if (!kind) { bad++; continue; }
     let t = parseTime(get(r, 'taken')); const o = get(r, 'off');
     if (t && t.off == null && /^[+-]\d{2}:?\d{2}$/.test(o)) t = parseTime(get(r, 'taken') + o);
     const sz = get(r, 'size').replace(/[,\s]/g, '');
     files.push(makeFile({ name: n, folder: get(r, 'folder'), kind, t, size: /^\d+$/.test(sz) ? +sz : null, w: +get(r, 'w') || null, h: +get(r, 'h') || null,
-      src: get(r, 'src') === '파일 날짜' ? 'file' : t ? 'exif' : '', alt: (a => a ? toKst(a) : null)(parseTime(get(r, 'alt'))), up: get(r, 'up') }));
+      src: get(r, 'src') === '파일 날짜' ? 'file' : t ? 'exif' : '', alt: (a => a ? toKst(a) : null)(parseTime(get(r, 'alt'))), up: get(r, 'up'), live: /라이브|live/i.test(kd) }));
   }
   return { files, bad, err: files.length ? '' : '읽을 수 있는 사진 줄이 없어요.' };
 }
 function makeFile(o) {
   const n = nameParts(o.name);
   return { name: n.file, stem: n.stem, ext: n.ext, edited: n.edited, folder: o.folder || '', kind: o.kind, size: o.size ?? null, w: o.w ?? null, h: o.h ?? null,
-    wall: o.t ? o.t.wall : null, off: o.t ? o.t.off : null, kst: toKst(o.t), sec: o.t ? o.t.sec : false, src: o.src || '', alt: o.alt ?? null, up: o.up || '' };
+    wall: o.t ? o.t.wall : null, off: o.t ? o.t.off : null, kst: toKst(o.t), sec: o.t ? o.t.sec : false, src: o.src || '', alt: o.alt ?? null, up: o.up || '', live: !!o.live };
 }
 const csvCell = v => { const s = String(v ?? ''); return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
 const toCsv = rows => '\ufeff' + rows.map(r => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
@@ -130,14 +130,15 @@ function readTiff(dv, base) {                      // EXIF 안쪽(TIFF 꼴)
   return { t, w: out.w || null, h: out.h || null };
 }
 async function readJpeg(file) {
-  const dv = await slice(file, 0, 262144); let o = 2;
-  while (o + 4 < dv.byteLength && dv.getUint8(o) === 0xff) {
+  const dv = await slice(file, 0, 262144), r = { t: null, w: null, h: null }; let o = 2;
+  while (o + 9 < dv.byteLength && dv.getUint8(o) === 0xff) {
     const mk = dv.getUint8(o + 1), len = dv.getUint16(o + 2);
-    if (mk === 0xe1 && str(dv, o + 4, 4) === 'Exif') return readTiff(dv, o + 10);
+    if (mk === 0xe1 && !r.t && str(dv, o + 4, 4) === 'Exif') { const x = readTiff(dv, o + 10); if (x) { r.t = x.t; r.w = x.w; r.h = x.h; } }
+    if (mk >= 0xc0 && mk <= 0xcf && mk !== 0xc4 && mk !== 0xc8 && mk !== 0xcc) { r.h = dv.getUint16(o + 5) || r.h; r.w = dv.getUint16(o + 7) || r.w; break; }
     if (mk === 0xda) break;
     o += 2 + len;
   }
-  return null;
+  return r;
 }
 async function readPng(file) {
   const dv = await slice(file, 0, 1048576); let o = 8, r = { t: null, w: dv.getUint32(16), h: dv.getUint32(20) };
@@ -248,8 +249,9 @@ async function readFile(file, path) {
 /* ── 묶기: 라이브 포토(사진+짧은 영상), 고친 사진, RAW+JPG 를 한 장으로 ── */
 function makeUnits(files, tOf) {
   const g = new Map();
-  for (const f of files) { const k = f.folder + '|' + f.stem; (g.get(k) || g.set(k, []).get(k)).push(f); }
-  const units = [];
+  const alone = [];
+  for (const f of files) { if (!f.stem) { alone.push({ main: f, extra: [], live: f.live ? [] : null }); continue; } const k = f.folder + '|' + f.stem; (g.get(k) || g.set(k, []).get(k)).push(f); }
+  const units = alone;
   for (const list of g.values()) {
     const near = (u, f, lim) => { const a = tOf(u.main), b = tOf(f); return a == null || b == null ? null : Math.abs(a - b) <= lim; };
     const mine = [];
@@ -291,17 +293,22 @@ function match(phone, boxAll, opt = {}) {
     box.push(m);
   }
   const by = (fn) => { const g = new Map(); for (const m of box) { const k = fn(m); if (k != null) (g.get(k) || g.set(k, []).get(k)).push(m); } return g; };
-  const bySec = by(m => m.sec && mT(m) != null ? m.kind + mT(m) : null), byName = by(m => m.kind + m.stem);
+  const bySec = by(m => m.sec && mT(m) != null ? m.kind + mT(m) : null), byName = by(m => m.stem ? m.kind + m.stem : null), bySize = by(m => m.size ? m.kind + m.size : null);
   const used = new Set(), hit = new Map();             // hit: 폰 파일 → {why, m}
   const times = p => [...new Set([p.kst, p.wall, p.alt].filter(t => t != null))];
   const take = (p, m, why) => { used.add(m); hit.set(p, { why, m }); };
   const pass = fn => { for (const p of order) if (!hit.has(p)) fn(p); };
+  const units = makeUnits(phone, f => f.kst), unitOf = new Map();
+  for (const u of units) for (const f of [u.main, ...u.extra]) unitOf.set(f, u);
+  /* 라이브 포토는 MYBOX가 사진만의 크기로 적는지, 짧은 영상까지 더해 적는지 모르므로 둘 다 본다 */
+  const sizes = p => { const u = unitOf.get(p); return !p.size ? [] : u && u.live ? [p.size, ...u.live.map(v => p.size + (v.size || 0))] : [p.size]; };
+  const dims = f => f.w && f.h ? Math.min(f.w, f.h) + 'x' + Math.max(f.w, f.h) : '';
   const order = phone.slice().sort((a, b) => a.edited - b.edited);
   const atSec = p => times(p).flatMap(t => bySec.get(p.kind + t) || []).filter(m => !used.has(m));
   const named = p => (byName.get(p.kind + p.stem) || []);
 
   pass(p => { const m = atSec(p).find(m => m.stem === p.stem); if (m) take(p, m, '찍은 시각과 이름이 같아요'); });
-  pass(p => { const m = p.size && atSec(p).find(m => m.size === p.size); if (m) take(p, m, '찍은 시각과 크기가 같아요'); });
+  pass(p => { const z = sizes(p), m = atSec(p).find(m => m.size && z.includes(m.size)); if (m) take(p, m, '찍은 시각과 크기가 같아요'); });
   pass(p => { const m = p.size && named(p).find(m => !used.has(m) && m.size === p.size); if (m) take(p, m, '이름과 크기가 같아요'); });
   pass(p => {                                          // 이름이 같고, 시각이 1분 안쪽이거나 시간대만큼만 다름
     if (p.src === 'file') return;
@@ -313,13 +320,30 @@ function match(phone, boxAll, opt = {}) {
     }
   });
 
-  /* MYBOX가 폰의 파일 이름을 그대로 두는지, 한 초에 하나씩만 있는 짝으로 본다 */
-  const pSec = new Map(); for (const p of phone) if (p.kst != null && p.src !== 'file') pSec.set(p.kind + p.kst, (pSec.get(p.kind + p.kst) || []).concat(p));
-  let one = 0, same = 0;
-  for (const [k, ps] of pSec) { const ms = bySec.get(k); if (ps.length === 1 && ms && ms.length === 1) { one++; if (ps[0].stem === ms[0].stem) same++; } }
-  const keeps = one >= 10 && same / one >= 0.8;
+  const sized = p => sizes(p).flatMap(z => bySize.get(p.kind + z) || []).filter(m => !used.has(m) && !m.stem);
+  pass(p => {                                          // 이름이 없는 목록: 크기가 바이트까지 같은 것
+    const c = sized(p); if (!c.length) return;
+    if (p.src !== 'file') for (const m of c) {
+      if (mT(m) == null) continue;
+      const d = Math.min(...times(p).map(t => Math.abs(t - mT(m)))), r = d % 1800;
+      if (d <= 60) return take(p, m, '크기가 같고 찍은 시각이 1분 안쪽이에요');
+      if (d <= 14 * 3600 && Math.min(r, 1800 - r) <= 2) return take(p, m, '크기가 같고 시간대만 달라요');
+    }
+    if (c.length > 1) return;
+    if (p.kind === 'v' && p.size >= 3e6) return take(p, c[0], '영상 크기가 바이트까지 같아요');
+    if ((p.src === 'file' || mT(c[0]) == null) && p.size >= 1e5 && dims(p) && dims(p) === dims(c[0])) take(p, c[0], '크기(바이트)와 가로세로가 똑같아요');
+  });
 
-  const units = makeUnits(phone, f => f.kst);
+  /* MYBOX가 폰의 파일 이름과 크기를 그대로 두는지, 한 초에 하나씩만 있는 짝으로 본다 */
+  const pSec = new Map(); for (const p of phone) if (p.kst != null && p.src !== 'file') pSec.set(p.kind + p.kst, (pSec.get(p.kind + p.kst) || []).concat(p));
+  let one = 0, same = 0; const noName = box.length > 0 && box.every(m => !m.stem), cls = u => u.live ? 'l' : u.main.kind, sz = {};
+  for (const [k, ps] of pSec) {
+    const ms = bySec.get(k); if (ps.length !== 1 || !ms || ms.length !== 1) continue;
+    if (ms[0].stem) { one++; if (ps[0].stem === ms[0].stem) same++; }
+    const u = unitOf.get(ps[0]); if (u && ms[0].size) { const c = sz[cls(u)] ||= [0, 0]; c[0]++; if (sizes(ps[0]).includes(ms[0].size)) c[1]++; }
+  }
+  const keeps = one >= 10 && same / one >= 0.8, keepsSize = u => { const c = sz[cls(u)]; return !!c && c[0] >= 10 && c[1] / c[0] >= 0.8; };
+
   for (const u of units) {
     const h = [u.main, ...u.extra].map(f => hit.get(f)).find(Boolean);
     u.st = h ? OK : NO; u.why = h ? h.why : ''; u.m = h ? h.m : null;
@@ -335,6 +359,7 @@ function match(phone, boxAll, opt = {}) {
       if (us.length > ms.length) { u.st = MAYBE; u.why = `같은 초에 찍은 폰 사진 ${us.length}장 가운데 MYBOX에는 ${ms.length}장만 있어요`; u.m = ms[0]; }
       else if (u.main.src === 'file') { u.st = MAYBE; u.why = '사진 안에 찍은 시각이 없어서 파일 날짜로만 맞았어요'; u.m = ms[i]; }
       else if (keeps && ms[i].stem !== u.main.stem) { u.st = MAYBE; u.why = '찍은 시각은 같은데 이름과 크기가 달라요'; u.m = ms[i]; }
+      else if (!ms[i].stem && keepsSize(u) && !u.main.edited && !u.extra.length) { u.st = MAYBE; u.why = '찍은 시각은 같은데 크기가 달라요'; u.m = ms[i]; }
       else { u.st = OK; u.why = '찍은 시각이 초까지 같아요'; u.m = ms[i]; used.add(ms[i]); }
     });
   }
@@ -346,8 +371,13 @@ function match(phone, boxAll, opt = {}) {
     if (m) { u.st = MAYBE; u.m = m; u.why = mT(m) == null ? '이름만 같아요. MYBOX 쪽에 찍은 시각이 없어요' : `이름만 같아요. MYBOX 쪽은 ${fmtTime(mT(m))}`; }
     else u.why = `MYBOX 목록에 없어요. 이름만 같은 다른 날(${fmtTime(mT(c[0])).slice(0, 10)}) 사진이 있어요`;
   }
+  /* 크기만 같은 것 */
+  for (const u of units) if (u.st === NO) {
+    const m = [u.main, ...u.extra].flatMap(sized)[0]; if (!m || !(u.main.size >= 1e5)) continue;
+    u.st = MAYBE; u.m = m; u.why = mT(m) == null ? '크기만 똑같아요. MYBOX 쪽에 찍은 시각이 없어요' : `크기만 똑같아요. MYBOX 쪽은 ${fmtTime(mT(m))}`;
+  }
   /* 라이브 포토의 짧은 영상 */
-  for (const u of units) if (u.live && u.st === OK) u.liveMiss = !u.live.some(f => hit.has(f) || atSec(f).length);
+  for (const u of units) if (u.live && u.st === OK) u.liveMiss = !(u.m && u.m.live) && !u.live.some(f => hit.has(f) || atSec(f).length);
 
   const boxUnits = makeUnits(box, mT);
   const bt = boxUnits.map(u => mT(u.main)).filter(t => t != null); let lo = Infinity, hi = -Infinity; for (const t of bt) { if (t < lo) lo = t; if (t > hi) hi = t; }
@@ -362,7 +392,7 @@ function match(phone, boxAll, opt = {}) {
     videos: units.filter(u => u.main.kind === 'v').length, lives: units.filter(u => u.live).length, liveMiss: units.filter(u => u.liveMiss).length,
     edited: units.filter(u => u.extra.some(f => f.edited)).length, noShot: units.filter(u => u.main.src === 'file').length,
     boxFiles: boxAll.length, boxBytes: boxAll.reduce((a, m) => a + (m.size || 0), 0), boxUnits: boxUnits.length, dup, shift, marked: boxAll.some(m => m.off != null),
-    keeps, renamed: one >= 10 && !keeps, noTime: boxAll.filter(m => m.wall == null).length, noSec: boxAll.filter(m => m.wall != null && !m.sec).length,
+    keeps, noName, renamed: one >= 10 && !keeps, noTime: boxAll.filter(m => m.wall == null).length, noSec: boxAll.filter(m => m.wall != null && !m.sec).length,
     lo: bt.length ? lo : null, hi: bt.length ? hi : null,
     before: bt.length ? units.filter(u => u.st !== OK && u.main.src !== 'file' && u.main.kst != null && u.main.kst < lo).length : 0, after: bt.length ? units.filter(u => u.st !== OK && u.main.src !== 'file' && u.main.kst != null && u.main.kst > hi).length : 0,
     boxTime: mT,

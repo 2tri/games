@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>사진 목록 대조</title>
-<meta name="claude:search" content="폰 사진 목록과 클라우드(MYBOX) 사진 목록을 맞춰 보고, 클라우드에 없는 사진을 찾아 주는 한국어 화면. 사진 폴더나 CSV 목록 두 개를 고르면 그 기기 안에서만 읽어 판정 한 줄, 달별 표, 없음·애매함 목록을 보여 주고 파일로 저장한다. 흰 바탕에 검정과 빨강 큰 숫자. 사진 백업 확인, 사진 비교, 누락 찾기 도구.">
+<meta name="claude:search" content="폰 사진 목록과 클라우드(MYBOX) 사진 목록을 맞춰 보고, 클라우드에 없는 사진을 찾아 주는 한국어 화면. 사진 폴더나 CSV 목록 두 개를 고르면 그 기기 안에서만 읽어 판정 한 줄, 달별 표, 없음·애매함 목록을 보여 주고 파일로 저장한다. MYBOX 목록을 받는 북마크 버튼도 들어 있다. 흰 바탕에 검정과 빨강 큰 숫자. 사진 백업 확인, 사진 비교, 누락 찾기 도구.">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap">
 <style>
@@ -36,12 +36,17 @@ h1{font-size:20px;font-weight:900}
 .slot .state{font-size:17px;font-weight:700;min-height:1.55em}
 .slot p,.slot li{max-width:34em}.slot details{font-size:15px}.slot summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:700;text-decoration:underline;text-underline-offset:4px}
 .slot details ul{display:grid;gap:8px;list-style:disc;padding-left:1.2em}
-#slots:not(.done) .slot{min-height:min(58vh,540px)}
 .slot.over{outline:4px dashed #fff;outline-offset:-12px}
 .slot progress{width:100%;height:10px;accent-color:#fff}
 .done .slot{padding-block:16px;gap:6px}.done .slot h2{font-size:20px}.done .slot .help{display:none}.done .slot .btn{min-height:44px;padding:4px 12px;font-size:15px;border-width:1.5px}
-@media(max-width:640px){#slots:not(.done) .slot{min-height:0}#slots{grid-template-columns:minmax(0,1fr)}.slot,.slot.phone{padding-inline:16px}.done#slots{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:640px){#slots{grid-template-columns:minmax(0,1fr)}.slot,.slot.phone{padding-inline:16px}.done#slots{grid-template-columns:minmax(0,1fr)}}
 .msg{padding-block:12px;border-bottom:1px solid var(--line);font-weight:500}.msg.bad{color:var(--redink);font-weight:700}
+/* 버튼 */
+#get{padding-block:26px 34px;display:grid;gap:14px}#get h2{font-size:clamp(21px,3.6vw,28px);font-weight:900;line-height:1.25}#get h3{font-size:17px;font-weight:900}
+#get .two{display:grid;gap:22px 48px}#get .two>div{display:grid;gap:12px;align-content:start}@media(min-width:800px){#get .two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+#get ol,#get .two ul{margin:0;padding-left:1.3em;display:grid;gap:8px;list-style:decimal}#get .two ul{list-style:disc}
+.drag{display:flex;flex-wrap:wrap;gap:10px}a.btn{text-decoration:none}#bm{cursor:grab}
+#get summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:700;text-decoration:underline;text-underline-offset:4px}textarea{width:100%;font:13px/1.5 ui-monospace,Consolas,monospace;background:var(--soft);color:var(--ink);border:1px solid var(--line);padding:10px;overflow-wrap:anywhere}
 /* 판정 */
 #verdict{padding-block:clamp(24px,5vw,52px) 24px;display:grid;gap:18px}
 #verdict h2{font-size:clamp(27px,5.6vw,48px);line-height:1.22;font-weight:900;text-wrap:balance}
@@ -95,18 +100,40 @@ footer{border-top:1px solid var(--line);padding-block:18px 40px}
   </div>
   <div class="slot box" id="slotB">
     <h2>MYBOX</h2>
-    <p class="help">MYBOX에서 받은 사진 목록 파일(CSV)을 고르세요. 사진은 필요 없고 목록만 있으면 돼요.</p>
+    <p class="help">아래 「MYBOX 목록 받기」 버튼으로 받은 파일(CSV)을 고르세요. 사진은 필요 없고 목록만 있으면 돼요.</p>
     <p class="state" id="stB" aria-live="polite">아직 없어요</p>
     <div class="acts"><button class="btn fill" id="pickB" type="button">목록 파일 고르기</button></div>
     <details class="help"><summary>목록 파일에 있어야 할 칸</summary><ul>
-      <li>첫 줄은 칸 이름이에요: 파일 이름, 찍은 시각, 올린 시각, 크기(바이트), 종류, 가로, 세로, 폴더.</li>
-      <li>「파일 이름」은 꼭 있어야 하고, 「찍은 시각」이 초까지 있어야 가장 정확해요.</li>
+      <li>첫 줄은 칸 이름이에요: 찍은 시각, 올린 시각, 크기(바이트), 종류, 가로, 세로. 「파일 이름」 칸이 있으면 이름도 맞춰 봐요.</li>
+      <li>「찍은 시각」이 초까지 있어야 가장 정확해요.</li>
       <li>받은 파일을 엑셀에서 다시 저장하면 초가 빠질 수 있어요. 받은 그대로 넣어 주세요.</li>
     </ul></details>
   </div>
 </div>
 <input type="file" id="fDir" webkitdirectory multiple hidden><input type="file" id="fP" accept=".csv,.tsv,.txt" hidden><input type="file" id="fB" accept=".csv,.tsv,.txt" multiple hidden>
 <p class="band msg" id="msg" role="status" hidden></p>
+
+<section class="band" id="get"><h2>MYBOX 목록 받는 버튼</h2>
+  <div class="two"><div>
+    <p class="drag"><a class="btn main" id="bm" href="#get">MYBOX 목록 받기</a><button class="btn" id="copy" type="button">버튼 코드 복사</button></p>
+    <ol>
+      <li>크롬에서 Ctrl+Shift+B를 눌러 북마크 막대를 켜고, 위의 「MYBOX 목록 받기」를 그 막대로 <b>끌어다 놓아요</b>. 여기서 누르는 것이 아니에요.</li>
+      <li>MYBOX에 로그인하고 「사진」 화면을 연 뒤, 북마크 막대의 버튼을 눌러요.</li>
+      <li>오른쪽 아래 작은 창에서 시작 달을 고르고 「받기」를 눌러요. 끝나면 CSV 파일이 저장돼요.</li>
+    </ol>
+    <p class="sub">끌어다 놓기가 안 되면 「버튼 코드 복사」를 누르고, 북마크 막대에서 오른쪽 클릭 → 페이지 추가 → URL 칸에 붙여 넣으세요.</p>
+  </div><div>
+    <h3>버튼이 하는 일</h3>
+    <ul>
+      <li>MYBOX 사진 화면이 쓰는 목록 주소 하나에만 물어봐요. 다른 주소는 코드가 막아요.</li>
+      <li>200건씩, 0.3~0.6초 쉬면서 끝까지 읽기만 해요. 지우기·옮기기·공유는 없어요.</li>
+      <li>찍은 시각, 올린 시각, 크기, 종류, 가로세로, 바꾼 시각만 파일에 적어요. 위치는 적지 않아요.</li>
+      <li>로그인 정보(쿠키)는 코드가 읽지 않아요. MYBOX에 물을 때 크롬이 평소처럼 붙이는 것뿐이에요.</li>
+      <li>「멈춤」을 누르거나 문제가 생기면 저장하지 않고 멈춰요.</li>
+    </ul>
+    <details><summary>버튼 코드 보기</summary><textarea id="code" readonly rows="8" aria-label="버튼 코드"></textarea></details>
+  </div></div>
+</section>
 
 <main class="band" id="out" hidden>
   <div id="verdict"><h2 id="say"></h2><div class="split" id="split" aria-hidden="true"></div><p class="keys" id="keys"></p><p class="sub" id="say2"></p></div>
@@ -132,6 +159,7 @@ footer{border-top:1px solid var(--line);padding-block:18px 40px}
 <footer class="band sub">고른 파일은 이 기기 안에서만 읽고, 어디로도 보내지 않아요. 화면을 닫으면 읽은 내용도 사라져요.</footer>
 
 <script src="core.js"></script>
+<script src="mybox-list.js"></script>
 <script>
 {
 const C = Core, $ = id => document.getElementById(id), esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -145,6 +173,11 @@ if (window.claude && claude.use) claude.use('downloads').then(d => { dl = d; }).
 
 const say = (t, bad) => { $('msg').hidden = !t; $('msg').textContent = t || ''; $('msg').classList.toggle('bad', !!bad); };
 const oops = e => say('읽다가 멈췄어요: ' + (e && e.message || e), true);
+
+/* ── 북마크 버튼 ── */
+const code = 'javascript:' + encodeURIComponent('void (' + myboxList.toString() + ')()');
+$('bm').href = code; $('code').value = code; $('bm').onclick = e => { e.preventDefault(); say('여기서 누르지 말고, 크롬 위쪽 북마크 막대로 끌어다 놓으세요.'); };
+$('copy').onclick = async () => { try { await navigator.clipboard.writeText(code); say('버튼 코드를 복사했어요. 북마크의 URL 칸에 붙여 넣으세요.'); } catch { $('get').querySelector('details').open = true; $('code').focus(); $('code').select(); say('자동으로 복사하지 못했어요. 골라진 코드를 Ctrl+C로 복사하세요.', true); } };
 
 /* ── 넣기 ── */
 $('pickDir').onclick = () => $('fDir').click(); $('pickP').onclick = () => $('fP').click(); $('pickB').onclick = () => $('fB').click(); $('stop').onclick = () => { halt = true; };
@@ -209,7 +242,7 @@ function go() { mon = null; shown = PAGE; allM = false; tab = 'no'; $('q').value
 const cntState = fs => { const v = fs.filter(f => f.kind === 'v').length; return `파일 ${n0(fs.length)}개(사진 ${n0(fs.length - v)}, 영상 ${n0(v)}), ${gb(fs.reduce((a, f) => a + (f.size || 0), 0))}`; };
 function draw() {
   $('stP').textContent = phone ? (demo ? '예시: ' : '') + cntState(phone) : '아직 없어요'; $('stB').textContent = box ? (demo ? '예시: ' : '') + cntState(box) : '아직 없어요';
-  $('saveP').hidden = !phone || demo; $('slots').classList.toggle('done', !!R); $('out').hidden = !R; $('demo').textContent = demo ? '예시 지우기' : '예시 자료로 보기';
+  $('saveP').hidden = !phone || demo; $('slots').classList.toggle('done', !!R); $('out').hidden = !R; $('get').hidden = !!R || !!box; $('demo').textContent = demo ? '예시 지우기' : '예시 자료로 보기';
   if (demo) say('지금 보이는 것은 만든 예시 자료예요. 내 목록을 넣으면 바뀌어요.');
   if (!R) return;
   const r = R, pc = n => n / r.total * 100;
@@ -221,10 +254,11 @@ function draw() {
 }
 function notes() {
   const r = R, L = [], d = w => C.fmtTime(w).slice(0, 10), add = (t, w) => L.push(`<li${w ? ' class="warn"' : ''}>${esc(t)}</li>`);
-  if (r.noTime === r.boxFiles) add('MYBOX 목록에 찍은 시각이 하나도 없어서 이름과 크기로만 맞췄어요.', 1);
-  else if (r.noTime) add(`MYBOX 목록 가운데 ${n0(r.noTime)}개는 찍은 시각이 없어서 이름과 크기로만 맞췄어요.`);
+  if (r.noTime === r.boxFiles) add('MYBOX 목록에 찍은 시각이 하나도 없어서 크기와 이름으로만 맞췄어요.', 1);
+  else if (r.noTime) add(`MYBOX 목록 가운데 ${n0(r.noTime)}개는 찍은 시각이 없어서 ${r.noName ? '크기로만' : '이름과 크기로만'} 맞췄어요.`);
+  if (r.noName) add('MYBOX 목록에는 파일 이름이 없어서 찍은 시각과 크기로 맞췄어요.');
   if (r.noSec) add(`MYBOX 목록 가운데 ${n0(r.noSec)}개는 시각에 초가 없어서 시각으로 맞추지 못했어요. 엑셀에서 다시 저장한 파일이면 받은 그대로의 파일을 넣어 주세요.`, 1);
-  if (r.before) add(`MYBOX 목록은 ${d(r.lo)}부터예요. 그보다 먼저 찍은 폰 사진 ${n0(r.before)}장은 목록 밖이라 맞춰 보지 못하고 「없음」이나 「애매함」에 들어 있어요. 더 앞 달부터 목록을 다시 받아 주세요.`, 1);
+  if (r.before) add(`MYBOX 목록은 ${d(r.lo)}부터예요. 그보다 먼저 찍은 폰 사진 ${n0(r.before)}장은 목록 밖이라 맞춰 보지 못하고 「없음」이나 「애매함」에 들어 있어요. 목록을 더 앞 달부터 받았는지 확인해 주세요. 처음부터 받은 목록이면 정말 없는 거예요.`, 1);
   if (r.after) add(`MYBOX 목록의 가장 최근 사진은 ${d(r.hi)}에 찍은 것이에요. 그 뒤에 찍은 폰 사진 ${n0(r.after)}장은 올라간 짝이 없어요.`);
   if (r.shift) add($('zone').value === 'utc' ? 'MYBOX 시각에 9시간을 더해 한국 시간으로 바꿔 맞췄어요.' : 'MYBOX 시각이 세계 표준시로 보여서 9시간을 더해 한국 시간으로 맞췄어요.');
   if (r.liveMiss) add(`올라가 있는 라이브 포토 가운데 ${n0(r.liveMiss)}장은 MYBOX 목록에 사진만 있고 움직이는 짧은 영상은 보이지 않아요.`, 1);
@@ -248,6 +282,7 @@ function picked() {
   return R.units.filter(u => (tab === 'all' || u.st === tab) && (!v || u.main.kind === 'v') && (mon == null || C.month(u.main.wall) === mon) && (!q || [u.main, ...u.extra, ...(u.live || [])].some(f => f.name.toLowerCase().includes(q))))
     .sort(s === 's' ? (a, b) => b.size - a.size : s === 'o' ? (a, b) => (a.main.wall ?? 0) - (b.main.wall ?? 0) : (a, b) => (b.main.wall ?? 0) - (a.main.wall ?? 0));
 }
+const mText = m => m.name || [C.fmtTime(R.boxTime(m)) || '찍은 시각 없음', gb(m.size)].join(' · ');
 const label = u => (u.main.kind === 'v' ? '영상' : u.live ? '라이브' : '');
 function list() {
   const base = R.units.filter(u => (!$('vid').checked || u.main.kind === 'v') && (mon == null || C.month(u.main.wall) === mon)), c = k => base.filter(u => k === 'all' || u.st === k).length;
@@ -255,7 +290,7 @@ function list() {
   const L = picked(), sum = L.reduce((a, u) => a + u.size, 0), where = [mon != null && mName(mon), $('vid').checked && '영상', $('q').value.trim() && `「${$('q').value.trim()}」`].filter(Boolean).join(' ');
   const head = { no: 'MYBOX에 없는 것', maybe: '애매한 것', ok: 'MYBOX에 있는 것', all: '폰에 있는 것' }[tab], vs = L.filter(u => u.main.kind === 'v'), vb = vs.reduce((a, u) => a + u.size, 0);
   $('lSay').textContent = `${where ? where + ': ' : ''}${head} ${n0(L.length)}장, 모두 ${gb(sum)}` + (vs.length && !$('vid').checked ? ` (그 가운데 영상 ${n0(vs.length)}개가 ${gb(vb)})` : '');
-  $('rows').querySelector('tbody').innerHTML = L.slice(0, shown).map(u => `<tr><td><span class="nm">${esc(u.main.name)}</span>${label(u) ? `<span class="tag">${label(u)}</span>` : ''}${tab === 'all' ? `<span class="tag ${u.st}">${NAME[u.st]}</span>` : ''}</td><td class="num">${C.fmtTime(u.main.wall)}${u.main.src === 'file' ? '<br><span class="sub">파일 날짜</span>' : ''}</td><td class="r num">${gb(u.size)}</td><td class="why">${esc(u.why)}${u.m && u.st !== 'no' ? `<br>MYBOX: ${esc(u.m.name)}${u.m.folder ? ' (' + esc(u.m.folder) + ')' : ''}` : ''}${u.liveMiss ? '<br>짧은 영상은 MYBOX 목록에 없어요' : ''}</td></tr>`).join('') || `<tr><td colspan="4">${where ? '맞는 사진이 없어요.' : '하나도 없어요.'}</td></tr>`;
+  $('rows').querySelector('tbody').innerHTML = L.slice(0, shown).map(u => `<tr><td><span class="nm">${esc(u.main.name)}</span>${label(u) ? `<span class="tag">${label(u)}</span>` : ''}${tab === 'all' ? `<span class="tag ${u.st}">${NAME[u.st]}</span>` : ''}</td><td class="num">${C.fmtTime(u.main.wall)}${u.main.src === 'file' ? '<br><span class="sub">파일 날짜</span>' : ''}</td><td class="r num">${gb(u.size)}</td><td class="why">${esc(u.why)}${u.m && u.st !== 'no' ? `<br>MYBOX: ${esc(mText(u.m))}${u.m.folder ? ' (' + esc(u.m.folder) + ')' : ''}` : ''}${u.liveMiss ? '<br>짧은 영상은 MYBOX 목록에 없어요' : ''}</td></tr>`).join('') || `<tr><td colspan="4">${where ? '맞는 사진이 없어요.' : '하나도 없어요.'}</td></tr>`;
   const rest = L.length - shown; $('more').hidden = rest <= 0; $('more').textContent = `${n0(Math.min(PAGE * 5, rest))}장 더 보기 (남은 ${n0(rest)}장)`;
   $('mclr').hidden = mon == null; $('mclr').textContent = mon == null ? '' : `${mName(mon)}만 보는 중, 모두 보기`; $('saveL').disabled = !L.length;
 }
@@ -274,7 +309,7 @@ async function save(name, text) {
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([text], { type: 'text/csv' })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 const today = () => { const d = new Date(), p = n => String(n).padStart(2, '0'); return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}`; };
-const rowsOut = L => L.map(u => [NAME[u.st], u.main.name, C.fmtTime(u.main.wall), u.size, label(u) || '사진', u.main.folder, u.why, u.m && u.st !== 'no' ? u.m.name : '']), HEADS = ['결과', '파일 이름', '찍은 시각', '크기(바이트)', '종류', '폴더', '까닭', 'MYBOX 파일'];
+const rowsOut = L => L.map(u => [NAME[u.st], u.main.name, C.fmtTime(u.main.wall), u.size, label(u) || '사진', u.main.folder, u.why, u.m && u.st !== 'no' ? mText(u.m) : '']), HEADS = ['결과', '파일 이름', '찍은 시각', '크기(바이트)', '종류', '폴더', '까닭', 'MYBOX 쪽'];
 $('saveL').onclick = () => save(`사진대조_${{ no: '없음', maybe: '애매함', ok: '있음', all: '전체' }[tab]}${$('vid').checked ? '_영상' : ''}${mon ? '_' + mon : ''}_${today()}.csv`, C.toCsv([HEADS].concat(rowsOut(picked()))));
 $('saveP').onclick = () => save(`폰목록_${today()}.csv`, C.filesToCsv(phone));
 addEventListener('claude:export', e => { if (R) e.detail.setRows('#rows', rowsOut(picked()).map(r => Object.fromEntries(HEADS.map((h, i) => [h, r[i]])))); });
@@ -288,10 +323,11 @@ $('demo').onclick = () => {
   for (let i = 0; i < 620; i++) {
     w += Math.floor(rnd() * 88000) + 40; const id = 'IMG_' + String(3100 + i), v = rnd() < .09, live = !v && rnd() < .3, dir = 'DCIM/' + C.month(w).replace('-', '') + '__', a = mk(id + (v ? '.MOV' : '.HEIC'), w, Math.floor((v ? 4e7 + rnd() * 3e8 : 1.4e6 + rnd() * 2.4e6)), dir), m = mk(id + '.MOV', w, Math.floor(2e6 + rnd() * 2e6), dir);
     ph.push(a); if (live) ph.push(m);
-    const late = i > 585, gone = late || (v ? rnd() < .3 : rnd() < .035); if (gone) { if (!late && rnd() < .3) bx.push(C.makeFile({ name: a.name, kind: a.kind, t: null, size: a.size - 900, folder: '사진' })); continue; }
-    bx.push(mk(a.name, w, a.size, '사진')); if (live && rnd() < .96) bx.push(mk(m.name, w, m.size, '사진'));
+    const late = i > 585, gone = late || (v ? rnd() < .3 : rnd() < .035), no = (wall, size, lv) => C.makeFile({ name: '', kind: a.kind, t: wall == null ? null : { wall, off: null, sec: true }, size, live: lv, src: 'exif' });
+    if (gone) { if (!late && rnd() < .3) bx.push(no(w, a.size - 90000)); continue; }
+    bx.push(no(w, live ? a.size + m.size : a.size, live && rnd() < .98));
   }
-  for (let i = 0; i < 500; i++) bx.push(mk('IMG_' + String(3300 + i) + '.JPG', T - 9e7 + i * 150000, Math.floor(2e6 + rnd() * 2e6), '예전 폰'));
+  for (let i = 0; i < 500; i++) bx.push(C.makeFile({ name: '', kind: 'p', t: { wall: T - 9e7 + i * 150000, off: null, sec: true }, size: Math.floor(2e6 + rnd() * 2e6), src: 'exif' }));
   phone = ph; box = bx; demo = true; go();
 };
 draw();
