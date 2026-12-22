@@ -224,7 +224,7 @@ const ask = q => new Promise(r => { const l = require('readline').createInterfac
 const showBad = b => { b.slice(0, 10).forEach(x => console.log('  ' + x)); if (b.length > 10) console.log(`  … 모두 ${b.length}개`); };
 
 async function main(argv) {
-  const opt = {}, rest = []; for (let i = 0; i < argv.length; i++) { const a = argv[i]; if (a === '--to' || a === '--list') opt[a.slice(2)] = argv[++i]; else if (a.startsWith('--')) opt[a.slice(2)] = true; else rest.push(a); }
+  const opt = {}, rest = []; for (let i = 0; i < argv.length; i++) { const a = argv[i]; if (a === '--to' || a === '--list' || a === '--phone') opt[a.slice(2)] = argv[++i]; else if (a.startsWith('--')) opt[a.slice(2)] = true; else rest.push(a); }
   let src = rest[0]; if (!src && process.stdin.isTTY) src = await ask(opt.undo ? '되돌릴 「사진정리」 폴더를 이 창에 끌어다 놓고 Enter: ' : '사진 폴더를 이 창에 끌어다 놓고 Enter: ');
   if (!src) { console.log('폴더를 알려 주세요.'); return 1; }
   src = src.replace(/^["']|["']$/g, ''); if (/^[A-Za-z]:$/.test(src)) src += '\\'; src = path.resolve(src);

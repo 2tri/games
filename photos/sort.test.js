@@ -78,6 +78,11 @@ const rel = (d, name) => all(d).filter(p => path.basename(p) === name).map(p => 
     assert.deepEqual(main.filter(n => /^P/.test(n)).map(n => n.slice(0, 18)), ['P20241113_11000010', 'P20241113_12000010', 'P20241114_19185738', 'P20241114_19185738']);
     assert.deepEqual([...sums(box), ...sums(ph), ...sums(out)].sort(), b0); S.undo(out); assert.deepEqual(S.undo(out).bad, []); assert.deepEqual([...sums(box), ...sums(ph)].sort(), b0);
   });
+  await ok('명령에 적은 목록 파일을 그대로 쓴다', async () => {
+    const src = path.join(root, 'd', '사진'), csv = path.join(root, 'd', '폰.csv'); put(path.join(src, 'IMG_1.PNG'), Buffer.from('x')); put(csv, C.toCsv([['파일 이름', '찍은 시각', '크기(바이트)', '종류'], ['IMG_1.PNG', '2020-01-02 03:04:05', '1', '사진']]));
+    const r = require('child_process').spawnSync(process.execPath, [path.join(__dirname, 'sort.js'), src, '--preview', '--now', '--phone', csv], { encoding: 'utf8' });
+    assert.match(r.stdout, /아이폰 목록: .*폰\.csv/); const d = path.join(root, 'd', '사진정리', '기록'); assert.match(fs.readFileSync(path.join(d, fs.readdirSync(d).find(n => /^계획/.test(n))), 'utf8'), /아이폰 목록/);
+  });
   await ok('받는 중인 폴더를 알아본다', () => assert.equal(S.fresh(src), true));
   await ok('넓은 폴더와 정리한 폴더는 거절한다', () => { const h = os.homedir(); for (const d of [path.parse(h).root, h, path.dirname(h)]) assert(S.refuse(d, path.join(root, 'x')), d); assert(S.refuse(to, to)); assert(S.refuse(path.join(root, '없는폴더'), to)); assert.equal(S.refuse(src, to), ''); });
   await ok('파일 이름에서 날짜', () => { const d = s => { const t = S.nameDate(s); return t == null ? null : C.fmtTime(t); }; assert.equal(d('Screenshot_2024-03-01-12-34-56.png'), '2024-03-01 12:34:56'); assert.equal(d('20210102_030405.jpg'), '2021-01-02 03:04:05'); assert.equal(d('IMG_1234.JPG'), null); assert.equal(d('1612345678901.jpg'), null); });
