@@ -739,8 +739,8 @@ HSET.v5 = { name:'장롱 2개', o:'를', sub:'테일러 1600 깊은형 ×2, 거�
    자리: 방문 쪽 벽에서 40 띄우고(미닫이는 조립할 때 옆에 여유가 있어야 함) 남는 폭은 창 쪽에 둔다. at 의 다섯째 값 1 = 방문 쪽 벽에서 잰다 */
 const pax = (name, at, sec, mir, price, memo, link) => ({ name, kind:'tall', model:'pax', wall:'D', at, sec, mir, door:'s2', z:2012, color:'#dcc6a8', st:'buy', price, memo, link });
 HSET.v6 = { name:'팍스 장롱', o:'을', sub:'나무색 299cm, 거울문 1짝', what:'장롱과 캐리어가',
-  src:'침실3에 한 묶음으로 들어가요: 방문 쪽부터 선반장 · 2단 서랍옷장 / 긴옷장(거울문) · 행거장. 몸통도 문도 화이트스테인 참나무무늬. 합계 1,375,000원 + 배송·조립. 칸 안 높이는 어림한 값',
-  list:[ pax('팍스 A (나무 문 2짝)', [2040, 40, 2700, 1536, 1], [['pS', 748], ['cD', 748]], '', '747,500원 + 배송·조립 (2026-12-23 확인)', '몸통 26만 + 나무 문 2짝 28만 + 선반 6 · 서랍 2 · 옷봉 1 (20만 7,500)', 'https://www.ikea.com/kr/ko/p/mehamn-pair-of-sliding-doors-double-sided-white-stained-oak-effect-white-s59439763/'),
+  src:'침실3에 한 묶음으로 들어가요: 방문 쪽부터 수납함옷장 · 2단 서랍옷장 / 긴옷장(거울문) · 행거장. 몸통도 문도 화이트스테인 참나무무늬. 합계 1,342,500원 + 배송·조립. 칸 안 높이는 어림한 값',
+  list:[ pax('팍스 A (나무 문 2짝)', [2040, 40, 2700, 1536, 1], [['pS', 748], ['cD', 748]], '', '715,000원 + 배송·조립 (2026-12-23 확인)', '몸통 26만 + 나무 문 2짝 28만 + 선반 4 · 서랍 2 · 옷봉 2 (17만 5,000)', 'https://www.ikea.com/kr/ko/p/mehamn-pair-of-sliding-doors-double-sided-white-stained-oak-effect-white-s59439763/'),
     pax('팍스 B (거울 문 + 나무 문)', [2040, 1536, 2700, 3032, 1], [['cL', 748], ['cH', 748]], 'L', '627,500원 + 배송·조립 (2026-12-23 확인)', '몸통 26만 + 거울·나무 문 32만 5천 + 선반 1 · 옷봉 3 (4만 2,500)', 'https://www.ikea.com/kr/ko/p/auli-mehamn-pair-of-sliding-doors-aluminium-mirror-glass-double-sided-white-stained-oak-effect-s39560298/'), ...lugs('C', LUG1) ] };
 const isClo = i => i.model === 'closet' || i.model === 'pax';   // 미닫이 2짝 장롱
 const DOORD = { sl:152, sw:40, s2:90 };   // 문이 차지하는 깊이: 미닫이 = 틈 30 + 3줄 레일 122, 여닫이 = 문 + 손잡이, 장롱 = 2줄 레일
@@ -835,7 +835,7 @@ function guessKind(n) {
   return 'box';
 }
 const SECK = { h2:'2단 행거', long:'긴 옷', mr:'전신 거울', dr:'서랍 칸', lug:'캐리어 칸', up:'위쪽만 거는 칸', cn:'코너 칸', sf:'선반 칸',
-  cL:'긴옷장', cD:'2단 서랍옷장', cH:'행거장', cS:'선반 옷장', cB:'이불장', pS:'선반장' };   // 시스템행거 칸 종류 · 장롱(closet) 칸 종류 (제크리 테일러 옵션표의 이름)
+  cL:'긴옷장', cD:'2단 서랍옷장', cH:'행거장', cS:'선반 옷장', cB:'이불장', pS:'수납함옷장' };   // 시스템행거 칸 종류 · 장롱(closet) 칸 종류 (제크리 테일러 옵션표의 이름)
 const VMODEL = { shang:1, closet:1, pax:1, mirror:1, carrier:1, babydr:1, stroller:1, radman:1, vanity:1, dresser:1, wmir:1, wmirs:1, stool:1 };   // MYHOME 에는 없는 모양 (시스템행거 묶음과 더할 물건, 후보 가구)
 function dropAlt(q) {   // 「기존안/1안/2안」 단추가 있던 판(2026-12-22)에서 저장된 배치안 → 기존안 가구만 남긴다
   const a = q && q.alt; if (!a) return;
@@ -2156,7 +2156,7 @@ function mirRoom(it) {   // 거울문 앞에 섰을 때 맞은편 가구·벽까
 function closets3() { return vis().filter(i => isClo(i) && altMine(i)).sort((a, b) => a.y - b.y || a.x - b.x); }   // 침실3 장롱 (방문 쪽부터)
 /* ---------- 봉 길이 합계 ---------- */
 function secSpans(it) { const sec = okSec(it.sec) ? it.sec : [['h2', it.w]], tot = sec.reduce((s, q) => s + +q[1], 0); let u = 0; return sec.map(([t, s]) => { const u0 = u; u += s * it.w / tot; return { t, u0, u1:u }; }); }
-const RODN = { h2:2, long:1, dr:1, up:1, mr:1, cL:1, cD:1, cH:2, cS:1, cB:2 };   // 칸마다 봉 몇 줄
+const RODN = { h2:2, long:1, dr:1, up:1, mr:1, cL:1, cD:1, cH:2, cS:1, cB:2, pS:1 };   // 칸마다 봉 몇 줄
 function rodSum() { let s = 0; vis().forEach(it => { if (isHang(it) && altMine(it)) secSpans(it).forEach(q => { s += (RODN[q.t] || 0) * (q.u1 - q.u0); }); }); return Math.round(s); }
 function openRuns(it) {   // 행거에서 아래가 바닥까지 트인 구간 [u0, u1, 트인 높이] — 위쪽만 거는 칸과 코너 칸이 붙어 있으면 하나로
   const out = [];
@@ -2646,7 +2646,7 @@ const MODELS = {
       const piles = (v, room) => { for (let j = 0; j < 2; j++) { const m = (b - a) / 2, x = a + j * m + 35; add.soft(x, 60, H(v), x + m - 70, d - 70, H(v) + Math.min(H(room) - 50, 170 + (j + si) % 2 * 40), KN[(j * 2 + si + Math.round(v / 100)) % 5], 28); } };
       const topBox = v => { add(a + 35, 50, H(v), a + (b - a) * 0.55, d - 70, H(v) + 210, [0.85, 0.8, 0.7]); add(a + (b - a) * 0.6, 50, H(v), b - 35, d - 70, H(v) + 170, [0.62, 0.68, 0.74]); };
       const bins = v => [0, 1].forEach(j => { const m = (b - a) / 2, x = a + j * m + 12; add.soft(x, 40, H(v), x + m - 24, d - 40, H(v) + 235, [0.93, 0.92, 0.89], 14); add(x + m / 2 - 60, d - 41, H(v) + 165, x + m / 2 + 36, d - 38, H(v) + 185, [0.55, 0.52, 0.48]); });   // 수납함
-      if (t === 'pS') { [360, 680, 1000, 1320, 1640].forEach(shelf); bins(60); bins(360); piles(680, 310); piles(1000, 310); piles(1320, 310); topBox(1640); }
+      if (t === 'pS') { [360, 680, 1680].forEach(shelf); bins(60); bins(360); topBox(1680); rod(1610, 840, si + 3); }   // 아래 수납함 두 층, 그 위는 옷봉
       else if (px && t === 'cD') { shelf(1680); topBox(1680); rod(1610, 960, si + 2); [64, 262].forEach(v => { add(a + 6, 30, H(v), b - 6, d - 40, H(v + 60), sh); add(a + 2, d - 40, H(v), b - 2, d - 22, H(v + 190), walGrain(c, v, 0.12)); [a + 6, b - 18].forEach(u => add(u, 30, H(v), u + 12, d - 40, H(v + 150), sh)); add.soft(a + 40, 70, H(v + 60), b - 40, d - 80, H(v + 150), KN[(si + v) % 5], 24); }); }
       else if (t === 'cL') { shelf(1680); topBox(1680); rod(1610, 1250, si + 1); }
       else if (t === 'cD') { shelf(1680); topBox(1680); rod(1610, 900, si + 2); shelf(590); [60, 316].forEach(v => { add(a + 6, 30, H(v) + 6, b - 6, d - 30, H(v + 250), mix(c, WHITE, 0.1)); add(a + 6, d - 30, H(v + 250) - 26, b - 6, d - 24, H(v + 250) - 4, metal); }); }
