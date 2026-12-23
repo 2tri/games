@@ -39,6 +39,10 @@ try:
         for k in range(4): put(f'0_웨딩/본식/W_{g}{k}.JPG', pic(500 + g, w0 + timedelta(seconds=60 * g + 2 * k), size=(1800, 1200), blur=0 if k == 2 else 3 + k, cam='ILCE-7M4', shift=k))
     c = [sys.executable, '-I', str(HERE / 'wedding.py'), str(to / '0_웨딩'), str(rec)]; r = subprocess.run([*c, '0.0001'], capture_output=True, text=True); assert r.returncode == 3, r; r = subprocess.run(c, capture_output=True, text=True); assert not r.returncode, r.stderr; print(r.stdout)
     assert '12장, 3묶음' in r.stdout; pg = (rec / '웨딩고르기.html').read_text(encoding='utf-8'); D = json.loads(pg.split('const D=')[1].split(",KEY='웨딩")[0].replace('<\\/', '</')); assert [x['f'] for g in D[0]['g'] for x in g if x['b']] == ['W_02.JPG', 'W_12.JPG', 'W_22.JPG']
+    A = importlib.util.spec_from_file_location('sim', HERE / 'similar.py'); sim = importlib.util.module_from_spec(A); A.loader.exec_module(sim); th = rec / '비슷한사진' / '축소판'; th.mkdir(parents=True); [sim.one(p, th) for p in to.rglob('*.JPG') if '0_웨딩' not in p.parts]; o = H / '모음판'
+    for a in (['시기'], ['웨딩'], ['묶음', '1,3']): r = subprocess.run([sys.executable, '-I', str(HERE / 'look.py'), a[0], str(to), str(o), *a[1:]], capture_output=True, text=True); assert not r.returncode, r.stderr; print(r.stdout)
+    assert '비교 모음판 2장, 8컷' in r.stdout; R = list(csv.DictReader(open(o / '시기후보.csv', encoding='utf-8-sig'))); assert [(x['첫날'], x['장수'], x['위치']) for x in R] == [('2019-08-04', '31', '수원시31')], R; assert (o / '.gitignore').exists() and (o / '웨딩_001.jpg').exists()
+    if len(sys.argv) > 1: shutil.copytree(o, Path(sys.argv[1]) / '모음판', dirs_exist_ok=True)
     if len(sys.argv) > 1: shutil.copytree(rec, sys.argv[1], dirs_exist_ok=True)
     print('시험 통과')
 finally: shutil.rmtree(H, ignore_errors=True)
