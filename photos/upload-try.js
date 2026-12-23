@@ -59,8 +59,8 @@ const home = async p => { const was = (await rows(p)).join('\n'); await press(p,
 const rows = p => p.run(() => [...document.querySelectorAll('li.row')].map(r => r.innerText.replace(/\s+/g, ' ').replace('즐겨찾기 ', '').trim()));
 const enter = async (p, n) => { const was = (await rows(p)).join('\n'), r = await press(p, n => { const e = [...document.querySelectorAll('li.row a,li.row span,li.row div')].find(e => !e.children.length && e.innerText.trim() === n); if (!e) return null; e.scrollIntoView({ block: 'center' }); const b = e.getBoundingClientRect(); return [b.x + 8, b.y + b.height / 2]; }, n, 2, /./); if (r) await settle(p, was); return !!r; };
 
-/* 폴더째 올리기: 폴더 고르기 창이 있으면 그 창으로, 없으면 끌어다 놓기로. files를 주면 그 파일들만 올린다. go는 올릴 자리로 가는 함수 */
-async function up(p, dir, { files = null, go = home, say: tell = say } = {}) {
+/* 폴더째 올리기: 폴더 고르기 창이 있으면 그 창으로, 없으면 끌어다 놓기로. files를 주면 그 파일들만 올린다. go는 올릴 자리로 가는 함수. drop이 false면 끌어다 놓기는 하지 않는다(폴더 줄 위에 놓일 수 있어서) */
+async function up(p, dir, { files = null, go = home, say: tell = say, drop = true } = {}) {
   const want = files ? /^파일 ?(올리기|업로드|선택)?$/ : /^폴더 ?(올리기|업로드|선택)?$/, isDir = a => a.includes('webkitdirectory');
   let ch = null; p.on['Page.fileChooserOpened'] = d => { ch = d; }; await p.send('Page.enable'); await p.send('Page.setInterceptFileChooserDialog', { enabled: true });
   try {
@@ -73,6 +73,7 @@ async function up(p, dir, { files = null, go = home, say: tell = say } = {}) {
       const a = (await p.send('DOM.describeNode', { backendNodeId: ch.backendNodeId })).node.attributes || []; tell('파일 고르기 창:', ch.mode, a.includes('webkitdirectory') ? '폴더째 가능' : '파일만');
       if (isDir(a) === !files) { await p.send('DOM.setFileInputFiles', { files: files || [dir], backendNodeId: ch.backendNodeId }); return files ? '파일 고르기' : '폴더 고르기'; }
     }
+    if (!drop) throw Object.assign(new Error('파일 고르기 창이 열리지 않음'), { idle: true });
     const c = await p.run(() => { const r = (document.querySelector('.scroller') || document.querySelector('li.row')?.parentElement || document.body).getBoundingClientRect(); return [Math.min(r.x + r.width / 2, innerWidth - 40), Math.max(r.y + 5, Math.min(r.y + r.height / 2, r.y + 300, innerHeight - 40))]; }); await p.send('Input.setIgnoreInputEvents', { ignore: false }).catch(() => {});
     for (const type of ['dragEnter', 'dragOver', 'dragOver', 'drop']) { await p.send('Input.dispatchDragEvent', { type, x: c[0], y: c[1], data: { items: [], files: files || [dir], dragOperationsMask: 1 } }); await sl(400); } return '끌어다 놓기 ' + c.map(Math.round).join();
   } finally { await p.send('Page.setInterceptFileChooserDialog', { enabled: false }).catch(() => {}); }

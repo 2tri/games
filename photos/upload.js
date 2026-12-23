@@ -52,19 +52,37 @@ const walkIn = async (p, b, done) => {
 };
 const layer = p => p.run(() => [...document.querySelectorAll('[class*=upload],[class*=transfer],[class*=layer],[class*=popup],[class*=modal],[role=dialog]')].filter(e => e.getClientRects().length && e.tagName !== 'BUTTON').map(e => e.innerText.replace(/\s+/g, ' ').trim()).filter(Boolean).sort((a, b) => b.length - a.length)[0] || '');
 async function wait(p, n) {
-  let last = '', t = Date.now(), told = 0; for (; ;) {
-    await sl(1500); const s = await layer(p), m = /([\d,]+) ?\/ ?([\d,]+) ?개 ?완료/.exec(s), a = m && +m[1].replace(/,/g, ''), b = m && +m[2].replace(/,/g, ''); if (s !== last) { last = s; t = Date.now(); }
+  let last = '', t = Date.now(), told = 0, began = false; const t0 = t; for (; ;) {
+    await sl(1500); const s = await layer(p), m = /([\d,]+) ?\/ ?([\d,]+) ?개 ?완료/.exec(s), a = m && +m[1].replace(/,/g, ''), b = m && +m[2].replace(/,/g, ''); if (s !== last) { last = s; t = Date.now(); } if (m || /올리는 중/.test(s)) began = true;
+    if (!began && Date.now() - t0 > (+process.env.UP_BEGIN || 9e4)) throw Object.assign(new Error('올리는 창이 나오지 않음' + (s ? ': ' + s.slice(0, 80) : '')), { idle: true });
     if (/용량.{0,12}(부족|초과)/.test(s)) throw new Error('MYBOX 용량이 모자람: ' + s.slice(0, 120));
     if (m && b >= n && a === b && Date.now() - t > 2500) { const bad = /(실패)[^\d]{0,6}([\d,]+)|([\d,]+) ?개? ?실패/.exec(s); await U.press(p, U.byText, '창 닫기', 1, /^창 닫기$/).catch(() => { }); return bad ? s.slice(0, 160) : ''; }
     if (Date.now() - told > 3e4 && m) { told = Date.now(); say(`    ${n0(a)} / ${n0(b)}개`); } if (Date.now() - t > (+process.env.UP_STALL || 6e5)) throw new Error('10분 동안 진행이 없음: ' + (s.slice(0, 160) || '올리는 창이 안 보임'));
   }
 }
 /* 올린 뒤에 MYBOX 목록과 크기로 견준다. 이번에 올린 것(올린 시각이 시작 뒤인 것)만 센다 */
+const recent = async (p, since) => { const all = []; for (let s = 0; ; s += 200) { const f = await U.list(p, s); all.push(...f); if (f.length < 200) break; await sl(300); } const day = v => String(v || '').replace(/^(\d{4})(\d\d)(\d\d)T?(\d\d)(\d\d)(\d\d).*/, '$1-$2-$3 $4:$5:$6'), have = new Map(); for (const f of all) if (day(f[3]) >= since) have.set(+f[0], (have.get(+f[0]) || 0) + 1); return have; };
+const take = have => f => { const c = have.get(f.z) || 0; if (c) have.set(f.z, c - 1); return !!c; };
 async function verify(p, files, since) {
   let miss = files; for (let k = 0; k < 4; k++) {
-    const all = []; for (let s = 0; ; s += 200) { const f = await U.list(p, s); all.push(...f); if (f.length < 200) break; await sl(300); } const day = v => String(v || '').replace(/^(\d{4})(\d\d)(\d\d)T?(\d\d)(\d\d)(\d\d).*/, '$1-$2-$3 $4:$5:$6'), have = new Map(); for (const f of all) if (day(f[3]) >= since) have.set(+f[0], (have.get(+f[0]) || 0) + 1);
-    miss = files.filter(f => { const c = have.get(f.z) || 0; if (c) have.set(f.z, c - 1); return !c; }); if (!miss.length) break; if (k < 3) await sl(+process.env.UP_AGAIN || 2e4);
+    const got = take(await recent(p, since)); miss = files.filter(f => !got(f)); if (!miss.length) break; if (k < 3) await sl(+process.env.UP_AGAIN || 2e4);
   } return miss;
+}
+
+/* 이 묶음이 이미 조금이라도 올라가 있는지: 같은 이름의 폴더가 보이거나, 앞에 올린 것을 빼고도 크기가 같은 새 파일이 있는지 */
+async function there(p, b, before, st) {
+  const got = take(await recent(p, st.t0)); before.forEach(got); const n = b.files.filter(got).length; if (!b.dir) return n ? `파일 ${n0(n)}개` : '';
+  await goTo(b, st.done.flatMap(d => d.r))(p); const row = (await U.rows(p)).some(r => r.normalize('NFC').startsWith(b.dir.normalize('NFC') + ' ')); return [row && '같은 이름의 폴더', n && `파일 ${n0(n)}개`].filter(Boolean).join(', ');
+}
+const again = async p => { p.on['Page.javascriptDialogOpening'] = d => { say('    MYBOX가 띄운 창: ' + String(d.message || d.type).slice(0, 80)); p.send('Page.handleJavaScriptDialog', { accept: d.type === 'beforeunload' }).catch(() => { }); }; await p.send('Page.enable'); await p.send('Page.reload'); await sl(+process.env.UP_RELOAD || 8000); await show(p); await U.home(p); };
+/* 한 묶음 올리기. 올리기가 시작되지 않았으면 화면을 새로 열고, 아무것도 안 올라간 것을 확인한 뒤에만 다시 한다(세 번까지) */
+async function put(p, b, dir, before, st) {
+  for (let k = 1; ; k++) try {
+    if (/개 ?완료/.test(await layer(p))) { await U.press(p, U.byText, '창 닫기', 1, /^창 닫기$/).catch(() => { }); await sl(1000); if (/개 ?완료/.test(await layer(p))) await again(p); }      // 앞 묶음의 「완료」를 이번 것으로 잘못 보지 않게
+    await U.up(p, dir, { files: b.dir ? null : b.files.map(f => f.p), go: goTo(b, st.done.flatMap(d => d.r)), say: () => { }, drop: false }); return await wait(p, b.files.length);
+  } catch (e) {
+    if (!e.idle || k === 3) throw e; say(`    올리기가 시작되지 않았어요(${e.message}). 화면을 새로 열고 다시 해요.`); await again(p); const t = await there(p, b, before, st); if (t) throw new Error(`이 묶음이 일부 올라가 있어 겹치지 않게 멈춤: ${t}`);
+  }
 }
 
 async function main() {
@@ -79,10 +97,11 @@ async function main() {
       if (!st.done.length && (await U.rows(p)).some(r => r.startsWith(NAME + ' '))) return say(`MYBOX에 「${NAME}」 폴더가 이미 있어 올리지 않았어요. 클로드에게 알려 주세요.`);
       const m = /([\d.]+) ?(GB|TB) ?\/ ?([\d.]+) ?(GB|TB)/.exec(await p.run(() => document.body.innerText.replace(/\s+/g, ' '))), need = todo.reduce((a, b) => a + b.files.reduce((x, f) => x + f.z, 0), 0); if (m) { const g = (v, u) => v * (u === 'TB' ? 1024 : 1) * 2 ** 30, free = g(m[3], m[4]) - g(m[1], m[2]); say(`MYBOX 남은 용량 ${gb(free)}, 올릴 것 ${gb(need)}`); if (free < need) return say('용량이 모자라 올리지 않았어요.'); } else say('MYBOX 남은 용량은 화면에서 읽지 못했어요.');
       if (!st.t0) { const d = Date.now(); st.t0 = C.fmtTime((d - new Date(d).getTimezoneOffset() * 6e4) / 1000 - 600); }
+      const up = B.filter(b => did.has(key(b))).flatMap(b => b.files); if (st.done.length && todo.length) { const t = await there(p, todo[0], up, st); if (t) return say(`다음에 올릴 「${title(todo[0])}」이 이미 일부 올라가 있어요(${t}). 겹치지 않게 멈췄어요. 클로드에게 알려 주세요.`); }
       for (const [i, b] of todo.entries()) {
         say(`[${B.length - todo.length + i + 1}/${B.length}] ${title(b)}: ${sum(b.files)}`); fs.rmSync(STAGE, { recursive: true, force: true }); let dir = null; const t = Date.now();      // 올리기자리에는 이 프로그램이 만든 이음(하드 링크)만 있다. 지워도 원본은 그대로다
         if (b.dir) { dir = path.join(STAGE, b.dir); const cut = b.at.length; for (const f of b.files) { const q = path.join(dir, ...f.r.split(path.sep).slice(b.at.length ? cut : 0)); fs.mkdirSync(path.dirname(q), { recursive: true }); fs.linkSync(f.p, q); } }
-        await U.up(p, dir, { files: b.dir ? null : b.files.map(f => f.p), go: goTo(b, st.done.flatMap(d => d.r)), say: () => { } }); const bad = await wait(p, b.files.length); if (bad) say('    올리다 실패한 것이 있어요: ' + bad);
+        const bad = await put(p, b, dir, up, st); up.push(...b.files); if (bad) say('    올리다 실패한 것이 있어요: ' + bad);
         const s = (Date.now() - t) / 1000; st.done.push({ k: key(b), r: [...new Set(b.files.map(f => f.r.split(path.sep).slice(0, 3).join('\n')))].map(x => x.split('\n')), bad: bad || undefined }); fs.writeFileSync(STATE, JSON.stringify(st)); say(`    끝, ${Math.round(s)}초 (1초에 ${gb(b.files.reduce((a, f) => a + f.z, 0) / s)})`); if (has('--one')) break;
         if (st.done.length === 1) { const miss = await verify(p, b.files, st.t0); if (miss.length) { for (const f of miss.slice(0, 10)) say('  안 보임: ' + f.r); return say(`첫 묶음을 확인하니 ${n0(b.files.length)}개 가운데 ${n0(miss.length)}개가 MYBOX 목록에 안 보여서 멈췄어요. 클로드에게 알려 주세요.`); } say(`    첫 묶음 확인: ${n0(b.files.length)}개 모두 MYBOX 목록에 있음. 이어서 올려요.`); }
       }
