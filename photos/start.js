@@ -41,12 +41,13 @@ async function sameNow() {
 async function main() {
   if (has('--undo-trash')) return undoTrash(); if (has('--same-now')) return sameNow();
   const check = has('--check'), box = media(BOX), ph = media(PHONE); console.log(`MYBOX 사진 폴더: ${n0(box.length)}개\n아이폰 사진 폴더: ${n0(ph.length)}개\n`);
+  const aside = fs.existsSync(PHONE) ? fs.readdirSync(PHONE, { withFileTypes: true }).filter(e => e.isDirectory() && /^추가_/.test(e.name.normalize('NFC'))).reduce((a, e) => a + fs.readdirSync(path.join(PHONE, e.name), { recursive: true, withFileTypes: true }).filter(x => x.isFile()).length, 0) : 0; if (aside) console.log(`따로 둔 사진(「추가_」 폴더): ${n0(aside)}개는 섞지 않고 그대로 둬요.\n`);
   if (!box.length && !ph.length) return console.log('정리할 사진이 없어요. 이미 정리했다면 「사진정리」 폴더를 열어 보세요.');
   if (ph.length && !has('--now') && S.fresh(PHONE)) return console.log('아이폰 사진이 방금 전까지 들어오고 있어요. 다 받고 3분쯤 지나서 다시 열어 주세요.');
 
   const need = newest(/^아이폰_꼭받을것_.*\.csv$/); if (need && ph.length + box.length) {
-    const old = path.join(TO, '2_폰사진'), have = new Set([...ph, ...media(old), ...media(path.join(TO, '3_영상')), ...media(path.join(TO, '4_화면캡처')), ...media(path.join(TO, '5_받은사진')), ...media(path.join(TO, '1_카메라'))].map(p => path.basename(p).toLowerCase() + '|' + size(p))), l = table(need), miss = l.filter(r => !have.has(r['파일 이름'].toLowerCase() + '|' + r['크기(바이트)']));
-    console.log(`[1] 아이폰에서 꼭 받을 것 ${n0(l.length)}개 가운데 ${n0(l.length - miss.length)}개 받음, 안 받은 것 ${n0(miss.length)}개`);
+    const old = path.join(TO, '2_폰사진'), have = new Set([...ph, ...media(old), ...media(path.join(TO, '3_영상')), ...media(path.join(TO, '4_화면캡처')), ...media(path.join(TO, '5_받은사진')), ...media(path.join(TO, '1_카메라'))].map(p => path.basename(p).toLowerCase() + '|' + size(p))), l = table(need), key = r => r['파일 이름'].toLowerCase() + '|' + r['크기(바이트)'], lost = l.filter(r => !have.has(key(r))), fin = newest(/^아이폰_받은파일목록_.*\.csv$/), seen = new Set(fin ? table(fin).map(key) : []), miss = lost.filter(r => !seen.has(key(r)));      // 받은파일목록에 있는데 PC에 없으면 폰에 없어서 못 받은 것
+    console.log(`[1] 아이폰에서 꼭 받을 것 ${n0(l.length)}개 가운데 ${n0(l.length - lost.length)}개 받음, 안 받은 것 ${n0(miss.length)}개${lost.length > miss.length ? `, 폰에 없어서 못 받은 것 ${n0(lost.length - miss.length)}개` : ''}`);
     if (miss.length && !check && !await yes('    아직 덜 받았어요. 받은 것까지만 먼저 정리할까요?')) return console.log('그만뒀어요. 다 받은 뒤 다시 열어 주세요.');
   }
   const pick = newest(/^지울것_\d{8}_\d{4}.*\.csv$/); if (pick) {

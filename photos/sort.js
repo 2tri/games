@@ -14,10 +14,11 @@ const p2 = n => String(n).padStart(2, '0'), stamp = d => `${d.getFullYear()}${p2
 const dims = f => f.w && f.h ? Math.min(f.w, f.h) + 'x' + Math.max(f.w, f.h) : '';
 
 /* ── 읽기 ── */
+const ASIDE = /^(_|추가_)/;      // _ 는 받는 중, 추가_ 는 폰에서 가려졌거나 지웠을 수 있어 사용자가 보고 정할 것
 function walk(dir, skip, out = [], rest = { n: 0, zip: 0 }) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
     const p = path.join(dir, e.name);
-    if (e.isDirectory()) { if (path.resolve(p) !== skip && !e.name.startsWith('_')) walk(p, skip, out, rest); }      // _ 로 시작하는 폴더는 받는 중이거나 따로 둔 것이라 건너뛴다
+    if (e.isDirectory()) { if (path.resolve(p) !== skip && !ASIDE.test(e.name.normalize('NFC'))) walk(p, skip, out, rest); }      // 받는 중이거나 따로 둔 폴더는 건너뛴다
     else if (e.isFile()) { if (C.kindOf(C.nameParts(e.name).ext) && !e.name.startsWith('._')) out.push(p); else { rest.n++; if (/\.(zip|alz|egg|7z)$/i.test(e.name)) rest.zip++; } }
   }
   return { files: out, rest };
@@ -254,5 +255,5 @@ async function main(argv) {
   }
   const r = run(pl, id); console.log(`${n0(r.ok)}개 파일을 옮겼어요. 되돌리려면 「되돌리기.cmd」에 「사진정리」 폴더를 끌어다 놓으세요.` + (r.bad.length ? ` 못 옮긴 것 ${r.bad.length}개:` : '')); showBad(r.bad); return r.bad.length ? 1 : 0;
 }
-module.exports = { hash, findListIn, ask, walk, readAll, nameDate, classify, folderOf, plan, received, report, run, undo, refuse, sums, fresh };
+module.exports = { ASIDE, hash, findListIn, ask, walk, readAll, nameDate, classify, folderOf, plan, received, report, run, undo, refuse, sums, fresh };
 if (require.main === module) main(process.argv.slice(2)).then(c => { process.exitCode = c; }, e => { console.log('멈췄어요: ' + (e && e.stack || e)); process.exitCode = 1; });
