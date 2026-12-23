@@ -17,8 +17,9 @@ const logs = re => fs.existsSync(REC) ? fs.readdirSync(REC).filter(n => re.test(
 
 /* 이미 MYBOX에 라이브 포토로 있는 사진: 정리 계획에서 MYBOX 쪽이 사진+짧은 영상 짝이던 것이 지금 어디 있는지 따라간다 */
 function inBox() {
-  const now = new Map(), out = new Set(), plan = logs(/^계획_.*\.csv$/); for (const f of logs(/^이동기록_.*\.json$/)) for (const m of JSON.parse(fs.readFileSync(f, 'utf8')).moves) now.set(low(m.from), m.to);
-  const cur = p => { for (let i = 0; i < 20 && now.has(low(p)); i++) p = now.get(low(p)); return p; }; if (!plan.length) throw new Error('정리 계획(기록 폴더의 계획_*.csv)을 찾지 못함');
+  const out = new Set(), plan = logs(/^계획_.*\.csv$/), step = logs(/^이동기록_.*\.json$/).map(f => new Map(JSON.parse(fs.readFileSync(f, 'utf8')).moves.map(m => [low(m.from), m.to])));
+  const cur = p => { for (const m of step) p = m.get(low(p)) || p; return p; };      // 시간 순서로 한 번씩만 따라간다(갔다가 돌아온 파일이 있어서)
+  if (!plan.length) throw new Error('정리 계획(기록 폴더의 계획_*.csv)을 찾지 못함');
   const box = low(path.join(H, 'MYBOX_원본')) + path.sep, un = new Map(); for (const f of plan) for (const r of table(f)) if (low(r['지금 자리']).startsWith(box)) { const k = stem(r['지금 자리']), u = un.get(k) || {}; u[MOV.test(r['지금 자리']) ? 'mov' : PIC.test(r['지금 자리']) ? 'pic' : 'etc'] = r; un.set(k, u); }
   for (const u of un.values()) if (u.pic && u.mov) out.add(stem(cur(u.pic['남긴 쪽'] || u.pic['옮길 자리']))); return out;
 }

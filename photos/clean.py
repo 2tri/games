@@ -24,21 +24,20 @@ def near(text, z):
 
 
 def make(H):
-    D, TO, BOX = H / '사진분류', H / '사진정리', H / 'MYBOX_원본' / '사진'; REC, BIN = TO / '기록', TO / '지울것'; go, stay, src, best = {}, {}, {}, {}
-    for f in sorted(REC.glob('이동기록_*.json')): go.update({low(m['from']): m['to'] for m in load(f)['moves']})
-    for f in sorted(BIN.glob('옮긴기록_*.json')): go.update({low(a): b for a, b in load(f)})
-    for f in sorted(BIN.glob('지운기록_*.csv')): stay.update({low(r['지운 파일']): r['남아 있는 똑같은 파일'] for r in table(f)})
-    def end(p):
-        for _ in range(40):
-            k = low(p)
-            if k in go: p = go[k]
-            elif k in stay and not Path(p).exists(): p = stay[k]
-            else: break
+    D, TO, BOX = H / '사진분류', H / '사진정리', H / 'MYBOX_원본' / '사진'; REC, BIN = TO / '기록', TO / '지울것'; log, src, best = [], {}, {}; when = lambda f: ''.join(re.findall(r'\d', f.stem))[:14].ljust(14, '0')
+    # 옮기고 지운 기록을 시간 순서로 따라간다. 갔다가 제자리로 돌아온 파일이 있어서 순서 없이 이으면 돌고 돈다
+    for f in REC.glob('이동기록_*.json'): log.append((when(f), {low(m['from']): m['to'] for m in load(f)['moves']}))
+    for f in BIN.glob('옮긴기록_*.json'): log.append((when(f), {low(a): b for a, b in load(f)}))
+    for f in BIN.glob('지운기록_*.csv'): log.append((when(f), {low(r['지운 파일']): r['남아 있는 똑같은 파일'] for r in table(f)}))
+    log.sort(key=lambda x: x[0])
+    def end(p, since=''):
+        for t, m in log:
+            if t > since: p = m.get(low(p), p)
         return Path(p)
     box = low(BOX)
     for f in sorted(REC.glob('계획_*.csv')):
         for r in table(f):
-            if low(r['지금 자리']).startswith(box): src[low(r['지금 자리'])] = r['지금 자리']; best[low(r['지금 자리'])] = r.get('남긴 쪽') or ''
+            if low(r['지금 자리']).startswith(box): src[low(r['지금 자리'])] = r['지금 자리']; best[low(r['지금 자리'])] = (r.get('남긴 쪽') or '', when(f))
     for f in BIN.glob('옮긴기록_*.json'):
         for a, b in load(f):
             if low(a).startswith(box): src.setdefault(low(a), a)
@@ -58,7 +57,7 @@ def make(H):
         zipped = nfc(n).lower().endswith(ZIP); stem = nfc(n)[:-len(ZIP)].lower() if zipped else ''; names = [stem + e for e in PIC] if zipped else [nfc(n).lower()]
         c = [src[k] for k in (low(BOX.joinpath(*at, x)) for x in names) if k in src] or [p for x in names for p in name.get(x, [])]
         if len(c) != 1: return False, 'PC에서 짝을 못 찾음' if not c else '같은 이름이 여럿', None
-        k = low(c[0]); own = end(c[0]); kept = end(best[k]) if best.get(k) else own
+        k = low(c[0]); own = end(c[0]); kept = end(*best[k]) if best.get(k, ('',))[0] else own
         if zipped: return (True, '지울것으로 고름(라이브 포토)', kept) if where(kept) == '지울것' else (False, '라이브 포토', kept)
         w = where(own)
         if w == '없음': return False, 'PC에서 짝을 못 찾음', own
@@ -76,10 +75,13 @@ def make(H):
         if x.get('bad') or x.get('part'): part_read.append('/'.join(at) or '(맨 위)')
         if at[:1] == [NEW]: continue
         for y in x.get('L', []):
-            if not y['dir']: ok, why, p = judge(at, y['n'], y['t'], y['d'].get('resourceKey'), y.get('z')); R.append(dict(at=at, n=y['n'], go=ok, why=why, pc=str(p or ''), t=y['t']))
+            if not y['dir']: ok, why, p = judge(at, y['n'], y['t'], y['d'].get('resourceKey'), y.get('z')); s = size.get(str(y['d'].get('resourceKey')), y.get('z')); R.append(dict(at=at, n=y['n'], go=ok, why=why, pc=str(p or ''), t=y['t'], z=int(s) if s not in (None, '') else p.stat().st_size if p and p.is_file() else 0))
+    split = {low(Path(r['pc']).with_suffix('')) for r in R if r['why'] == '라이브 포토' and r['pc'] and low(r['pc']) in up}; cut = lambda p: low(Path(p).with_suffix(''))      # MYBOX에 라이브 포토로 있는데 사진과 영상으로 또 올라간 것
+    for k, x in up.items():
+        if cut(x['p']) in split and Path(x['p']).is_file() and fresh[x['z']]: q = re.split(r'[\\/]', x['r']); R.append(dict(at=[NEW, *q[:-1]], n=q[-1], go=True, why='라이브 포토로 이미 있음(새 폴더)', pc=x['p'], t='', z=x['z']))
     for k, x in up.items():                              # 새 폴더에 올린 뒤 「지울것」으로 고른 것
-        p = end(x['p'])
-        if not Path(x['p']).exists() and p.is_file() and part(p) == '지울것' and p.stat().st_size == x['z']: q = re.split(r'[\\/]', x['r']); R.append(dict(at=[NEW, *q[:-1]], n=q[-1], go=True, why='지울것으로 고름(새 폴더)', pc=str(p), t=''))
+        p = end(x['p'], ''.join(re.findall(r'\d', M['t0'])))
+        if not Path(x['p']).exists() and p.is_file() and part(p) == '지울것' and p.stat().st_size == x['z']: q = re.split(r'[\\/]', x['r']); R.append(dict(at=[NEW, *q[:-1]], n=q[-1], go=True, why='지울것으로 고름(새 폴더)', pc=str(p), t='', z=x['z']))
     return R, part_read
 
 
@@ -90,7 +92,7 @@ def main(H):
     (D / 'MYBOX지울목록.json').write_text(json.dumps([dict(at=list(k), files=v) for k, v in g.items()], ensure_ascii=False), encoding='utf-8')
     with open(D / 'MYBOX지울목록.csv', 'w', encoding='utf-8-sig', newline='') as f: w = csv.writer(f); w.writerow(['지움', '까닭', 'MYBOX 폴더', '이름', 'PC에 있는 곳']); w.writerows(['예' if r['go'] else '아니요', r['why'], '/'.join(r['at']), r['n'], r['pc']] for r in R)
     for t, b in (('지울 것', True), ('남길 것', False)):
-        c = Counter(r['why'] for r in R if r['go'] is b); print(f'{t} {sum(c.values()):,}개'); [print(f'   {k}: {v:,}개') for k, v in c.most_common()]
+        c = Counter(r['why'] for r in R if r['go'] is b); gb = lambda f: f"{sum(r['z'] for r in R if f(r)) / 2 ** 30:.2f}GB"; print(f'{t} {sum(c.values()):,}개 {gb(lambda r: r["go"] is b)}'); [print(f'   {k}: {v:,}개 {gb(lambda r: r["go"] is b and r["why"] == k)}') for k, v in c.most_common()]
     for r in [r for r in R if not r['go'] and r['why'] not in ('라이브 포토', '웨딩')][:25]: print('   남김:', r['why'], '/'.join(r['at']) or '(맨 위)', r['n'])
     if part: print('다 읽지 못한 폴더:', ', '.join(part))
 
