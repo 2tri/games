@@ -85,11 +85,25 @@ const rel = (d, name) => all(d).filter(p => path.basename(p) === name).map(p => 
   });
   await ok('통째로 둘 폴더는 나누지 않는다', async () => {
     const src = path.join(root, 'e', '사진'), out = path.join(root, 'e', '사진정리'), a = jpg({ t: '2026:01:10 12:00:00', make: 'SONY', model: 'ILCE-7M4', w: 7008, h: 4672, pad: 'w1' });
-    put(path.join(src, '본식', 'JH_1.JPG'), a); put(path.join(src, '본식', '하위', 'JH_2.JPG'), jpg({ t: '2026:01:10 12:00:00', make: 'SONY', model: 'ILCE-7M4', w: 7008, h: 4672, pad: 'w2' })); put(path.join(src, '낱개', 'JH_1.JPG'), a); put(path.join(src, '낱개', 'IMG_5.JPG'), jpg({ t: '2026:01:10 12:00:00', ...I, pad: 'p' }));
-    const b0 = [...sums(src)].sort(), q = await S.plan(src, out, null, null, '웨딩=본식'); assert.equal(q.unsure, 0); assert.deepEqual(S.sums(q).filter(x => x.n).map(x => [x.t, x.n]), [['0_웨딩', 2], ['2_폰사진', 1], ['6_똑같은파일', 1]]);
-    assert.deepEqual(S.run(q, '20260103_000000').bad, []); assert.ok(fs.existsSync(path.join(out, '0_웨딩', '본식', '하위', 'JH_2.JPG'))); assert.ok(fs.existsSync(path.join(out, '0_웨딩', '본식', 'JH_1.JPG')));
+    put(path.join(src, '행사', 'W_1.JPG'), a); put(path.join(src, '행사', '하위', 'W_2.JPG'), jpg({ t: '2026:01:10 12:00:00', make: 'SONY', model: 'ILCE-7M4', w: 7008, h: 4672, pad: 'w2' })); put(path.join(src, '낱개', 'W_1.JPG'), a); put(path.join(src, '낱개', 'IMG_5.JPG'), jpg({ t: '2026:01:10 12:00:00', ...I, pad: 'p' }));
+    const b0 = [...sums(src)].sort(), q = await S.plan(src, out, null, null, '웨딩=행사'); assert.equal(q.unsure, 0); assert.deepEqual(S.sums(q).filter(x => x.n).map(x => [x.t, x.n]), [['0_웨딩', 2], ['2_폰사진', 1], ['6_똑같은파일', 1]]);
+    assert.deepEqual(S.run(q, '20260103_000000').bad, []); assert.ok(fs.existsSync(path.join(out, '0_웨딩', '행사', '하위', 'W_2.JPG'))); assert.ok(fs.existsSync(path.join(out, '0_웨딩', '행사', 'W_1.JPG')));
     put(path.join(src, '또', 'x.JPG'), a); assert.equal((await S.plan(src, out, null, null)).units[0].cat, '6_똑같은파일');
     await assert.rejects(S.plan(src, out, null, null, '웨딩=없는폴더')); fs.rmSync(path.join(src, '또'), { recursive: true }); assert.deepEqual(S.undo(out).bad, []); assert.deepEqual([...sums(src)].sort(), b0);
+  });
+  await ok('시작 파일: 폰과 MYBOX를 함께 정리하고 되돌린다', async () => {
+    const h = path.join(root, 'h'), box = path.join(h, 'MYBOX_원본', '사진'), ph = path.join(h, '아이폰사진_원본'), to = path.join(h, '사진정리'), U = '_E1780179-1BC0-4A1F-A03F-395E70279698', go = (...a) => { const r = require('child_process').spawnSync(process.execPath, [path.join(__dirname, 'start.js'), '--home', h, ...a], { encoding: 'utf8' }); assert.equal(r.status, 0, r.stdout + r.stderr); assert.doesNotMatch(r.stdout, /멈췄어요/, r.stdout); return r.stdout; };
+    const a = jpg({ t: '2024:05:01 10:00:00', ...I, pad: 'a' }), wed = p => jpg({ t: '2026:01:10 12:00:00', make: 'SONY', model: 'ILCE-7M4', w: 7008, h: 4672, pad: p });
+    put(path.join(box, '행사1', 'W_1.JPG'), wed('1')); put(path.join(box, '행사2', 'S_1.JPG'), wed('2')); put(path.join(box, '낱개', 'P20240501_100000000' + U + '.JPG'), a); put(path.join(box, '낱개', '빈.JPG'), Buffer.alloc(0));
+    put(path.join(box, '낱개', '사본1.JPG'), jpg({ t: '2024:06:01 10:00:00', ...I, pad: 's' })); put(path.join(box, '낱개', '사본1 (1).JPG'), jpg({ t: '2024:06:01 10:00:00', ...I, pad: 's' })); const pk = path.join(box, '낱개', 'P20240701_100000000' + U + '.HEIC'); put(pk, Buffer.from('heic')); put(pk.replace('.HEIC', '.MOV'), Buffer.from('movie'));
+    put(path.join(ph, '202405_a', 'IMG_1.JPG'), a); put(path.join(ph, '202405_a', 'IMG_2.JPG'), jpg({ t: '2024:05:02 10:00:00', ...I, pad: 'b' })); put(path.join(ph, '_staging', 'IMG_3.JPG'), Buffer.from('받는 중'));
+    put(path.join(h, 'Downloads', '아이폰_꼭받을것_20260101.csv'), C.toCsv([['파일 이름', '찍은 시각', '크기(바이트)', '종류', '폴더', '까닭'], ['IMG_2.JPG', '', String(fs.statSync(path.join(ph, '202405_a', 'IMG_2.JPG')).size), '', '', ''], ['IMG_3.JPG', '', '5', '', '', '']]));
+    put(path.join(h, 'Downloads', '지울것_20260101_1200.csv'), C.toCsv([['파일', '크기(바이트)'], [pk, '4'], [path.join(h, 'Downloads', '아이폰_꼭받을것_20260101.csv'), '1']]));
+    put(path.join(h, '사진분류', '설정.json'), JSON.stringify({ '통째로': { '이름': '웨딩', '폴더': ['행사1', '행사2', '없는폴더'] } }));
+    const b0 = sums(h), before = all(h).sort(); assert.match(go('--check', '--now'), /2개 가운데 1개 받음, 안 받은 것 1개[^]*2개 가운데 지금 있는 것 1개[^]*빈\.JPG/); assert.deepEqual(all(h).sort(), before); assert.match(go('--check'), /방금 전까지/);
+    assert.match(go('--same-now'), /똑같은 파일 1개/); assert.deepEqual(rel(to, '사본1 (1).JPG'), ['지울것/똑같은파일/사본1 (1).JPG']); go('--undo-trash'); assert.deepEqual(all(h).filter(p => !/옮긴기록/.test(p)).sort(), before); go('--same-now');
+    const o = go('--yes', '--now'); assert.match(o, /2개를 옮겼어요/); assert.deepEqual(rel(to, 'IMG_1.JPG'), ['2_폰사진/2024/2024-05/IMG_1.JPG']); assert.equal(rel(to, 'P20240501_100000000' + U + '.JPG')[0].split('/')[0], '6_똑같은파일'); assert.deepEqual(rel(to, 'W_1.JPG'), ['0_웨딩/행사1/W_1.JPG']); assert.deepEqual(rel(to, path.basename(pk).replace('.HEIC', '.MOV')), ['지울것/직접고른것/' + path.basename(pk).replace('.HEIC', '.MOV')]); assert.ok(fs.existsSync(path.join(ph, '_staging', 'IMG_3.JPG')));
+    assert.match(go('--check', '--now'), /정리할 사진이 없어요/); assert.deepEqual(S.undo(to).bad, []); const left = all(h).filter(p => !/옮긴기록/.test(p)).map(p => crypto.createHash('md5').update(fs.readFileSync(p)).digest('hex')).sort(); assert.deepEqual(left, b0);
   });
   await ok('받는 중인 폴더를 알아본다', () => assert.equal(S.fresh(src), true));
   await ok('넓은 폴더와 정리한 폴더는 거절한다', () => { const h = os.homedir(); for (const d of [path.parse(h).root, h, path.dirname(h)]) assert(S.refuse(d, path.join(root, 'x')), d); assert(S.refuse(to, to)); assert(S.refuse(path.join(root, '없는폴더'), to)); assert.equal(S.refuse(src, to), ''); });

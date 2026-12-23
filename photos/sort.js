@@ -4,7 +4,7 @@
    node sort.js <사진 폴더> --go       묻지 않고 옮긴다
    node sort.js --undo <정리 폴더>     마지막으로 옮긴 것을 제자리로 되돌린다
    덧붙이기: --to <정리 폴더>, --list <MYBOX목록.csv>, --phone <아이폰_사진목록.csv>, --now(방금 받은 폴더여도 진행),
-   --whole 웨딩=본식원본,스튜디오원본  적은 폴더는 나누지 않고 통째로 「0_웨딩」에 둔다 */
+   --whole 웨딩=폴더1,폴더2  적은 폴더는 나누지 않고 통째로 「0_웨딩」에 둔다 */
 'use strict';
 const fs = require('fs'), path = require('path'), os = require('os'), crypto = require('crypto'), C = require('./core.js');
 const LOG = '기록', DUP = '6_똑같은파일', TWIN = '7_같은사진_다른파일', TOPS = ['1_카메라', '2_폰사진', '3_영상', '4_화면캡처', '5_받은사진', DUP, TWIN];
@@ -17,7 +17,7 @@ const dims = f => f.w && f.h ? Math.min(f.w, f.h) + 'x' + Math.max(f.w, f.h) : '
 function walk(dir, skip, out = [], rest = { n: 0, zip: 0 }) {
   for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
     const p = path.join(dir, e.name);
-    if (e.isDirectory()) { if (path.resolve(p) !== skip) walk(p, skip, out, rest); }
+    if (e.isDirectory()) { if (path.resolve(p) !== skip && !e.name.startsWith('_')) walk(p, skip, out, rest); }      // _ 로 시작하는 폴더는 받는 중이거나 따로 둔 것이라 건너뛴다
     else if (e.isFile()) { if (C.kindOf(C.nameParts(e.name).ext) && !e.name.startsWith('._')) out.push(p); else { rest.n++; if (/\.(zip|alz|egg|7z)$/i.test(e.name)) rest.zip++; } }
   }
   return { files: out, rest };
@@ -40,8 +40,8 @@ async function readAll(paths, base, label) {
   return out.filter(Boolean);
 }
 function readList(file) { return file && fs.existsSync(file) ? C.rowsToFiles(C.parseCsv(C.decodeText(fs.readFileSync(file)))).files : []; }
-function findList(re) {
-  const d = path.join(os.homedir(), 'Downloads');
+const findList = re => findListIn(path.join(os.homedir(), 'Downloads'), re);
+function findListIn(d, re) {
   try { return fs.readdirSync(d).filter(n => re.test(n.normalize('NFC'))).map(n => path.join(d, n)).sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs)[0] || null; } catch { return null; }
 }
 
@@ -126,10 +126,10 @@ function markTwin(units, kept) {
 async function plan(src, to, listFile, phoneFile, whole = '') {
   const [wname, wdirs = ''] = whole.normalize('NFC').split('='), wset = new Set(wdirs.split(',').map(x => x.trim()).filter(Boolean)), WHOLE = '0_' + wname.trim();
   if (whole && (!wset.size || !wname.trim() || /[\\/:*?"<>|]/.test(wname))) throw new Error('--whole 은 「웨딩=폴더1,폴더2」처럼 적어 주세요');
-  const { files: paths, rest } = walk(src, path.resolve(to)), old = [];
+  const srcs = [].concat(src), got = srcs.map(d => walk(d, path.resolve(to))), paths = got.flatMap(g => g.files), rest = { n: got.reduce((a, g) => a + g.rest.n, 0), zip: got.reduce((a, g) => a + g.rest.zip, 0) }, old = []; src = srcs.join(' + ');
   if (fs.existsSync(to)) for (const t of fs.readdirSync(to)) if (TOPS.includes(t.normalize('NFC')) || /^0_/.test(t)) walk(path.join(to, t), '', old);
   const rows = readList(listFile), bySize = new Map(); for (const m of rows) { const k = m.kind + m.size; (bySize.get(k) || bySize.set(k, []).get(k)).push(m); }
-  const files = await readAll(paths, src, '사진 읽는 중'), done = await readAll(old, to, '정리된 사진 읽는 중');
+  const files = []; for (let i = 0; i < srcs.length; i++) files.push(...await readAll(got[i].files, srcs[i], '사진 읽는 중')); const done = await readAll(old, to, '정리된 사진 읽는 중');
   const byName = new Map(readList(phoneFile).filter(m => m.wall != null).map(m => [m.name.toLowerCase() + '|' + m.size, m.wall]));
   for (const f of [...files, ...done]) setDate(f, bySize, byName);
   const tOf = f => f.src === 'file' ? null : f.kst, every = C.makeUnits(files, tOf), stay = C.makeUnits(done, tOf), top = u => u.main.folder.split('/')[0], kept = stay.filter(u => top(u) !== DUP && top(u) !== TWIN), isW = u => wset.has(top(u).normalize('NFC')), W = every.filter(isW), units = every.filter(u => !isW(u));   // 파일 날짜는 짝을 가르는 데 쓰지 않는다
@@ -254,5 +254,5 @@ async function main(argv) {
   }
   const r = run(pl, id); console.log(`${n0(r.ok)}개 파일을 옮겼어요. 되돌리려면 「되돌리기.cmd」에 「사진정리」 폴더를 끌어다 놓으세요.` + (r.bad.length ? ` 못 옮긴 것 ${r.bad.length}개:` : '')); showBad(r.bad); return r.bad.length ? 1 : 0;
 }
-module.exports = { walk, readAll, nameDate, classify, folderOf, plan, received, report, run, undo, refuse, sums, fresh };
+module.exports = { hash, findListIn, ask, walk, readAll, nameDate, classify, folderOf, plan, received, report, run, undo, refuse, sums, fresh };
 if (require.main === module) main(process.argv.slice(2)).then(c => { process.exitCode = c; }, e => { console.log('멈췄어요: ' + (e && e.stack || e)); process.exitCode = 1; });
