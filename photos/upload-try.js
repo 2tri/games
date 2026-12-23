@@ -52,28 +52,29 @@ async function press(p, find, arg, times = 1, ok = OK) {
   for (let k = 1; k <= times; k++) for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) await p.send('Input.dispatchMouseEvent', { type, x: a[0], y: a[1], button: type === 'mouseMoved' ? 'none' : 'left', clickCount: type === 'mouseMoved' ? 0 : k });
   return s;
 }
-const byText = t => { const e = [...document.querySelectorAll('button,a,label,li,[role=menuitem]')].filter(e => e.getClientRects().length && !e.closest('li.row') && e.innerText.replace(/\s+/g, ' ').trim() === t).sort((a, b) => a.innerText.length - b.innerText.length || a.querySelectorAll('*').length - b.querySelectorAll('*').length)[0]; if (!e) return null; const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; };
+const byText = t => { const e = [...document.querySelectorAll('button,a,label,li,[role=menuitem]')].filter(e => e.getClientRects().length && !e.closest('li.row') && e.innerText.replace(/\s+/g, ' ').trim() === t).sort((a, b) => a.innerText.length - b.innerText.length || a.querySelectorAll('*').length - b.querySelectorAll('*').length)[0]; if (!e) return null; e.scrollIntoView({ block: 'nearest' }); const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; };
 /* 화면이 바뀌고 멎을 때까지만 기다린다 */
 const settle = async (p, was) => { let a = was, calm = 0; for (let i = 0; i < 16; i++) { await sl(300); const b = (await rows(p)).join('\n'); calm = b === a ? calm + 1 : 0; a = b; if (calm >= 2 && b !== was) return; } };
-const home = async p => { const was = (await rows(p)).join('\n'); await press(p, () => { const e = [...document.querySelectorAll('a.menu_item')].find(e => e.innerText.trim().startsWith('내 파일')); if (!e) return null; const r = e.getBoundingClientRect(); return [r.x + 60, r.y + r.height / 2]; }); await settle(p, was); };
+const home = async p => { const was = (await rows(p)).join('\n'); await press(p, () => { const e = [...document.querySelectorAll('a.menu_item')].find(e => e.innerText.trim().startsWith('내 파일')); if (!e) return null; e.scrollIntoView({ block: 'nearest' }); const r = e.getBoundingClientRect(); return [r.x + 60, r.y + r.height / 2]; }); await settle(p, was); };
 const rows = p => p.run(() => [...document.querySelectorAll('li.row')].map(r => r.innerText.replace(/\s+/g, ' ').replace('즐겨찾기 ', '').trim()));
 const enter = async (p, n) => { const was = (await rows(p)).join('\n'), r = await press(p, n => { const e = [...document.querySelectorAll('li.row a,li.row span,li.row div')].find(e => !e.children.length && e.innerText.trim() === n); if (!e) return null; e.scrollIntoView({ block: 'center' }); const b = e.getBoundingClientRect(); return [b.x + 8, b.y + b.height / 2]; }, n, 2, /./); if (r) await settle(p, was); return !!r; };
 
-/* 폴더째 올리기: 폴더 고르기 창이 있으면 그 창으로, 없으면 끌어다 놓기로 */
-async function up(p, dir) {
+/* 폴더째 올리기: 폴더 고르기 창이 있으면 그 창으로, 없으면 끌어다 놓기로. files를 주면 그 파일들만 올린다. go는 올릴 자리로 가는 함수 */
+async function up(p, dir, { files = null, go = home, say: tell = say } = {}) {
+  const want = files ? /^파일 ?(올리기|업로드|선택)?$/ : /^폴더 ?(올리기|업로드|선택)?$/, isDir = a => a.includes('webkitdirectory');
   let ch = null; p.on['Page.fileChooserOpened'] = d => { ch = d; }; await p.send('Page.enable'); await p.send('Page.setInterceptFileChooserDialog', { enabled: true });
   try {
-    await home(p); if (!await press(p, byText, '올리기')) throw new Error('「올리기」 단추를 찾지 못함'); for (let i = 0; i < 8 && !ch; i++) await sl(250);
+    await go(p); if (!await press(p, byText, '올리기')) throw new Error('「올리기」 단추를 찾지 못함'); for (let i = 0; i < 8 && !ch; i++) await sl(250);
     if (!ch) {
-      const m = await p.run(() => [...document.querySelectorAll('button,a,label,li,[role=menuitem]')].filter(e => e.getClientRects().length && !e.closest('li.row')).map(e => e.innerText.replace(/\s+/g, ' ').trim()).filter(t => t.length < 20 && /폴더|파일/.test(t))); say('「올리기」를 누르니 나온 것:', [...new Set(m)].join(' | ') || '없음');
-      for (const t of [...new Set(m)].filter(t => /^폴더 ?(올리기|업로드|선택)?$/.test(t))) { await press(p, byText, t); for (let i = 0; i < 12 && !ch; i++) await sl(250); if (ch) break; }
+      const m = await p.run(() => [...document.querySelectorAll('button,a,label,li,[role=menuitem]')].filter(e => e.getClientRects().length && !e.closest('li.row')).map(e => e.innerText.replace(/\s+/g, ' ').trim()).filter(t => t.length < 20 && /폴더|파일/.test(t))); tell('「올리기」를 누르니 나온 것:', [...new Set(m)].join(' | ') || '없음');
+      for (const t of [...new Set(m)].filter(t => want.test(t))) { await press(p, byText, t); for (let i = 0; i < 12 && !ch; i++) await sl(250); if (ch) break; }
     }
     if (ch && ch.backendNodeId) {
-      const a = (await p.send('DOM.describeNode', { backendNodeId: ch.backendNodeId })).node.attributes || []; say('파일 고르기 창:', ch.mode, a.includes('webkitdirectory') ? '폴더째 가능' : '파일만');
-      if (a.includes('webkitdirectory')) { await p.send('DOM.setFileInputFiles', { files: [dir], backendNodeId: ch.backendNodeId }); return '폴더 고르기'; }
+      const a = (await p.send('DOM.describeNode', { backendNodeId: ch.backendNodeId })).node.attributes || []; tell('파일 고르기 창:', ch.mode, a.includes('webkitdirectory') ? '폴더째 가능' : '파일만');
+      if (isDir(a) === !files) { await p.send('DOM.setFileInputFiles', { files: files || [dir], backendNodeId: ch.backendNodeId }); return files ? '파일 고르기' : '폴더 고르기'; }
     }
     const c = await p.run(() => { const r = (document.querySelector('.scroller') || document.querySelector('li.row')?.parentElement || document.body).getBoundingClientRect(); return [Math.min(r.x + r.width / 2, innerWidth - 40), Math.max(r.y + 5, Math.min(r.y + r.height / 2, r.y + 300, innerHeight - 40))]; }); await p.send('Input.setIgnoreInputEvents', { ignore: false }).catch(() => {});
-    for (const type of ['dragEnter', 'dragOver', 'dragOver', 'drop']) { await p.send('Input.dispatchDragEvent', { type, x: c[0], y: c[1], data: { items: [], files: [dir], dragOperationsMask: 1 } }); await sl(400); } return '끌어다 놓기 ' + c.map(Math.round).join();
+    for (const type of ['dragEnter', 'dragOver', 'dragOver', 'drop']) { await p.send('Input.dispatchDragEvent', { type, x: c[0], y: c[1], data: { items: [], files: files || [dir], dragOperationsMask: 1 } }); await sl(400); } return '끌어다 놓기 ' + c.map(Math.round).join();
   } finally { await p.send('Page.setInterceptFileChooserDialog', { enabled: false }).catch(() => {}); }
 }
 /* 사진 목록 한 쪽 읽기: 읽기 요청(GET) 하나뿐 */
@@ -100,4 +101,4 @@ async function main() {
   } finally { p.close(); }
 }
 if (require.main === module) main().then(() => process.exit(0), e => { say('멈췄어요: ' + (e && e.message || e)); process.exit(1); });
-module.exports = { zip, pick, make, up, OK };
+module.exports = { zip, pick, make, up, OK, login, press, byText, home, enter, rows, list };
