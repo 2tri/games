@@ -38,11 +38,21 @@ async function sameNow() {
   const z = sure.reduce((a, p) => a + size(p), 0), k = trash(sure, '똑같은파일'); console.log(`내용이 똑같은 파일 ${n0(k)}개(${gb(z)})를 「지울것」으로 옮겼어요. 같은 파일이 하나씩 남아 있어요.${out.length > sure.length ? ` 확인이 안 돼 그대로 둔 것 ${out.length - sure.length}개` : ''}`);
 }
 
+/* 직접 고른 것 옮기기: 정리하기 전 폴더와 정리한 폴더 안의 것만 받는다 */
+async function picked(check) {
+  const pick = newest(/^지울것_\d{8}_\d{4}.*\.csv$/); if (pick) {
+    const low = p => path.resolve(p).toLowerCase() + path.sep, roots = [BOX, PHONE, TO].map(low), no = [TRASH, path.join(TO, S.LOG)].map(low), l = table(pick), ok = l.filter(r => roots.some(q => low(r['파일']).startsWith(q)) && !no.some(q => low(r['파일']).startsWith(q)) && size(r['파일']) === +r['크기(바이트)']), set = new Set(ok.map(r => path.resolve(r['파일'])));
+    for (const p of [...set]) { const e = path.extname(p), b = path.basename(p, e).toLowerCase(), d = path.dirname(p); if (/^\.(heic|jpe?g)$/i.test(e)) for (const n of fs.readdirSync(d)) if (/\.mov$/i.test(n) && path.basename(n, path.extname(n)).toLowerCase() === b) set.add(path.join(d, n)); }   // 라이브 포토의 짧은 영상도 함께
+    console.log(`[2] 직접 고른 지울 것: ${path.basename(pick)}, ${n0(l.length)}개 가운데 지금 있는 것 ${n0(ok.length)}개 ${gb([...set].reduce((a, p) => a + size(p), 0))}`);
+    if (set.size && !check && await yes('    「지울것」 폴더로 옮길까요? 완전히 지우지는 않아요.')) console.log(`    ${n0(trash([...set], '직접고른것'))}개를 옮겼어요.`);
+  } else console.log('[2] 직접 고른 지울 것: 아직 없음 (「지울것고르기.html」에서 「목록 저장」을 누르면 여기서 옮겨요)');
+}
+
 async function main() {
   if (has('--undo-trash')) return undoTrash(); if (has('--same-now')) return sameNow();
   const check = has('--check'), box = media(BOX), ph = media(PHONE); console.log(`MYBOX 사진 폴더: ${n0(box.length)}개\n아이폰 사진 폴더: ${n0(ph.length)}개\n`);
   const aside = fs.existsSync(PHONE) ? fs.readdirSync(PHONE, { withFileTypes: true }).filter(e => e.isDirectory() && /^추가_/.test(e.name.normalize('NFC'))).reduce((a, e) => a + fs.readdirSync(path.join(PHONE, e.name), { recursive: true, withFileTypes: true }).filter(x => x.isFile()).length, 0) : 0; if (aside) console.log(`따로 둔 사진(「추가_」 폴더): ${n0(aside)}개는 섞지 않고 그대로 둬요.\n`);
-  if (!box.length && !ph.length) return console.log('정리할 사진이 없어요. 이미 정리했다면 「사진정리」 폴더를 열어 보세요.');
+  if (!box.length && !ph.length) { await picked(check); return console.log('정리할 사진이 없어요. 이미 정리했다면 「사진정리」 폴더를 열어 보세요.'); }
   if (ph.length && !has('--now') && S.fresh(PHONE)) return console.log('아이폰 사진이 방금 전까지 들어오고 있어요. 다 받고 3분쯤 지나서 다시 열어 주세요.');
 
   const need = newest(/^아이폰_꼭받을것_.*\.csv$/); if (need && ph.length + box.length) {
@@ -50,13 +60,7 @@ async function main() {
     console.log(`[1] 아이폰에서 꼭 받을 것 ${n0(l.length)}개 가운데 ${n0(l.length - lost.length)}개 받음, 안 받은 것 ${n0(miss.length)}개${lost.length > miss.length ? `, 폰에 없어서 못 받은 것 ${n0(lost.length - miss.length)}개` : ''}`);
     if (miss.length && !check && !await yes('    아직 덜 받았어요. 받은 것까지만 먼저 정리할까요?')) return console.log('그만뒀어요. 다 받은 뒤 다시 열어 주세요.');
   }
-  const pick = newest(/^지울것_\d{8}_\d{4}.*\.csv$/); if (pick) {
-    const roots = [BOX, PHONE].map(r => path.resolve(r).toLowerCase() + path.sep), l = table(pick), ok = l.filter(r => roots.some(q => path.resolve(r['파일']).toLowerCase().startsWith(q)) && size(r['파일']) === +r['크기(바이트)']), set = new Set(ok.map(r => path.resolve(r['파일'])));
-    for (const p of [...set]) { const e = path.extname(p), b = path.basename(p, e).toLowerCase(), d = path.dirname(p); if (/^\.(heic|jpe?g)$/i.test(e)) for (const n of fs.readdirSync(d)) if (/\.mov$/i.test(n) && path.basename(n, path.extname(n)).toLowerCase() === b) set.add(path.join(d, n)); }   // 라이브 포토의 짧은 영상도 함께
-    console.log(`[2] 직접 고른 지울 것: ${path.basename(pick)}, ${n0(l.length)}개 가운데 지금 있는 것 ${n0(ok.length)}개 ${gb([...set].reduce((a, p) => a + size(p), 0))}`);
-    if (set.size && !check && await yes('    「지울것」 폴더로 옮길까요? 완전히 지우지는 않아요.')) console.log(`    ${n0(trash([...set], '직접고른것'))}개를 옮겼어요.`);
-  } else console.log('[2] 직접 고른 지울 것: 아직 없음 (「지울것고르기.html」에서 「목록 저장」을 누르면 여기서 옮겨요)');
-
+  await picked(check);
   const src = [BOX, PHONE].filter(d => media(d).length), zero = src.flatMap(media).filter(p => size(p) === 0); console.log('[3] 견주는 중이에요. 몇 분 걸릴 수 있어요.');
   const pl = await S.plan(src, TO, S.findListIn(DL, /^MYBOX목록_.*\.csv$/), S.findListIn(DL, /^아이폰_?사진목록_.*\.csv$/), whole()), id = now(), page = S.report(pl, null, id);
   for (const s of S.sums(pl)) if (s.n) console.log(`    ${s.t}: ${n0(s.n)}장, ${gb(s.z)}`);

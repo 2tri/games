@@ -144,7 +144,7 @@ async function plan(src, to, listFile, phoneFile, whole = '') {
     for (let n = 1; ; n++) {                        // 이름이 겹치면 한 묶음에 같은 번호를 붙인다. 덮어쓰지 않는다
       const names = all.map(f => { const e = path.extname(f.name); return path.join(dir, n === 1 ? f.name : `${f.name.slice(0, f.name.length - e.length)} (${n})${e}`); });
       if (names.some(exists)) continue;
-      names.forEach((p, i) => { taken.add(p.toLowerCase()); moves.push({ from: all[i].path, to: p, size: all[i].size }); }); break;
+      names.forEach((p, i) => { taken.add(p.toLowerCase()); moves.push({ from: all[i].path, to: p, size: all[i].size, shot: tOf(u.main) == null ? '' : C.fmtTime(tOf(u.main)) }); }); break;
     }
   }
   return { src, to, whole: W.length ? WHOLE : '', units: [...W, ...units], kept: stay, swapped, unsure, moves, rest, rows, listFile, unread: paths.length - files.length };
@@ -255,5 +255,5 @@ async function main(argv) {
   }
   const r = run(pl, id); console.log(`${n0(r.ok)}개 파일을 옮겼어요. 되돌리려면 「되돌리기.cmd」에 「사진정리」 폴더를 끌어다 놓으세요.` + (r.bad.length ? ` 못 옮긴 것 ${r.bad.length}개:` : '')); showBad(r.bad); return r.bad.length ? 1 : 0;
 }
-module.exports = { ASIDE, hash, findListIn, ask, walk, readAll, nameDate, classify, folderOf, plan, received, report, run, undo, refuse, sums, fresh };
+module.exports = { ASIDE, LOG, hash, findListIn, ask, walk, readAll, nameDate, classify, folderOf, plan, received, report, run, undo, refuse, sums, fresh };
 if (require.main === module) main(process.argv.slice(2)).then(c => { process.exitCode = c; }, e => { console.log('멈췄어요: ' + (e && e.stack || e)); process.exitCode = 1; });

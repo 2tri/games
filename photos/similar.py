@@ -77,16 +77,22 @@ def group(L):
     return sorted(out, key=lambda x: (x[1][0]['when'] is None, x[1][0]['when'] or 0))
 
 
-def main(src, out, skip=''):
+def main(src, out, skip='', shot=None, until=None):
     t0 = time.time(); src, out = Path(src), Path(out); th = out / '축소판'; th.mkdir(parents=True, exist_ok=True); no = {s for s in skip.split(',') if s}
-    ps = [p for p in sorted(src.rglob('*')) if p.is_file() and p.suffix.lower() in EXT and p.relative_to(src).parts[0] not in no]; L, bad = [], []
+    ps = [p for p in sorted(src.rglob('*')) if p.is_file() and p.suffix.lower() in EXT and p.relative_to(src).parts[0] not in no]; L, bad, left = [], [], 0
     def go(p):
-        try: return one(p, th)
+        if until and time.time() > until: return None
+        try:
+            r = one(p, th); s = (shot or {}).get(str(p))       # 정리할 때 읽은 찍은 시각(HEIC 안쪽 시각 포함)이 있으면 그것을 쓴다
+            if s: r['when'] = datetime.strptime(s, '%Y-%m-%d %H:%M:%S').timestamp()
+            return r
         except Exception as e: return (p, e)
     with ThreadPoolExecutor(8) as ex:
         for n, r in enumerate(ex.map(go, ps), 1):
-            (bad if isinstance(r, tuple) else L).append(r)
+            if r is None: left += 1
+            else: (bad if isinstance(r, tuple) else L).append(r)
             if n % 500 == 0: print(f'{n:,} / {len(ps):,}  {time.time() - t0:.0f}초', flush=True)
+    if left: print(f'시간이 다 되어 멈춤: {left:,}장 남음. 다시 돌리면 이어서 한다'); return None
     G = group(L) if L else []; big = lambda v: max(v, key=lambda x: (x['w'] * x['h'], x['z'])); extra = sum(len(v) - 1 for _, v in G); size = sum(x['z'] for _, v in G for x in v) - sum(big(v)['z'] for _, v in G)
     tm = lambda x: datetime.fromtimestamp(x['when']).strftime('%Y-%m-%d %H:%M:%S') if x['when'] is not None else '날짜 모름'; e = html.escape
     with open(out / '비슷한사진.csv', 'w', encoding='utf-8-sig', newline='') as f:
