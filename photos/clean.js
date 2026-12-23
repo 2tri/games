@@ -9,7 +9,9 @@ const arg = k => { const i = process.argv.indexOf(k); return i > 0 ? process.arg
 const say = (...a) => { const s = a.join(' '); console.log(s); try { fs.appendFileSync(LOG, new Date().toLocaleString('ko-KR') + '  ' + s + '\n'); } catch { } }, nf = s => s.normalize('NFC');
 const marked = p => p.run(() => [...document.querySelectorAll('li.row')].filter(r => (r.querySelector('input[type=checkbox]') || {}).checked).map(r => r.title.normalize('NFC')));
 const pick = (p, l) => p.run(l => { const s = new Set(l); let k = 0; for (const r of document.querySelectorAll('li.row')) { const c = r.querySelector('input[type=checkbox]'), w = r.dataset.resourceType !== 'folder' && s.has(r.title.normalize('NFC')); if (c && c.checked !== w) { (r.querySelector('label.input_check') || c).click(); k++; } } return k; }, l);
-const layer = () => { const l = [...document.querySelectorAll('[class*=layer],[class*=popup],[class*=modal],[class*=dialog],[role=dialog]')].filter(e => e.getClientRects().length && !e.closest('li.row') && /삭제|휴지통/.test(e.innerText) && e.querySelector('button,a') && !e.dataset.before); l.sort((a, b) => a.innerText.length - b.innerText.length); return l[0] || null; };
+const layer = () => { const l = [...document.querySelectorAll('[class*=layer],[class*=popup],[class*=modal],[class*=dialog],[role=dialog]')].filter(e => e.getClientRects().length && !e.closest('li.row') && /삭제|휴지통/.test(e.innerText) && e.querySelector('button,a') && !e.dataset.before); l.sort((a, b) => a.innerText.length - b.innerText.length); if (l[0]) return l[0];
+  const T = e => (e.innerText || '').trim(), c = [...document.querySelectorAll('button,a')].find(e => e.getClientRects().length && !e.closest('li.row') && T(e) === '취소'); for (let e = c && c.parentElement; e && e !== document.body; e = e.parentElement) if ([...e.querySelectorAll('button,a')].some(b => /^(삭제|확인|예|휴지통으로 이동)$/.test(T(b)))) return e;      // 이름이 다른 창: 「취소」와 확인 단추를 함께 담은 가장 작은 상자
+  return null; };
 /* 고른 것 지우기: 「삭제」 → 확인 창 글을 읽고 → 확인 */
 async function drop(p, want) {
   const on = await marked(p), s = new Set(want); if (on.length !== want.length || on.some(n => !s.has(n))) throw new Error(`고른 줄이 목록과 다름(${on.length} / ${want.length})`);
@@ -32,11 +34,12 @@ async function main() {
   try {
     await show(p); for (const g of G) {
       const left = new Set(g.left), name = g.at.join('/') || '(맨 위)'; if (!left.size) continue; say(`[${name}] ${left.size}개`);
-      while (left.size) {
-        if (!await F.into(p, g.at)) { say('  들어가지 못해 건너뜀'); miss += left.size; break; }
-        let hit = []; for (let page = 1; ; page++) { const r = await F.look(p); hit = r.filter(x => !x.dir && left.has(nf(x.n))).map(x => nf(x.n)); if (hit.length || r.length < F.PAGE || !await F.next(p, page)) break; }
+      let here = false; while (left.size) {
+        if (!here && !await F.into(p, g.at)) { say('  들어가지 못해 건너뜀'); miss += left.size; break; }
+        let hit = []; for (let page = 1; ; page++) { const r = await F.look(p); hit = r.filter(x => !x.dir && left.has(nf(x.n))).map(x => nf(x.n)); if (here || hit.length || r.length < F.PAGE || !await F.next(p, page)) break; }
+        if (!hit.length && here) { here = false; continue; }      // 이 쪽에 더 없으면 처음부터 다시 훑는다
         if (!hit.length) { say(`  목록에 있으나 안 보이는 것 ${left.size}개: ${[...left].slice(0, 3).join(', ')}`); miss += left.size; break; }
-        await pick(p, hit); await sl(400); await drop(p, hit); fs.appendFileSync(REC, JSON.stringify({ at: g.at, n: hit, ok: true, t: new Date().toISOString() }) + '\n'); hit.forEach(x => left.delete(x)); n += hit.length; say(`  휴지통으로 ${n} / ${sum}개`); if (has('--one')) return say('한 번만 하고 멈췄어요.');
+        await pick(p, hit); await sl(400); await drop(p, hit); fs.appendFileSync(REC, JSON.stringify({ at: g.at, n: hit, ok: true, t: new Date().toISOString() }) + '\n'); hit.forEach(x => left.delete(x)); n += hit.length; here = true; await sl(600); say(`  휴지통으로 ${n} / ${sum}개`); if (has('--one')) return say('한 번만 하고 멈췄어요.');
       }
     }
     say(`끝: 휴지통으로 보낸 것 ${n}개, 안 보인 것 ${miss}개`);
