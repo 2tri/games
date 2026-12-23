@@ -1,8 +1,8 @@
 /* MYBOX에 정리한 폴더 올리기.  「MYBOX_올리기.cmd」를 더블클릭하면 이것이 돈다. 멈춰도 다시 열면 이어서 한다.
    node upload.js --plan     올릴 것과 나눈 묶음만 보여 준다(아무것도 올리지 않는다)
    node upload.js --one      한 묶음만 올리고 멈춘다(시험)
-   node upload.js            끝까지 올리고, MYBOX 목록과 견준다        --check  목록과 견주기만 한다
-   올리지 않는 것: 웨딩(0_), 겹치는 사진(6_, 7_), 지울것, 이미 MYBOX에 있는 라이브 포토(다시 올리면 사진과 영상으로 갈라진다)
+   node upload.js            끝까지 올리고, MYBOX 목록과 견준다(첫 묶음을 올린 뒤 먼저 확인하고, 어긋나면 멈춘다)        --check  목록과 견주기만 한다
+   올리지 않는 것: 웨딩 원본(0_ 가운데 「…보정본」 폴더만 올린다), 겹치는 사진(6_, 7_), 지울것, 이미 MYBOX에 있는 라이브 포토(다시 올리면 사진과 영상으로 갈라진다)
    폰에만 있던 라이브 포토는 사진은 제자리에, 짧은 영상은 「라이브영상」 폴더에 따로 모아 올린다(PC의 폴더는 그대로). 설정.json의 "라이브"를 "나눠서", "사진만", "보류"로 바꿀 수 있다
    하지 않는 일: 지우기·옮기기·공유. 「올리기」와 다 올린 뒤의 「창 닫기」 말고는 누르지 않는다. 쿠키와 로그인 정보는 읽지 않는다 */
 'use strict';
@@ -24,7 +24,7 @@ function inBox() {
 }
 function choose() {
   let how = '따로'; try { how = JSON.parse(fs.readFileSync(path.join(HERE, '설정.json'), 'utf8'))['라이브'] || how; } catch { }
-  const box = inBox(), all = fs.readdirSync(TO).filter(n => !SKIP.test(n.normalize('NFC'))).flatMap(n => walk(path.join(TO, n))), pair = new Map(); for (const p of all) { const k = stem(p), u = pair.get(k) || {}; if (PIC.test(p)) u.pic = 1; if (MOV.test(p)) u.mov = 1; pair.set(k, u); }
+  const box = inBox(), all = fs.readdirSync(TO).flatMap(n => { const d = path.join(TO, n), c = n.normalize('NFC'); return !SKIP.test(c) ? walk(d) : /^0_/.test(c) && fs.statSync(d).isDirectory() ? fs.readdirSync(d).filter(x => /보정본$/.test(x.normalize('NFC'))).flatMap(x => walk(path.join(d, x))) : []; }), pair = new Map(); for (const p of all) { const k = stem(p), u = pair.get(k) || {}; if (PIC.test(p)) u.pic = 1; if (MOV.test(p)) u.mov = 1; pair.set(k, u); }
   const go = [], inb = [], hold = [], zero = [], apart = [], used = new Set(); for (const p of all) { const u = pair.get(stem(p)), live = u.pic && u.mov && (PIC.test(p) || MOV.test(p)), z = fs.statSync(p).size, f = { p, z, r: path.relative(TO, p) }; if (!z) zero.push(f); else if (live && box.has(stem(p))) inb.push(f); else if (live && how === '보류') hold.push(f); else if (live && how === '따로' && MOV.test(p)) { const d = f.r.split(path.sep); f.r = [CLIP, ...d.slice(1)].join(path.sep); if (used.has(low(f.r))) f.r = [CLIP, ...d].join(path.sep); used.add(low(f.r)); apart.push(f); go.push(f); } else if (live && how === '사진만' && MOV.test(p)) hold.push(f); else go.push(f); }
   return { go, inb, hold, zero, how, apart };
 }
@@ -84,6 +84,7 @@ async function main() {
         if (b.dir) { dir = path.join(STAGE, b.dir); const cut = b.at.length; for (const f of b.files) { const q = path.join(dir, ...f.r.split(path.sep).slice(b.at.length ? cut : 0)); fs.mkdirSync(path.dirname(q), { recursive: true }); fs.linkSync(f.p, q); } }
         await U.up(p, dir, { files: b.dir ? null : b.files.map(f => f.p), go: goTo(b, st.done.flatMap(d => d.r)), say: () => { } }); const bad = await wait(p, b.files.length); if (bad) say('    올리다 실패한 것이 있어요: ' + bad);
         const s = (Date.now() - t) / 1000; st.done.push({ k: key(b), r: [...new Set(b.files.map(f => f.r.split(path.sep).slice(0, 3).join('\n')))].map(x => x.split('\n')), bad: bad || undefined }); fs.writeFileSync(STATE, JSON.stringify(st)); say(`    끝, ${Math.round(s)}초 (1초에 ${gb(b.files.reduce((a, f) => a + f.z, 0) / s)})`); if (has('--one')) break;
+        if (st.done.length === 1) { const miss = await verify(p, b.files, st.t0); if (miss.length) { for (const f of miss.slice(0, 10)) say('  안 보임: ' + f.r); return say(`첫 묶음을 확인하니 ${n0(b.files.length)}개 가운데 ${n0(miss.length)}개가 MYBOX 목록에 안 보여서 멈췄어요. 클로드에게 알려 주세요.`); } say(`    첫 묶음 확인: ${n0(b.files.length)}개 모두 MYBOX 목록에 있음. 이어서 올려요.`); }
       }
       fs.rmSync(STAGE, { recursive: true, force: true });
     }
