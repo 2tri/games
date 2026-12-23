@@ -24,7 +24,7 @@ try:
     o = go(sys.executable, '-I', str(HERE / 'after.py'), str(to)); r = rel(); print(o)
     assert '2개' in o.split('지움')[0].split('똑같은 파일:')[1], o; assert lone.exists() and fake.exists() and (to / A.SAME / '빈.JPG').exists(), '짝이 없는 것은 그대로'; assert (to / A.TRASH / '직접고른것' / '고름.JPG').exists(); assert not (to / A.TRASH / '똑같은파일').exists()
     assert any((to / x).read_bytes() == same for x in r if x[0] == '2'), r; assert '2_폰사진/2024/2024-05/IMG_1.JPG' in r, r; assert len(r) == n0 - 2 + 1                                       # 지운기록 한 개가 늘어난다
-    rec = list(csv.DictReader(open(next((to / A.TRASH).glob('지운기록_*.csv')), encoding='utf-8-sig'))); assert len(rec) == 2 and all(Path(x['남아 있는 똑같은 파일']).exists() and not Path(x['지운 파일']).exists() for x in rec)
+    rec = max((list(csv.DictReader(open(f, encoding='utf-8-sig'))) for f in (to / A.TRASH).glob('지운기록_*.csv')), key=len); assert len(rec) == 2 and all(Path(x['남아 있는 똑같은 파일']).exists() and not Path(x['지운 파일']).exists() for x in rec)
     d = '2_폰사진/2024/2024-05/비슷한사진_0502_100000_3장/'; assert [x for x in r if x.startswith(d)] == [d + n for n in ('IMG_2.JPG', 'IMG_2.MOV', 'IMG_3.JPG', 'IMG_4.JPG')], r; assert '2_폰사진/2024/2024-05/IMG_5.JPG' in r
     assert 'HEIC' in ''.join(x for x in r if '비슷한사진_0603_090001_2장' in x), r
     page = (to / '기록' / '지울것고르기.html').read_text(encoding='utf-8'); assert '비슷한사진_0502_100000_3장' in page

@@ -45,7 +45,8 @@ def drop_same(root):
     for p in out:
         z = p.stat().st_size; q = next((q for q in sizes[z] if dg(q) == dg(p)), None) if z else None
         sure.append((p, z, q)) if q else keep.append(p)
-    f = root / TRASH / f'지운기록_{time.strftime("%Y%m%d_%H%M%S")}.csv'; f.parent.mkdir(exist_ok=True)
+    f = root / TRASH / f'지운기록_{time.strftime("%Y%m%d_%H%M%S")}.csv'; f.parent.mkdir(exist_ok=True); n = 1
+    while f.exists(): n += 1; f = f.with_name(re.sub(r'( \(\d+\))?$', f' ({n})', f.stem) + '.csv')      # 앞의 기록을 덮어쓰지 않는다
     with open(f, 'w', encoding='utf-8-sig', newline='') as h: w = csv.writer(h); w.writerow(['지운 파일', '크기(바이트)', '남아 있는 똑같은 파일', 'SHA-256']); w.writerows([p, z, q, memo[p].hex()] for p, z, q in sure)
     n = size = 0
     for p, z, q in sure:
