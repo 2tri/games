@@ -133,8 +133,8 @@ def probe(p):
 
 
 def play(p, d):
-    e = ''
-    for at in sorted({0, max(0, d / 2 - 1), max(0, d - 2.5)}): r = subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-ss', f'{at:.2f}', '-t', '2', '-i', str(p), '-map', '0:v:0', '-map', '0:a:0?', '-fps_mode', 'passthrough', '-enc_time_base', '-1', '-f', 'null', '-'], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=120); e += (r.stderr or '') + ('' if r.returncode == 0 else ' 끝남 %d' % r.returncode)
+    e = ''      # 「…to muxer」는 초당 장수가 바뀌는 영상에서 시험 출력 쪽이 내는 알림이라 영상 오류가 아니다
+    for at in sorted({0, max(0, d / 2 - 1), max(0, d - 2.5)}): r = subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-ss', f'{at:.2f}', '-t', '2', '-i', str(p), '-map', '0:v:0', '-map', '0:a:0?', '-f', 'null', '-'], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=120); e += '\n'.join(l for l in (r.stderr or '').splitlines() if 'to muxer' not in l) + ('' if r.returncode == 0 else ' 끝남 %d' % r.returncode)
     return e.strip()[-200:]
 
 
