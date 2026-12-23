@@ -3,11 +3,11 @@
    node upload.js --one      한 묶음만 올리고 멈춘다(시험)
    node upload.js            끝까지 올리고, MYBOX 목록과 견준다        --check  목록과 견주기만 한다
    올리지 않는 것: 웨딩(0_), 겹치는 사진(6_, 7_), 지울것, 이미 MYBOX에 있는 라이브 포토(다시 올리면 사진과 영상으로 갈라진다)
-   폰에만 있던 라이브 포토는 설정.json의 "라이브"가 "나눠서"나 "사진만"일 때만 올린다. 정하기 전에는 남겨 두고 몇 장인지 알려 준다
+   폰에만 있던 라이브 포토는 사진은 제자리에, 짧은 영상은 「라이브영상」 폴더에 따로 모아 올린다(PC의 폴더는 그대로). 설정.json의 "라이브"를 "나눠서", "사진만", "보류"로 바꿀 수 있다
    하지 않는 일: 지우기·옮기기·공유. 「올리기」와 다 올린 뒤의 「창 닫기」 말고는 누르지 않는다. 쿠키와 로그인 정보는 읽지 않는다 */
 'use strict';
 const fs = require('fs'), path = require('path'), os = require('os'), W = require('./mybox-window.js'), show = require('./show.js'), U = require('./upload-try.js'), C = require('./core.js');
-const has = a => process.argv.includes(a), at = process.argv.indexOf('--home'), H = at > 0 ? path.resolve(process.argv[at + 1]) : os.homedir(), TO = path.join(H, '사진정리'), REC = path.join(TO, '기록'), HERE = path.join(H, '사진분류'), STAGE = path.join(HERE, '올리기자리'), STATE = path.join(HERE, '올리기기록.json'), NAME = '사진정리', SKIP = /^(0_|6_|7_|지울것$|기록$)/;
+const has = a => process.argv.includes(a), at = process.argv.indexOf('--home'), H = at > 0 ? path.resolve(process.argv[at + 1]) : os.homedir(), TO = path.join(H, '사진정리'), REC = path.join(TO, '기록'), HERE = path.join(H, '사진분류'), STAGE = path.join(HERE, '올리기자리'), STATE = path.join(HERE, '올리기기록.json'), NAME = '사진정리', CLIP = '라이브영상', SKIP = /^(0_|6_|7_|지울것$|기록$)/;
 const LIM = { n: +process.env.UP_N || 600, z: +process.env.UP_Z || 3e9 }, sl = ms => new Promise(r => setTimeout(r, ms)), n0 = n => n.toLocaleString('ko-KR'), gb = b => b >= 1e9 ? (b / 1e9).toFixed(2) + 'GB' : (b / 1e6).toFixed(1) + 'MB', LOG = path.join(HERE, '올리기.log');
 const say = (...a) => { const s = a.join(' '); console.log(s); try { fs.appendFileSync(LOG, new Date().toLocaleString('ko-KR') + '  ' + s + '\n'); } catch { } };
 const PIC = /\.(heic|heif|jpe?g)$/i, MOV = /\.mov$/i, low = p => path.resolve(p).normalize('NFC').toLowerCase(), stem = p => low(p).replace(/\.[^.\\/]+$/, '');
@@ -23,10 +23,10 @@ function inBox() {
   for (const u of un.values()) if (u.pic && u.mov) out.add(stem(cur(u.pic['남긴 쪽'] || u.pic['옮길 자리']))); return out;
 }
 function choose() {
-  let how = ''; try { how = JSON.parse(fs.readFileSync(path.join(HERE, '설정.json'), 'utf8'))['라이브'] || ''; } catch { }
+  let how = '따로'; try { how = JSON.parse(fs.readFileSync(path.join(HERE, '설정.json'), 'utf8'))['라이브'] || how; } catch { }
   const box = inBox(), all = fs.readdirSync(TO).filter(n => !SKIP.test(n.normalize('NFC'))).flatMap(n => walk(path.join(TO, n))), pair = new Map(); for (const p of all) { const k = stem(p), u = pair.get(k) || {}; if (PIC.test(p)) u.pic = 1; if (MOV.test(p)) u.mov = 1; pair.set(k, u); }
-  const go = [], inb = [], hold = [], zero = []; for (const p of all) { const u = pair.get(stem(p)), live = u.pic && u.mov && (PIC.test(p) || MOV.test(p)), z = fs.statSync(p).size, f = { p, z, r: path.relative(TO, p) }; if (!z) zero.push(f); else if (live && box.has(stem(p))) inb.push(f); else if (live && !how) hold.push(f); else if (live && how === '사진만' && MOV.test(p)) hold.push(f); else go.push(f); }
-  return { go, inb, hold, zero, how };
+  const go = [], inb = [], hold = [], zero = [], apart = [], used = new Set(); for (const p of all) { const u = pair.get(stem(p)), live = u.pic && u.mov && (PIC.test(p) || MOV.test(p)), z = fs.statSync(p).size, f = { p, z, r: path.relative(TO, p) }; if (!z) zero.push(f); else if (live && box.has(stem(p))) inb.push(f); else if (live && how === '보류') hold.push(f); else if (live && how === '따로' && MOV.test(p)) { const d = f.r.split(path.sep); f.r = [CLIP, ...d.slice(1)].join(path.sep); if (used.has(low(f.r))) f.r = [CLIP, ...d].join(path.sep); used.add(low(f.r)); apart.push(f); go.push(f); } else if (live && how === '사진만' && MOV.test(p)) hold.push(f); else go.push(f); }
+  return { go, inb, hold, zero, how, apart };
 }
 /* 한 번에 올릴 묶음으로 나누기: 같은 이름의 폴더를 두 번 올리지 않는다(합쳐질지 갈라질지 모르므로). 큰 폴더는 앞부분을 폴더째 올려 자리를 만들고, 나머지는 그 안으로 들어가 올린다 */
 function split(files) {
@@ -69,7 +69,7 @@ async function verify(p, files, since) {
 
 async function main() {
   const c = choose(), B = split(c.go), sum = l => `${n0(l.length)}개 ${gb(l.reduce((a, f) => a + f.z, 0))}`; let st = { t0: '', done: [] }; try { st = JSON.parse(fs.readFileSync(STATE, 'utf8')); } catch { }
-  const did = new Set(st.done.map(d => d.k)), todo = B.filter(b => !did.has(key(b))); say(`올릴 것 ${sum(c.go)}, ${B.length}묶음${did.size ? ` (이미 올린 것 ${B.length - todo.length}묶음)` : ''}`); say(`  이미 MYBOX에 라이브 포토로 있어 빼는 것 ${sum(c.inb)}`); if (c.hold.length) say(`  폰에만 있던 라이브 포토${c.how ? '의 짧은 영상' : ', 올리는 방법을 정하지 않아 남겨 둔 것'} ${sum(c.hold)}`); for (const f of c.zero) say('  내용이 비어 빼는 것 ' + f.r);
+  const did = new Set(st.done.map(d => d.k)), todo = B.filter(b => !did.has(key(b))); say(`올릴 것 ${sum(c.go)}, ${B.length}묶음${did.size ? ` (이미 올린 것 ${B.length - todo.length}묶음)` : ''}`); say(`  이미 MYBOX에 라이브 포토로 있어 빼는 것 ${sum(c.inb)}`); if (c.apart.length) say(`  라이브 포토의 짧은 영상은 「${CLIP}」 폴더에 따로: ${sum(c.apart)}`); if (c.hold.length) say(`  폰에만 있던 라이브 포토${c.how === '사진만' ? '의 짧은 영상, 올리지 않는 것' : ', 남겨 둔 것'} ${sum(c.hold)}`); for (const f of c.zero) say('  내용이 비어 빼는 것 ' + f.r);
   if (has('--plan')) { for (const b of B) say(`  ${did.has(key(b)) ? '끝 ' : ''}${title(b)}: ${sum(b.files)}`); return; }
   if (st.done.length && st.done.some(d => !B.some(b => key(b) === d.k)) && !has('--check')) return say('올리기 시작한 뒤에 「사진정리」 폴더가 바뀌었어요. 그대로 이어 올리면 어긋날 수 있어 멈췄어요. 클로드에게 알려 주세요.');
   if (!await U.login(10)) return say('로그인을 기다리다 멈췄어요. 로그인한 뒤 다시 열면 이어서 해요.'); say('로그인 확인'); await sl(3000); const p = await W.open();
