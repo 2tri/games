@@ -12,8 +12,15 @@ async function next(p, page) {
 }
 const seen = p => p.run(() => ({ 단추: [...document.querySelectorAll('button,a[role=button]')].filter(e => e.getClientRects().length && !e.closest('li.row')).map(e => (e.innerText || e.title || e.getAttribute('aria-label') || '').replace(/\s+/g, ' ').trim() + '<' + String(e.className).slice(0, 40) + '>').filter(t => !t.startsWith('<')).slice(0, 40), 창: [...document.querySelectorAll('[class*=layer],[class*=popup],[class*=modal],[class*=dialog],[role=dialog]')].filter(e => e.getClientRects().length && !e.closest('li.row')).sort((a, b) => b.innerText.length - a.innerText.length).slice(0, 2).map(e => e.outerHTML.replace(/<svg.*?<\/svg>/gs, '').replace(/\s+/g, ' ').slice(0, 3500)) }));
 /* 폴더로 들어가기: 들어간 뒤 줄이 바뀌었는지 보고, 아니면 세 번까지 다시 한다 */
+const again = async p => {
+  p.on['Page.javascriptDialogOpening'] = d => p.send('Page.handleJavaScriptDialog', { accept: d.type === 'beforeunload' }).catch(() => { }); await p.send('Page.enable'); await p.send('Page.reload'); await sl(+process.env.MYBOX_RELOAD || 8000);
+  const u = new URL(await p.run(() => location.href)); if (u.hostname !== 'mybox.naver.com' || !u.pathname.startsWith('/main')) throw Object.assign(new Error('네이버 로그인이 풀렸거나 MYBOX 화면이 아님: ' + u.hostname + u.pathname), { stop: true }); await show(p);
+};
+const oops = p => p.run(() => { const e = [...document.querySelectorAll('div,section,p')].filter(e => e.getClientRects().length && !e.closest('li.row') && /일시적인 오류|잠시 후 다시/.test(e.innerText || '')).sort((a, b) => a.innerText.length - b.innerText.length)[0]; return e ? e.innerText.replace(/\s+/g, ' ').trim().slice(0, 100) : ''; });
 async function into(p, at) {
-  for (let k = 0; k < 3; k++) try { await U.home(p); let ok = true; for (const s of at) { const up = JSON.stringify(await U.rows(p)); if (!await U.enter(p, s) || JSON.stringify(await U.rows(p)) === up) { ok = false; break; } } if (ok) return true; } catch (e) { say('  다시', at.join('/'), e.message); }
+  for (let k = 0; k < 4; k++) try {
+    if (k || await oops(p)) { const t = await oops(p); say('  화면을 새로 엶', t ? '(' + t + ')' : ''); if (k > 1) await sl(k * (+process.env.MYBOX_RELOAD || 15000)); await again(p); }
+     await U.home(p); let ok = true; for (const s of at) { const up = JSON.stringify(await U.rows(p)); if (!await U.enter(p, s) || JSON.stringify(await U.rows(p)) === up) { ok = false; break; } } if (ok) return true; } catch (e) { if (e.stop) throw e; say('  다시', at.join('/'), e.message); }
   return false;
 }
 /* 쪽 단추로 못 넘어가는 뒤쪽은, 화면이 방금 부른 목록 주소를 시작 번호만 바꿔 읽는다(읽기 요청뿐). 화면에서 읽은 앞쪽과 이름이 모두 같을 때만 믿는다 */
@@ -52,4 +59,4 @@ async function main() {
   } finally { p.close(); }
 }
 if (require.main === module) main().then(() => process.exit(0), e => { say('멈춤 ' + e.message); process.exit(1); });
-module.exports = { look, next, into, PAGE };
+module.exports = { look, next, into, oops, PAGE };

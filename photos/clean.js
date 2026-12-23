@@ -25,17 +25,17 @@ async function drop(p, want) {
     }
     if (!left) return;
   }
-  for (let i = 0; i < 240; i++) { await sl(500); if (!(await F.look(p)).some(r => s.has(nf(r.n)))) return; } throw new Error('2분을 기다려도 목록에서 사라지지 않음');
+  for (let i = 0; i < 240; i++) { await sl(500); const t = i % 6 ? '' : await F.oops(p); if (t) throw new Error('지우는 중에 MYBOX가 오류를 알림: ' + t); if (!(await F.look(p)).some(r => s.has(nf(r.n)))) return; } throw new Error('2분을 기다려도 목록에서 사라지지 않음');
 }
 async function main() {
   const only = arg('--only'), G = JSON.parse(fs.readFileSync(path.join(D, 'MYBOX지울목록.json'), 'utf8')).filter(g => !only || g.at[0] === only || (only === '(맨 위)' && !g.at.length)), gone = new Set(fs.existsSync(REC) ? fs.readFileSync(REC, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)).filter(x => x.ok).flatMap(x => x.n.map(n => [...x.at, n].join('/'))) : []);
   for (const g of G) g.left = g.files.map(f => nf(f.n)).filter(n => !gone.has([...g.at, n].join('/'))); const sum = G.reduce((a, g) => a + g.left.length, 0); say(`지울 것 ${sum}개, 폴더 ${G.filter(g => g.left.length).length}곳`); if (has('--plan')) { for (const g of G) say(`  ${g.at.join('/') || '(맨 위)'}: ${g.left.length}개`); return; }
-  if (!await U.login(10)) return say('로그인을 기다리다 멈췄어요.'); const p = await W.open(); let n = 0, miss = 0;
+  if (!await U.login(10)) return say('로그인을 기다리다 멈췄어요.'); const p = await W.open(); let n = 0, miss = 0, shut = 0;
   try {
     await show(p); for (const g of G) {
       const left = new Set(g.left), name = g.at.join('/') || '(맨 위)'; if (!left.size) continue; say(`[${name}] ${left.size}개`);
       let here = false; while (left.size) {
-        if (!here && !await F.into(p, g.at)) { say('  들어가지 못해 건너뜀'); miss += left.size; break; }
+        if (!here && !await F.into(p, g.at)) { say('  들어가지 못해 건너뜀'); miss += left.size; if (++shut >= 2) throw new Error('두 폴더에 잇달아 들어가지 못해 멈춤'); break; } shut = 0;
         let hit = []; for (let page = 1; ; page++) { const r = await F.look(p); hit = r.filter(x => !x.dir && left.has(nf(x.n))).map(x => nf(x.n)); if (here || hit.length || r.length < F.PAGE || !await F.next(p, page)) break; }
         if (!hit.length && here) { here = false; continue; }      // 이 쪽에 더 없으면 처음부터 다시 훑는다
         if (!hit.length) { say(`  목록에 있으나 안 보이는 것 ${left.size}개: ${[...left].slice(0, 3).join(', ')}`); miss += left.size; break; }
