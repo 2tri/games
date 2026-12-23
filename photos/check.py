@@ -2,10 +2,12 @@
    python -I check.py [집 폴더]
    1. 지울 목록 가운데 「새 폴더에 이미 있음」이 정말 같은 파일인지(옮긴 기록, 크기, 찍은 시각, 내용)
    2. 폰에서 받은 파일마다 내용이 똑같은 것이 PC와 MYBOX에 남아 있는지
-   3. 영상이 열리는지, 해상도와 용량이 이상하지 않은지"""
-import csv, hashlib, importlib.util, json, os, re, subprocess, sys, time
+   3. 영상이 열리는지, 해상도와 용량이 이상하지 않은지
+   --pairs  1만 한다     --hold  확인되지 않은 것을 지울 목록에서 빼 둔다(원래 목록은 「_원래」로 남긴다)"""
+import csv, hashlib, importlib.util, json, os, re, shutil, subprocess, sys, time
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent; s = importlib.util.spec_from_file_location('clean', HERE / 'clean.py'); C = importlib.util.module_from_spec(s); s.loader.exec_module(C); low, nfc, load, table = C.low, C.nfc, C.load, C.table
@@ -17,6 +19,13 @@ def digest(p, how):
     with open(p, 'rb') as f:
         while b := f.read(1 << 22): h.update(b)
     return h.hexdigest()
+
+
+def gap(a, b):
+    """두 시각이 몇 초 다른지. MYBOX가 1초 아래를 버리거나 올려서 같은 파일도 1초가 다를 수 있다"""
+    if a == b: return 0
+    try: return abs((datetime.strptime(a, '%Y-%m-%d %H:%M:%S') - datetime.strptime(b, '%Y-%m-%d %H:%M:%S')).total_seconds())
+    except ValueError: return 1e9
 
 
 class Trail:
@@ -43,9 +52,9 @@ class Trail:
         t = self.part(p); return '지울것' if t == '지울것' else '웨딩' if t.startswith('0_') else '새 폴더' if low(p) in self.up else '라이브' if low(p) in self.live else '작은 판' if t.startswith('7_') else '그 밖'
 
 
-def pairs(T, out, say):
+def pairs(T, out, say, hold=False):
     """5번: 새 폴더에 이미 있는 옛 사진"""
-    R = [r for r in C.make(T.D.parent)[0] if r['go'] and r['why'] == '새 폴더에 있음']; L = load(T.D / 'MYBOX사진목록.json'); rec = {str(f[5]): f for f in L}; day = lambda v: re.sub(r'^(\d{4})(\d\d)(\d\d)T?(\d\d)(\d\d)(\d\d).*', r'\1-\2-\3 \4:\5:\6', str(v or ''))
+    R = [r for r in C.make(T.D.parent)[0] if r['go'] and r['why'] == '새 폴더에 있음']; HF = T.D / 'MYBOX지울목록_보류.json'; held = set(load(HF)) if HF.exists() else set(); path = lambda r: '/'.join([*r['at'], nfc(r['n'])]); R = [r for r in R if path(r) not in held]; L = load(T.D / 'MYBOX사진목록.json'); rec = {str(f[5]): f for f in L}; day = lambda v: re.sub(r'^(\d{4})(\d\d)(\d\d)T?(\d\d)(\d\d)(\d\d).*', r'\1-\2-\3 \4:\5:\6', str(v or ''))
     key = {(tuple(x['at']), nfc(y['n'])): str(y['d'].get('resourceKey')) for x in load(T.D / 'MYBOX폴더목록.json') for y in x.get('L', []) if not y['dir']}
     fresh = defaultdict(list); [fresh[int(f[0])].append(f) for f in L if day(f[3]) >= T.t0]
     box = T.D.parent / 'MYBOX_원본' / '사진'; b0 = low(box); name = defaultdict(list); [name[Path(k).name].append(p) for k, p in T.src.items() if k.startswith(b0)]
@@ -56,7 +65,7 @@ def pairs(T, out, say):
     with ThreadPoolExecutor(5) as X: H = list(X.map(lambda x: digest(x['p'], 'sha256'), rows))
     bad = []; n = Counter()
     for x, h in zip(rows, H):
-        x['h'] = h; f, z = x['f'], x['z']; new = [g for g in fresh.get(z, []) if f and g[1] == f[1] and day(g[2]) == day(f[2])]; why = []
+        x['h'] = h; f, z = x['f'], x['z']; dt = min([gap(day(g[2]), day(f[2])) for g in fresh.get(z, []) if f and g[1] == f[1]], default=1e9); why = []
         n['옮긴 기록으로 끝까지 이어짐'] += low(x['p']) == low(x['r']['pc']); n['이름이 같음'] += x['same']; n['정리 때 똑같은 파일로 합쳐짐'] += bool(x['sha'])
         if low(x['p']) != low(x['r']['pc']): why.append('기록이 이어지지 않음')
         if not f: why.append('MYBOX 사진 목록에 옛 것이 없음')
@@ -64,15 +73,27 @@ def pairs(T, out, say):
         else: n['옛 것과 크기가 1바이트까지 같음'] += 1
         if not x['u'] or x['u']['z'] != z or not fresh.get(z): why.append('새로 올린 것과 크기 다름')
         else: n['새로 올린 것과 크기가 1바이트까지 같음'] += 1
-        if f and not new: why.append(f'새 것 가운데 찍은 시각까지 같은 것이 없음: 옛 {f[1]} {day(f[2])} / 새 ' + '; '.join(f'{g[1]} {day(g[2])}' for g in fresh.get(z, [])[:3]))
-        elif new: n['종류와 찍은 시각까지 같은 새 파일이 있음'] += 1
+        if f and dt > 2: why.append(f'새 것 가운데 찍은 시각까지 같은 것이 없음: 옛 {f[1]} {day(f[2])} / 새 ' + '; '.join(f'{g[1]} {day(g[2])}' for g in fresh.get(z, [])[:3]))
+        elif f: n['종류와 찍은 시각까지 같은 새 파일이 있음' if not dt else '종류가 같고 찍은 시각이 1~2초 안인 새 파일이 있음'] += 1
         if x['sha'] and x['sha'].lower() != h: why.append('합친 뒤 내용이 달라짐')
         if why: bad.append((x, ' | '.join(why)))
         group[nfc(x['r']['n']).lower()].append(x)
     say(f'[5] 새 폴더에 이미 있는 옛 사진 {len(rows):,}개 {gb(sum(x["z"] for x in rows))}'); [say(f'   {k}: {v:,}') for k, v in n.items()]
     twin = [g for g in group.values() if len(g) > 1]; say(f'   옛 사진끼리 이름이 겹치는 묶음 {len(twin)}, 그 가운데 내용이 다른 묶음 {sum(len({x["h"] for x in g}) > 1 for g in twin)}, 그런데도 PC의 같은 파일로 이어진 것 {sum(len({x["h"] for x in g}) != len({low(x["p"]) for x in g}) for g in twin)}')
-    byname = defaultdict(set); [byname[nfc(Path(u['p']).name).lower()].add(low(u['p'])) for u in T.up.values()]; say(f'   이름은 같은데 다른 파일이 새 폴더에 또 있는 것 {sum(len(byname[nfc(x["r"]["n"]).lower()] - {low(x["p"])}) > 0 for x in rows)}'); say(f'   서로 다른 PC 파일 {len({low(x["p"]) for x in rows}):,}개, 서로 다른 내용 {len({x["h"] for x in rows}):,}개'); say(f'   이상한 것 {len(bad)}개'); [say('     ', '/'.join([*x['r']['at'], x['r']['n']]), '|', w) for x, w in bad[:12]]
+    byname = defaultdict(set); [byname[nfc(Path(u['p']).name).lower()].add(low(u['p'])) for u in T.up.values()]; say(f'   이름은 같은데 다른 파일이 새 폴더에 또 있는 것 {sum(len(byname[nfc(x["r"]["n"]).lower()] - {low(x["p"])}) > 0 for x in rows)}'); say(f'   서로 다른 PC 파일 {len({low(x["p"]) for x in rows}):,}개, 서로 다른 내용 {len({x["h"] for x in rows}):,}개'); say(f'   이상한 것 {len(bad)}개'); [say('     ', '/'.join([*x['r']['at'], x['r']['n']]), '|', w) for x, w in bad[:25]]
+    if held: say(f'   보내지 않기로 빼 둔 것 {len(held)}개')
     with open(out / '5_새폴더와_짝맞춤.csv', 'w', encoding='utf-8-sig', newline='') as f: w = csv.writer(f); w.writerow(['MYBOX 옛 자리', '이름', '크기', 'PC에 있는 똑같은 파일', '새로 올린 자리', 'SHA-256', '이상']); B = {id(x): y for x, y in bad}; w.writerows(['/'.join(x['r']['at']), x['r']['n'], x['z'], x['p'], (x['u'] or {}).get('r', ''), x['h'], B.get(id(x), '')] for x in rows)
+    if hold and bad:
+        out2 = held | {path(x['r']) for x, _ in bad}; J, V = T.D / 'MYBOX지울목록.json', T.D / 'MYBOX지울목록.csv'; O = T.D / 'MYBOX지울목록_원래.json'
+        if not O.exists(): shutil.copy2(J, O); shutil.copy2(V, T.D / 'MYBOX지울목록_원래.csv')
+        G = load(J); a = sum(len(g['files']) for g in G)
+        for g in G: g['files'] = [f for f in g['files'] if '/'.join([*g['at'], nfc(f['n'])]) not in out2]
+        t = table(V)
+        for r in t:
+            if r['지움'] == '예' and '/'.join([*filter(None, r['MYBOX 폴더'].split('/')), nfc(r['이름'])]) in out2: r['지움'] = '아니요'; r['까닭'] = '확인이 덜 됨(보류)'
+        J.write_text(json.dumps(G, ensure_ascii=False), encoding='utf-8'); HF.write_text(json.dumps(sorted(out2), ensure_ascii=False), encoding='utf-8')
+        with open(V, 'w', encoding='utf-8-sig', newline='') as f: w = csv.DictWriter(f, t[0].keys()); w.writeheader(); w.writerows(t)
+        say(f'   지울 목록에서 뺌: {a:,} → {sum(len(g["files"]) for g in G):,}개(표의 「예」 {sum(r["지움"] == "예" for r in t):,}개)')
     return len(bad)
 
 
@@ -113,7 +134,7 @@ def probe(p):
 
 def play(p, d):
     e = ''
-    for at in sorted({0, max(0, d / 2 - 1), max(0, d - 2.5)}): r = subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-ss', f'{at:.2f}', '-t', '2', '-i', str(p), '-map', '0:v:0', '-map', '0:a:0?', '-f', 'null', '-'], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=120); e += (r.stderr or '') + ('' if r.returncode == 0 else ' 끝남 %d' % r.returncode)
+    for at in sorted({0, max(0, d / 2 - 1), max(0, d - 2.5)}): r = subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-ss', f'{at:.2f}', '-t', '2', '-i', str(p), '-map', '0:v:0', '-map', '0:a:0?', '-fps_mode', 'passthrough', '-enc_time_base', '-1', '-f', 'null', '-'], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=120); e += (r.stderr or '') + ('' if r.returncode == 0 else ' 끝남 %d' % r.returncode)
     return e.strip()[-200:]
 
 
@@ -140,14 +161,16 @@ def video(V, M, out, say):
     with open(out / '7_비디오_확인.csv', 'w', encoding='utf-8-sig', newline='') as f: w = csv.writer(f); w.writerow(['이름', '찍은 시각', '크기', '가로', '세로', '초당 장수', '길이(초)', '1초에 Mb', '코덱', '소리', '찍은 기기', '살펴볼 것', 'PC 자리']); w.writerows([x['r']['파일 이름'], x['r']['찍은 시각'], x['z'], q.get('w'), q.get('h'), round(q.get('fps', 0), 2), round(q.get('d', 0), 1), round(q.get('br', 0) / 1e6, 2), q.get('c'), '있음' if q.get('a') else '없음', q.get('who'), '; '.join(y), x['p']] for x, q, y in rows)
 
 
-def main(H):
-    T = Trail(H); out = T.TO / '기록' / time.strftime('확인_%Y%m%d_%H%M%S'); out.mkdir(parents=True); t = time.time(); lg = open(out / '확인.txt', 'w', encoding='utf-8')
+def main(H, only=False, hold=False):
+    T = Trail(H); out = T.TO / '기록' / time.strftime('확인_%Y%m%d_%H%M%S'); out.mkdir(parents=True, exist_ok=True); t = time.time(); lg = open(out / '확인.txt', 'w', encoding='utf-8')
     def say(*a): s = ' '.join(map(str, a)); print(s, flush=True); lg.write(s + '\n'); lg.flush()
-    bad = pairs(T, out, say); say(f'   ({time.time() - t:.0f}초)'); V, M = phone(T, out, say); say(f'   ({time.time() - t:.0f}초)'); video(V, M, out, say); say(f'   ({time.time() - t:.0f}초)')
+    bad = pairs(T, out, say, hold)
+    if only: return bad
+    say(f'   ({time.time() - t:.0f}초)'); V, M = phone(T, out, say); say(f'   ({time.time() - t:.0f}초)'); video(V, M, out, say); say(f'   ({time.time() - t:.0f}초)')
     S = defaultdict(lambda: [0, 0])
     for r, _, fs in os.walk(T.TO):
         for n in fs: k = nfc(T.part(Path(r) / n)); S[k][0] += 1; S[k][1] += (Path(r) / n).stat().st_size
     say('[PC 정리본]', ' / '.join(f'{k} {n:,}개 {gb(z)}' for k, (n, z) in sorted(S.items()))); say('결과 표:', out); return bad
 
 
-if __name__ == '__main__': sys.stdout.reconfigure(encoding='utf-8'); main(Path(sys.argv[1]) if len(sys.argv) > 1 else Path.home())
+if __name__ == '__main__': sys.stdout.reconfigure(encoding='utf-8'); A = [a for a in sys.argv[1:] if not a.startswith('--')]; main(Path(A[0]) if A else Path.home(), '--pairs' in sys.argv, '--hold' in sys.argv)
