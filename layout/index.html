@@ -691,7 +691,7 @@ const MYHOME = [
     src:'시디즈 T50 라이트 — 가로 650·깊이 510은 직접 잰 값. 높이 1100은 같은 T50 계열(약 1080~1165)로 넣은 가정. 2개 있음' }
 ];
 /* 시스템행거 1·2, 1자 미닫이·여닫이 — 「우리 집 가구」 목록에서 누르면 침실3 제자리에 한 묶음으로 들어간다(putSet). 하나만 놓이고, 놓인 가구는 하나씩 옮기고 고칠 수 있다.
-   묶음에 든 가구에는 va:'v1'~'v5' 표시가 붙는다. 「말로 시키기」는 새로 놓지 않는다(MYHOME 이 아님).
+   묶음에 든 가구에는 va:'v1'~'v6' 표시가 붙는다. 「말로 시키기」는 새로 놓지 않는다(MYHOME 이 아님).
    자리(at)는 침실3 안쪽 mm: 원점 = 방문 벽(A)·침실2 쪽 벽(C) 모서리, x 는 C→D 0~2700, y 는 방문→창 0~3225. wall = 등을 대는 벽.
    칸(sec): mr 전신거울 칸(앞면 전체 거울 문, 뒤에 봉 + 선반) · h2 2단 행거 · long 긴 옷(봉 하나) · dr 서랍 칸(아래 서랍 3단 + 위 행거) · up 위쪽만 거는 칸 · cn 코너 칸 · sf 선반 칸 · lug 캐리어 칸(예전에 놓은 행거용)
    문(door): sl 미닫이 3짝(3줄 레일, 가운데가 거울) · sw 여닫이 유리문(칸마다 2짝, 하나가 거울). 가구 깊이에 문 두께(DOORD)가 들어 있다 */
@@ -735,6 +735,14 @@ const clo = (name, at, sec, mir) => ({ name, kind:'tall', model:'closet', wall:'
 HSET.v5 = { name:'장롱 2개', o:'를', sub:'테일러 1600 깊은형 ×2, 거울문 1짝', what:'장롱과 캐리어가',
   src:'침실3에 한 묶음으로 들어가요: 방문 쪽부터 선반 옷장 · 2단 서랍옷장 / 긴옷장(거울문) · 행거장. 거울문 자리는 평면 위 줄에서 바꿔 볼 수 있어요. 칸 안 높이와 문 두께는 판매처 그림을 보고 어림한 값',
   list:[ clo('장롱 A (테일러 1600)', [2020, 12, 2700, 1612], [['cS', 800], ['cD', 800]]), clo('장롱 B (테일러 1600)', [2020, 1612, 2700, 3212], [['cL', 800], ['cH', 800]], 'L'), ...lugs('C', LUG1) ] };
+/* 장롱(이케아 팍스): 몸통 75cm 칸 2개(폭 1496·깊이 580) + 미닫이 2짝(깊이 80) = 깊이 660, 높이 2012. 폭·깊이·높이·값은 이케아 한국 공식몰(2026-12-23 확인), 칸 안 선반·봉 높이는 어림(3.2cm 간격으로 바꿀 수 있음)
+   자리: 방문 쪽 벽에서 40 띄우고(미닫이는 조립할 때 옆에 여유가 있어야 함) 남는 폭은 창 쪽에 둔다. at 의 다섯째 값 1 = 방문 쪽 벽에서 잰다 */
+const pax = (name, at, sec, mir, price, memo, link) => ({ name, kind:'tall', model:'pax', wall:'D', at, sec, mir, door:'s2', z:2012, color:'#dcc6a8', st:'buy', price, memo, link });
+HSET.v6 = { name:'팍스 장롱', o:'을', sub:'나무색 299cm, 거울문 1짝', what:'장롱과 캐리어가',
+  src:'침실3에 한 묶음으로 들어가요: 방문 쪽부터 선반장 · 2단 서랍옷장 / 긴옷장(거울문) · 행거장. 몸통도 문도 화이트스테인 참나무무늬. 합계 1,375,000원 + 배송·조립. 칸 안 높이는 어림한 값',
+  list:[ pax('팍스 A (나무 문 2짝)', [2040, 40, 2700, 1536, 1], [['pS', 748], ['cD', 748]], '', '747,500원 + 배송·조립 (2026-12-23 확인)', '몸통 26만 + 나무 문 2짝 28만 + 선반 6 · 서랍 2 · 옷봉 1 (20만 7,500)', 'https://www.ikea.com/kr/ko/p/mehamn-pair-of-sliding-doors-double-sided-white-stained-oak-effect-white-s59439763/'),
+    pax('팍스 B (거울 문 + 나무 문)', [2040, 1536, 2700, 3032, 1], [['cL', 748], ['cH', 748]], 'L', '627,500원 + 배송·조립 (2026-12-23 확인)', '몸통 26만 + 거울·나무 문 32만 5천 + 선반 1 · 옷봉 3 (4만 2,500)', 'https://www.ikea.com/kr/ko/p/auli-mehamn-pair-of-sliding-doors-aluminium-mirror-glass-double-sided-white-stained-oak-effect-s39560298/'), ...lugs('C', LUG1) ] };
+const isClo = i => i.model === 'closet' || i.model === 'pax';   // 미닫이 2짝 장롱
 const DOORD = { sl:152, sw:40, s2:90 };   // 문이 차지하는 깊이: 미닫이 = 틈 30 + 3줄 레일 122, 여닫이 = 문 + 손잡이, 장롱 = 2줄 레일
 const ALTEMPTY = [0, 1545, 1320, 3225];   // 1자 묶음(v2~v4): 비워 두는 자리
 /* 침실3에 하나씩 더해 보는 물건. 아기 서랍장·유모차 크기는 임시값, 자리는 비워 두는 자리 안에서 임의로 정함 */
@@ -827,8 +835,8 @@ function guessKind(n) {
   return 'box';
 }
 const SECK = { h2:'2단 행거', long:'긴 옷', mr:'전신 거울', dr:'서랍 칸', lug:'캐리어 칸', up:'위쪽만 거는 칸', cn:'코너 칸', sf:'선반 칸',
-  cL:'긴옷장', cD:'2단 서랍옷장', cH:'행거장', cS:'선반 옷장', cB:'이불장' };   // 시스템행거 칸 종류 · 장롱(closet) 칸 종류 (제크리 테일러 옵션표의 이름)
-const VMODEL = { shang:1, closet:1, mirror:1, carrier:1, babydr:1, stroller:1, radman:1, vanity:1, dresser:1, wmir:1, wmirs:1, stool:1 };   // MYHOME 에는 없는 모양 (시스템행거 묶음과 더할 물건, 후보 가구)
+  cL:'긴옷장', cD:'2단 서랍옷장', cH:'행거장', cS:'선반 옷장', cB:'이불장', pS:'선반장' };   // 시스템행거 칸 종류 · 장롱(closet) 칸 종류 (제크리 테일러 옵션표의 이름)
+const VMODEL = { shang:1, closet:1, pax:1, mirror:1, carrier:1, babydr:1, stroller:1, radman:1, vanity:1, dresser:1, wmir:1, wmirs:1, stool:1 };   // MYHOME 에는 없는 모양 (시스템행거 묶음과 더할 물건, 후보 가구)
 function dropAlt(q) {   // 「기존안/1안/2안」 단추가 있던 판(2026-12-22)에서 저장된 배치안 → 기존안 가구만 남긴다
   const a = q && q.alt; if (!a) return;
   if (/^v[12]$/.test(a.cur) && a.sets && Array.isArray(a.sets.base)) q.items = (Array.isArray(q.items) ? q.items : []).filter(i => i && !i.va).concat(a.sets.base);
@@ -848,9 +856,9 @@ function fixItem(i) {
   if (!KST[i.st]) i.st = 'keep';
   // 제품 모양(model): 예전에 놓은 우리 집 가구도 이름이 같으면 제품 모양을 붙인다. 기본 색 그대로였으면 실제 색으로 바꾼다
   if (typeof i.model !== 'string' || (i.model && !VMODEL[i.model] && !MYHOME.some(q => q.model === i.model))) i.model = '';
-  if (!/^v[1-5]$/.test(i.va)) delete i.va; delete i.vx;   // 시스템행거 묶음 표시
-  if (i.model === 'closet') i.door = 's2'; else if (i.model !== 'shang' || !/^s[lw]$/.test(i.door)) delete i.door;   // 행거 문 (미닫이·여닫이), 장롱은 늘 미닫이 2짝
-  if (i.model !== 'closet' || !/^[LR]$/.test(i.mir)) delete i.mir;   // 장롱 거울문: 마주 봐서 왼쪽(L)·오른쪽(R) 문
+  if (!/^v[1-6]$/.test(i.va)) delete i.va; delete i.vx;   // 시스템행거 묶음 표시
+  if (isClo(i)) i.door = 's2'; else if (i.model !== 'shang' || !/^s[lw]$/.test(i.door)) delete i.door;   // 행거 문 (미닫이·여닫이), 장롱은 늘 미닫이 2짝
+  if (!isClo(i) || !/^[LR]$/.test(i.mir)) delete i.mir;   // 장롱 거울문: 마주 봐서 왼쪽(L)·오른쪽(R) 문
   // 후보 가구: 가격 · 링크 · 메모, slot 같은 자리 묶음, off 같은 자리의 다른 후보를 보는 중이라 숨김
   [['price', 60], ['memo', 300]].forEach(([k, n]) => { if (typeof i[k] === 'string' && i[k]) i[k] = i[k].slice(0, n); else delete i[k]; });
   if (!okLink(i.link)) delete i.link;
@@ -1209,12 +1217,12 @@ function render() {
     if (it.door) {   // 행거 문: 레일 · 문짝 (거울은 하늘색)
       const B = hdBody(it), R = (u0, v0, u1, v1, a) => { const b = toWorld(it, [u0, v0, 0, u1, v1, 0]); g.appendChild(el('rect', { x:b.x0, y:b.y0, width:b.x1 - b.x0, height:b.y1 - b.y0, 'pointer-events':'none', ...a })); }, open = it.door === 'sw' && hdState(it) === 'o';
       R(0, B, it.w, it.h, { fill:it.door === 'sw' ? '#ffffff' : '#f3f4f6', stroke:'#6b7280', 'stroke-width':8 });
-      hdLeaves(it).forEach(q => { const a = { fill:q.mir ? '#7dd3fc' : it.door === 'sw' ? '#c49a6c' : '#b8ab97', stroke:q.mir ? '#0369a1' : '#5b4630', 'stroke-width':8 }; if (open) { const hu = q.h ? q.u1 - 20 : q.u0; R(hu, q.v0, hu + 20, q.v0 + q.u1 - q.u0, a); } else R(q.u0, q.v0, q.u1, q.v1, a); });
+      hdLeaves(it).forEach(q => { const a = { fill:q.mir ? '#7dd3fc' : it.door === 'sw' || it.model === 'pax' ? '#c49a6c' : '#b8ab97', stroke:q.mir ? '#0369a1' : '#5b4630', 'stroke-width':8 }; if (open) { const hu = q.h ? q.u1 - 20 : q.u0; R(hu, q.v0, hu + 20, q.v0 + q.u1 - q.u0, a); } else R(q.u0, q.v0, q.u1, q.v1, a); });
       const b = toWorld(it, [0, 0, 0, it.w, B, 0]); lab = { x:b.x0, y:b.y0, w:b.x1 - b.x0, h:b.y1 - b.y0 };
     }
     if (it.model === 'wmirs') { const b = toWorld(it, [0, 0, 0, shelfW(it.w), it.h, 0]); g.appendChild(el('rect', { x:b.x0, y:b.y0, width:b.x1 - b.x0, height:b.y1 - b.y0, fill:it.color, 'pointer-events':'none' })); }
     if (it.model === 'vanity') vis().forEach(o => { if (o.model === 'stool' && overlaps(o, it)) g.appendChild(el('rect', { x:o.x, y:o.y, width:ew(o), height:eh(o), rx:30, fill:'none', stroke:'#fff', 'stroke-opacity':0.35, 'stroke-width':12, 'stroke-dasharray':'45 35', 'pointer-events':'none' })); });   // 밑에 넣어 둔 스툴
-    if (it.model === 'closet' && !sel) {   // 장롱: 이름 대신 칸마다 무엇인지 (침실3은 방문 쪽부터 번호)
+    if (isClo(it) && !sel) {   // 장롱: 이름 대신 칸마다 무엇인지 (침실3은 방문 쪽부터 번호)
       const n = closets3().indexOf(it), B = hdBody(it); secSpans(it).forEach((q, i) => { const b = toWorld(it, [q.u0, 0, 0, q.u1, B, 0]), t = SECK[q.t], no = n >= 0 ? '①②③④⑤⑥⑦⑧'[n * 2 + i] || '' : '', f = Math.min(Math.max(100, 9 / pxPer()), (b.x1 - b.x0 - 50) / textW(t), 135), cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2;
         (no ? [[no, cy - f * 0.65, f * 1.35], [t, cy + f * 0.8, f]] : [[t, cy, f]]).forEach(p => g.appendChild(el('text', { x:cx, y:p[1] + p[2] * 0.35, 'text-anchor':'middle', 'font-size':p[2], 'font-weight':700, fill:'#111827', 'pointer-events':'none' }, p[0]))); });
     } else if (sel || !/^(wmir|stool)/.test(it.model)) itemLabel(g, it, lab, sel);
@@ -1579,7 +1587,7 @@ function renderSel() {
   $('sSide').classList.toggle('hide', it.kind !== 'couch');
   $('sExt').classList.toggle('hide', !it.xw); $('sAlt').classList.toggle('hide', it.st !== 'buy' || !!it.set);
   { const L = slotList(it), n = L.indexOf(it), more = it.st === 'buy' && L.length > 1; $('sbCand').classList.toggle('hide', !more); if (more) $('sbCandN').textContent = `후보 ${n + 1}/${L.length}`; }
-  $('sDoorL').classList.toggle('hide', it.model !== 'closet'); if (it.model === 'closet') { const o = $('sDoor'); if (!o.length) HDST.s2.forEach(q => o.appendChild(new Option(q[1], q[0]))); o.value = hdState(it); }
+  $('sDoorL').classList.toggle('hide', !isClo(it)); if (isClo(it)) { const o = $('sDoor'); if (!o.length) HDST.s2.forEach(q => o.appendChild(new Option(q[1], q[0]))); o.value = hdState(it); }
   $('sSet').classList.toggle('hide', !it.va); if (it.va) $('sSet').textContent = HSET[it.va].name + ' 전부 빼기';
   if (it.xw) $('sExt').textContent = it.w >= it.xw[1] ? `줄이기 (가로 ${it.xw[0] / 10}cm)` : `늘이기 (가로 ${it.xw[1] / 10}cm)`;
   const c = clearances(it), gap = v => gapOk(v) ? Math.round(v) : v <= 5 ? '붙음' : '-';
@@ -2050,8 +2058,8 @@ $('sbOn').onclick = () => {
    ============================================================ */
 function altRoom() { const r = PLAN.rooms.find(q => q.name === AR), k = K(); return { x:r.x * k, y:r.y * k, w:r.w * k, h:r.h * k }; }
 function altRect(at) {   // 방 안 자리 → 평면 좌표. 오른쪽(아래쪽) 절반에 있는 것은 그쪽 벽에서 잰다(치수 맞추기를 했을 때도 벽에 붙게)
-  const R = altRoom(), [x0, y0, x1, y1] = at, w = x1 - x0, full = y1 - y0 > 3000, h = full ? Math.round(R.h) - (3225 - (y1 - y0)) : y1 - y0;   // full: 벽 끝에서 끝까지 채우는 것은 방 길이에 맞춘다
-  const lx = x0 + x1 > 2700 ? R.w - (2700 - x0) : x0, ly = !full && y0 + y1 > 3225 ? R.h - (3225 - y0) : y0;
+  const R = altRoom(), [x0, y0, x1, y1, top] = at, w = x1 - x0, full = y1 - y0 > 3000, h = full ? Math.round(R.h) - (3225 - (y1 - y0)) : y1 - y0;   // full: 벽 끝에서 끝까지 채우는 것은 방 길이에 맞춘다
+  const lx = x0 + x1 > 2700 ? R.w - (2700 - x0) : x0, ly = !full && !top && y0 + y1 > 3225 ? R.h - (3225 - y0) : y0;
   return { x: Math.round(R.x + lx), y: Math.round(R.y + ly), w, h };
 }
 function altItem(q, va) {
@@ -2067,7 +2075,7 @@ function altMine(it) { return !!it.va || roomOf(it) === AR; }
 function cloneItems(a) { return JSON.parse(JSON.stringify(a)); }
 function line1() { return /^v[2-4]$/.test(setKey()); }   // 1자 묶음인지
 function setKey() { const i = state.items.find(i => i.va); return i ? i.va : ''; }   // 지금 놓인 묶음 ('' 이면 없음)
-function isHang(i) { return i.model === 'shang' || i.model === 'closet'; }
+function isHang(i) { return i.model === 'shang' || isClo(i); }
 function hasHang() { return vis().some(i => isHang(i) && altMine(i)); }
 function oldHang(i) { return !i.va && (isHang(i) && roomOf(i) === AR || /^시스템행거 [①②③]/.test(i.name)); }   // 묶음이 아닌 침실3 행거(예전 ①·② 등)
 function setEdited(key) {   // 묶음을 옮기거나 고치거나 더했는지
@@ -2120,12 +2128,12 @@ function altStand(where) {   // 3D 방 안에서: 방문 앞 / 거울 앞에 서
 const HDST = { sl:[['c', '닫음'], ['s', '양옆 열기'], ['l', '거울을 왼쪽으로'], ['r', '거울을 오른쪽으로']], sw:[['c', '닫음'], ['o', '모두 열기']], s2:[['c', '닫음'], ['l', '왼쪽 칸 열기'], ['r', '오른쪽 칸 열기'], ['o', '문 떼고 안쪽 보기']] };
 function hdItem() { return vis().find(i => i.door && altMine(i)); }
 function hdState(it) { return HDST[it.door].some(q => q[0] === state.hdoor) ? state.hdoor : 'c'; }   // 이 폰에서 보는 문 상태 (배치에는 저장하지 않음)
-function hdBody(it) { return Math.max(200, it.h - DOORD[it.door]); }   // 문을 뺀 행거 깊이
+function hdBody(it) { return Math.max(200, it.h - (it.model === 'pax' ? 80 : DOORD[it.door])); }   // 문을 뺀 행거 깊이
 function hdLeaves(it, st) {   // 문짝마다 { u0, u1, v0, v1, mir 거울, h 경첩 쪽 }
   const B = hdBody(it); st = st || hdState(it);
   if (it.door === 's2') {   // 장롱: 2짝이 30 겹침. 거울문은 방 쪽 줄이라 다른 문을 밀어도 가려지지 않는다 (판매처 확인 필요)
-    if (st === 'o') return []; const pw = (it.w + 30) / 2, f = it.mir === 'R' ? 1 : 0, at = { c:[0, 1], l:[1, 1], r:[0, 0] }[st];
-    return [1 - f, f].map(i => ({ u0:at[i] * (it.w - pw), u1:at[i] * (it.w - pw) + pw, v0:B + (i === f ? 50 : 14), v1:B + (i === f ? 82 : 46), mir:!!it.mir && i === f, side:i })); }
+    if (st === 'o') return []; const pw = (it.w + 30) / 2, f = it.mir === 'R' ? 1 : 0, px = it.model === 'pax', at = { c:[0, 1], l:[1, 1], r:[0, 0] }[st];
+    return [1 - f, f].map(i => ({ u0:at[i] * (it.w - pw), u1:at[i] * (it.w - pw) + pw, v0:B + (i === f ? px ? 52 : 50 : 14), v1:B + (i === f ? px ? 75 : 82 : px ? 37 : 46), mir:!!it.mir && i === f, side:i })); }
   if (it.door === 'sl') { const O = 25, pw = (it.w + 2 * O) / 3, at = { c:[0, 1, 2], s:[1, 1, 1], l:[0, 0, 0], r:[2, 2, 2] }[st];   // 문끼리 25 겹침. 거울은 방 쪽 줄이라 늘 앞에 보인다
     return [2, 1].map(t => (t === 2 ? [at[2], 32] : [at[0], 73])).concat([[at[1], 114]]).map(([k, v], i) => ({ u0:k * (pw - O), u1:k * (pw - O) + pw, v0:B + v, v1:B + v + 38, mir:i === 2, side:i })); }
   const L = []; secSpans(it).forEach(q => { const n = q.u1 - q.u0 > 600 ? 2 : 1, w = (q.u1 - q.u0) / n; for (let j = 0; j < n; j++) L.push({ u0:q.u0 + j * w + 2, u1:q.u0 + (j + 1) * w - 2, v0:B + 2, v1:B + 22, h:j ? 1 : 0 }); });
@@ -2145,7 +2153,7 @@ function mirRoom(it) {   // 거울문 앞에 섰을 때 맞은편 가구·벽까
   const free = d => { const b = toWorld(it, [c - 200, it.h + 5, 0, c + 200, it.h + d, 0]), r = { x:b.x0, y:b.y0, w:b.x1 - b.x0, h:b.y1 - b.y0 }; return !hitsWall({ ...r, rot:0, kind:'box' }) && !fixtures().some(f => hitR(f, r)) && !vis().some(o => o !== it && o.kind !== 'mat' && !(o.lift >= 300) && rectsOf(o).some(p => hitR(p, r))); };
   while (v < 6000 && free(v + 20)) v += 20; return v;
 }
-function closets3() { return vis().filter(i => i.model === 'closet' && altMine(i)).sort((a, b) => a.y - b.y || a.x - b.x); }   // 침실3 장롱 (방문 쪽부터)
+function closets3() { return vis().filter(i => isClo(i) && altMine(i)).sort((a, b) => a.y - b.y || a.x - b.x); }   // 침실3 장롱 (방문 쪽부터)
 /* ---------- 봉 길이 합계 ---------- */
 function secSpans(it) { const sec = okSec(it.sec) ? it.sec : [['h2', it.w]], tot = sec.reduce((s, q) => s + +q[1], 0); let u = 0; return sec.map(([t, s]) => { const u0 = u; u += s * it.w / tot; return { t, u0, u1:u }; }); }
 const RODN = { h2:2, long:1, dr:1, up:1, mr:1, cL:1, cD:1, cH:2, cS:1, cB:2 };   // 칸마다 봉 몇 줄
@@ -2168,7 +2176,7 @@ function openRanges() {
     const L = +it.lift || 0, put = (r, z1, t) => out.push({ it, t, x:r.x, y:r.y, w:r.w, h:r.h, z0:L, z1:L + z1 });
     if (it.door === 'sw') { const b = toWorld(it, [0, hdBody(it) + 2, 0, it.w, hdSwing(it), 0]); out.push({ it, t:it.name + ' 문', sw:1, x:b.x0, y:b.y0, w:b.x1 - b.x0, h:b.y1 - b.y0, z0:L, z1:L + it.z }); }
     if (it.model === 'airdresser') put(frontRect(it, OPEN_AIR), it.z, it.name + ' 문');
-    else if (it.model === 'closet') secSpans(it).forEach(q => { if (q.t !== 'cD') return; const b = toWorld(it, [q.u0 + 20, it.h, 0, q.u1 - 20, it.h + OPEN_DR - 100, 0]); put({ x:b.x0, y:b.y0, w:b.x1 - b.x0, h:b.y1 - b.y0 }, 590, it.name + ' 서랍'); });   // 서랍은 문 두께만큼 안쪽에서 나온다
+    else if (isClo(it)) secSpans(it).forEach(q => { if (q.t !== 'cD') return; const b = toWorld(it, [q.u0 + 20, it.h, 0, q.u1 - 20, it.h + OPEN_DR - 100, 0]); put({ x:b.x0, y:b.y0, w:b.x1 - b.x0, h:b.y1 - b.y0 }, 590, it.name + ' 서랍'); });   // 서랍은 문 두께만큼 안쪽에서 나온다
     else if (it.model === 'shang') secSpans(it).forEach(q => { if (q.t === 'mr') { const b = toWorld(it, [q.u0, it.h, 0, q.u1, it.h + q.u1 - q.u0, 0]); put({ x:b.x0, y:b.y0, w:b.x1 - b.x0, h:b.y1 - b.y0 }, Math.min(it.z, mv('hgUp') + 150), it.name + ' 거울 문'); } if (q.t !== 'dr') return; const v = Math.min(it.h, DRDEP), b = toWorld(it, [q.u0, v, 0, q.u1, v + OPEN_DR, 0]); put({ x:b.x0, y:b.y0, w:b.x1 - b.x0, h:b.y1 - b.y0 }, mv('hgDr'), it.name + ' 서랍'); });
     else if (it.kind === 'spot') return;
     else if (it.model === 'radman') put(frontRect(it, OPEN_RD), it.z, it.name + ' 서랍');
@@ -2417,6 +2425,16 @@ function mdBarUZ(add, u0, z0, u1, z1, s, v0, v1, col) { add.mesh(MESH.tube([u0, 
 function hangDoors(it, w, z, c, add) {
   const B = hdBody(it), D = it.h, M = [0.76, 0.84, 0.88], AL = hex('#c9c8c4'), OAK = hex('#b08a5c'), DK = hex('#4a3a2a'), GL = [0.36, 0.27, 0.2];
   const glare = (a, b, z0, z1, v) => [[0.2, 0.42, 0.66, 0.72, 30], [0.2, 0.36, 0.8, 0.71, 12]].forEach(([p, q, e, f, s]) => { const n = b - a, h = z1 - z0; add.mesh(MESH.ext('v', [[a + n * p, z0 + h * q], [a + n * p + s, z0 + h * q], [a + n * e + s, z0 + h * f], [a + n * e, z0 + h * f]], v, v + 1.5, null, true), mix(M, WHITE, 0.5)); });
+  if (it.model === 'pax') {   // 이케아 팍스: 은색 얇은 테 + 가로줄로 4칸 (메함 = 가로 나뭇결, 아울리 = 거울)
+    const z0 = 34, z1 = z - 6, F = 20, G = 7, n = 4, ph = (z1 - z0 - 2 * F) / n; add(0, B, z - 34, w, B + 48, z, AL); add(0, B, 22, w, D - 3, 32, AL); add(0, B, 0, w, B + 12, 60, c);
+    hdLeaves(it).forEach(({ u0, u1, v0, v1, mir, side }) => {
+      add(u0, v0, z0, u0 + F, v1, z1, AL); add(u1 - F, v0, z0, u1, v1, z1, AL); add(u0 + F, v0, z0, u1 - F, v1, z0 + F, AL); add(u0 + F, v0, z1 - F, u1 - F, v1, z1, AL);
+      for (let i = 0; i < n; i++) { const a = z0 + F + i * ph + (i ? G / 2 : 0), b = z0 + F + (i + 1) * ph - (i < n - 1 ? G / 2 : 0); if (i) add(u0 + F, v0, a - G, u1 - F, v1, a, AL);
+        if (mir) { add(u0 + F, v0 + 4, a, u1 - F, v1 - 4, b, M); continue; }
+        add(u0 + F, v0 + 4, a, u1 - F, v1 - 5, b, c); for (let k = 0, m = 9; k < m; k++) add(u0 + F, v1 - 6, a + (b - a) * k / m, u1 - F, v1 - 4, a + (b - a) * (k + 1) / m, walGrain(c, i * 13 + k * 3 + side * 5, 0.13)); }
+      if (mir) for (let i = 0; i < n; i++) glare(u0 + F, u1 - F, z0 + F + i * ph + G, z0 + F + (i + 1) * ph - G, v1 - 4); });
+    return;
+  }
   if (it.door === 's2') {   // 장롱: 위·아래 레일, 판 두 짝, 가장자리에 세로로 긴 손잡이
     const z0 = 62, z1 = z - 42, HD = mix(AL, BLACK, 0.12); add(0, B, z - 40, w, D, z, mix(c, WHITE, 0.3)); add(0, B, 0, w, D, 60, mix(c, WHITE, 0.3));
     hdLeaves(it).forEach(({ u0, u1, v0, v1, mir, side }) => { const h0 = side ? u1 - 26 : u0, p0 = side ? u0 : u0 + 26, p1 = side ? u1 - 26 : u1;
@@ -2609,20 +2627,28 @@ const MODELS = {
       add(a, 15, 0, a + P, 15 + P, z, pole); if (!noF) add(a, SD - P, 0, a + P, SD, z, pole); });
     if (it.door) hangDoors(it, w, z, c, add);
   } },
-  // 장롱(제크리 테일러): 칸마다 내부 구성(it.sec). 칸 안 높이는 판매처 그림을 보고 어림한 비율
+  // 장롱(제크리 테일러 · 이케아 팍스): 칸마다 내부 구성(it.sec). 테일러의 칸 안 높이는 판매처 그림을 보고 어림한 비율
+  pax: { kind:'tall', draw(q) { MODELS.closet.draw(q); } },
   closet: { kind:'tall', draw({ it, w, z, c, add }) {
-    const d = hdBody(it), T = 18, k = z / 2030, H = v => v * k, wh = mix(c, WHITE, 0.45), sh = mix(c, WHITE, 0.2), metal = [0.66, 0.67, 0.7], rv = Math.round(Math.min(d, 600) * 0.5);
+    const px = it.model === 'pax', d = hdBody(it), T = 18, k = z / (px ? 2012 : 2030), H = v => v * k, wh = px ? c : mix(c, WHITE, 0.45), sh = px ? mix(c, BLACK, 0.05) : mix(c, WHITE, 0.2), metal = [0.66, 0.67, 0.7], rv = Math.round(Math.min(d, 600) * 0.5);
     const CL = [[0.24, 0.29, 0.4], [0.55, 0.56, 0.58], [0.83, 0.79, 0.7], [0.93, 0.93, 0.92], [0.4, 0.45, 0.35], [0.6, 0.42, 0.35], [0.7, 0.62, 0.52]], KN = [[0.66, 0.51, 0.37], [0.85, 0.8, 0.72], [0.43, 0.48, 0.55], [0.79, 0.72, 0.6], [0.55, 0.6, 0.5]];
     add(0, 0, 0, w, 10, z, wh); add(0, 10, 0, w, d, 60, wh); add(0, 10, z - T, w, d, z, wh);   // 뒤판 · 밑판 · 윗판
     const L = secSpans(it); [0].concat(L.map(q => q.u1)).forEach(b => { const a = Math.max(0, Math.min(w - T, b - T / 2)); add(a, 10, 60, a + T, d, z - T, wh); });
+    if (px) { for (let j = 0; j < 6; j++) [[-1, 0], [w, w + 1]].forEach(([a, b], i) => add(a, d * j / 6, 0, b, d * (j + 1) / 6, z, walGrain(c, j * 5 + i, 0.16)));   // 옆면: 세로 나뭇결
+      L.forEach(q => { for (let j = 0; j < 5; j++) { const m = (q.u1 - q.u0 - T) / 5, a = q.u0 + T / 2 + m * j; add(a, 10, 60, a + m, 12, z - T, walGrain(mix(c, BLACK, 0.06), j * 7 + 2, 0.12)); } }); }
+    const shut = hdLeaves(it);
     L.forEach(({ t, u0, u1 }, si) => {
+      if (shut.some(q => q.u0 <= u0 + 20 && q.u1 >= u1 - 20)) return;   // 문이 가린 칸은 안쪽을 그리지 않는다 (옷 모서리가 문 위로 비치는 자국 방지)
       const a = u0 + T, b = u1 - T, shelf = v => add(a, 10, H(v) - T, b, d - 15, H(v), sh);
       const rod = (v, len, s0) => { const zr = H(v), n = Math.max(1, Math.floor((b - a - 30) / 58)); add.tube([a, rv, zr], [b, rv, zr], 12, metal);
         for (let i = 0; i < n; i++) { const u = a + 18 + i * 58, l = H(len) * (0.84 + 0.16 * (((i + s0) * 7) % 5) / 4), p = Math.max(16, rv - 230), q = Math.min(d - 20, rv + 230), y = zr - 26;
           add.mesh(MESH.ext('u', [[p + 18, zr - 18 - l], [q - 18, zr - 18 - l], [q, y - 78], [rv + 62, y], [rv - 62, y], [p, y - 78]], u, u + 22, null, true), CL[(i * 3 + s0) % CL.length]); add(u + 9, rv - 3, y, u + 13, rv + 3, zr + 14, metal); } };
       const piles = (v, room) => { for (let j = 0; j < 2; j++) { const m = (b - a) / 2, x = a + j * m + 35; add.soft(x, 60, H(v), x + m - 70, d - 70, H(v) + Math.min(H(room) - 50, 170 + (j + si) % 2 * 40), KN[(j * 2 + si + Math.round(v / 100)) % 5], 28); } };
       const topBox = v => { add(a + 35, 50, H(v), a + (b - a) * 0.55, d - 70, H(v) + 210, [0.85, 0.8, 0.7]); add(a + (b - a) * 0.6, 50, H(v), b - 35, d - 70, H(v) + 170, [0.62, 0.68, 0.74]); };
-      if (t === 'cL') { shelf(1680); topBox(1680); rod(1610, 1250, si + 1); }
+      const bins = v => [0, 1].forEach(j => { const m = (b - a) / 2, x = a + j * m + 12; add.soft(x, 40, H(v), x + m - 24, d - 40, H(v) + 235, [0.93, 0.92, 0.89], 14); add(x + m / 2 - 60, d - 41, H(v) + 165, x + m / 2 + 36, d - 38, H(v) + 185, [0.55, 0.52, 0.48]); });   // 수납함
+      if (t === 'pS') { [360, 680, 1000, 1320, 1640].forEach(shelf); bins(60); bins(360); piles(680, 310); piles(1000, 310); piles(1320, 310); topBox(1640); }
+      else if (px && t === 'cD') { shelf(1680); topBox(1680); rod(1610, 960, si + 2); [64, 262].forEach(v => { add(a + 6, 30, H(v), b - 6, d - 40, H(v + 60), sh); add(a + 2, d - 40, H(v), b - 2, d - 22, H(v + 190), walGrain(c, v, 0.12)); [a + 6, b - 18].forEach(u => add(u, 30, H(v), u + 12, d - 40, H(v + 150), sh)); add.soft(a + 40, 70, H(v + 60), b - 40, d - 80, H(v + 150), KN[(si + v) % 5], 24); }); }
+      else if (t === 'cL') { shelf(1680); topBox(1680); rod(1610, 1250, si + 1); }
       else if (t === 'cD') { shelf(1680); topBox(1680); rod(1610, 900, si + 2); shelf(590); [60, 316].forEach(v => { add(a + 6, 30, H(v) + 6, b - 6, d - 30, H(v + 250), mix(c, WHITE, 0.1)); add(a + 6, d - 30, H(v + 250) - 26, b - 6, d - 24, H(v + 250) - 4, metal); }); }
       else if (t === 'cS') { rod(1930, 740, si + 3); [1030, 710, 360].forEach(shelf); piles(710, 300); piles(360, 330); piles(60, 280); }
       else if (t === 'cB') { rod(1930, 760, si + 4); shelf(1010); [0, 1, 2].forEach(i => add.soft(a + 30, 40, H(60) + i * 245, b - 30, d - 50, H(60) + i * 245 + 235, [[0.87, 0.9, 0.95], [0.95, 0.89, 0.87], [0.89, 0.94, 0.88]][i], 70)); }
@@ -3228,7 +3254,7 @@ function buildScene() {
   // 가구 (+ 바닥 그림자)
   vis().forEach(it => {
     const sel = it.id === selId;
-    const up = it.lift || 0, ghost = it.kind === 'spot' ? null : it.st === 'sell' ? { a:0.45 } : it.st === 'buy' && it.model !== 'closet' ? { a:it.set ? 0.9 : 0.72 } : null, B0 = B;   // 처분 예정은 반투명, 후보는 제 색을 살려 조금만 투명하게 (묶음 후보는 색을 보려는 것이라 더 진하게)
+    const up = it.lift || 0, ghost = it.kind === 'spot' ? null : it.st === 'sell' ? { a:0.45 } : it.st === 'buy' && !isClo(it) ? { a:it.set ? 0.9 : 0.72 } : null, B0 = B;   // 처분 예정은 반투명, 후보는 제 색을 살려 조금만 투명하게 (묶음 후보는 색을 보려는 것이라 더 진하게)
     parts(it).forEach(p => { B = ghost && !(p[7] < 1) ? C : B0; const o = p[7] < 1 ? { a: ghost ? Math.min(p[7], ghost.a) : p[7], flat:true } : ghost, col = sel ? mix(p[6], [0.25, 0.5, 1], 0.3) : p[6];
       if (p[10]) { const r = it.rot & 3; mesh(p[10], col, o, q => { const w = ptWorld(it, q[0], q[1]), [a, b] = r === 1 ? [-q[4], q[3]] : r === 2 ? [-q[3], -q[4]] : r === 3 ? [q[4], -q[3]] : [q[3], q[4]]; return [w[0], w[1], q[2] + up, a, b, q[5]]; }); }
       else if (p[8]) prism(p[8].map(q => ptWorld(it, q[0], q[1])), p[2] + up, p[5] + up, col, o, p[9]);
