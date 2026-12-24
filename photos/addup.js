@@ -1,0 +1,73 @@
+/* 새로 넣은 사진만 MYBOX에 더해 올리기.  「MYBOX_더올리기.cmd」를 더블클릭하면 이것이 돈다. 멈춰도 다시 열면 이어서 한다
+   MYBOX 목록을 끝까지 읽어 PC의 「사진정리」와 견주고, 없는 것만 같은 자리의 폴더에 올린다. 있는 것은 건드리지 않는다
+   node addup.js --plan   전에 읽어 둔 목록으로 올릴 것만 보여 준다(아무것도 올리지 않는다)        --home <집 폴더>
+   올리는 것: add.js가 넣은 것(더하기기록)과, 전에 올렸는데 MYBOX에 안 보이는 것(올린목록). 그 밖에 없는 것은 알리기만 한다
+   같은 자리에 이름은 같고 크기가 다른 것이 있으면 올리지 않고 알린다. 다 올린 뒤 다시 읽어 이름과 크기를 견준다
+   하지 않는 일: 지우기·옮기기·공유. 쿠키와 로그인 정보는 읽지 않는다 */
+'use strict';
+const fs = require('fs'), path = require('path'), os = require('os'), cp = require('child_process'), W = require('./mybox-window.js'), show = require('./show.js'), U = require('./upload-try.js'), F = require('./folders.js'), L = require('./upload.js'), E = require('./finish.js');
+const has = k => process.argv.includes(k), hi = process.argv.indexOf('--home'), H = hi > 0 ? path.resolve(process.argv[hi + 1]) : os.homedir(), TO = path.join(H, '사진정리'), REC = path.join(TO, '기록'), D = path.join(H, '사진분류'), STAGE = path.join(D, '올리기자리'), LIST = path.join(D, '올린목록_20261223.json'), LOG = path.join(D, '더올리기.log'), OUT = path.join(D, '더올리기결과.json'), NAME = '사진정리';
+const LIM = { n: +process.env.UP_N || 600, z: +process.env.UP_Z || 3e9 }, sl = ms => new Promise(r => setTimeout(r, ms)), n0 = n => n.toLocaleString('ko-KR'), nf = s => String(s).normalize('NFC'), key = s => nf(s).toLowerCase(), size = l => l.reduce((a, f) => a + f.z, 0), gb = b => b >= 1e9 ? (b / 1e9).toFixed(2) + 'GB' : (b / 1e6).toFixed(1) + 'MB', sum = l => `${n0(l.length)}개 ${gb(size(l))}`;
+const say = (...a) => { const s = a.join(' '); console.log(s); try { fs.appendFileSync(LOG, new Date().toLocaleString('ko-KR') + '  ' + s + '\n'); } catch { } }, at = f => [NAME, ...nf(f.r).split(/[\\/]/)];
+
+/* PC에 있어야 할 것(files)과 MYBOX에 있는 것(all)을 견준다. mine: 이번에 올려도 되는 것의 PC 자리 */
+function lack(files, all, mine) {
+  const have = new Map(all.map(x => [key(x.p.join('/')), x.z])), todo = [], clash = [], other = []; let ok = 0;
+  for (const f of files) { const z = have.get(key(at(f).join('/'))); if (z === f.z) ok++; else if (z !== undefined) clash.push({ ...f, box: z }); else (mine.has(key(f.p)) ? todo : other).push(f); } return { todo, clash, other, ok };
+}
+/* MYBOX에 있는 가장 깊은 폴더를 찾아, 폴더가 있으면 그 안에 파일로, 없으면 없는 폴더째로 묶는다 */
+function group(todo, dirs) {
+  const G = new Map(), D2 = new Set([...dirs].map(key)); for (const f of [...todo].sort((a, b) => a.r < b.r ? -1 : 1)) {
+    const d = at(f); let i = d.length - 1; while (i > 0 && !D2.has(key(d.slice(0, i).join('/')))) i--; if (!i) throw new Error(`MYBOX에 「${NAME}」 폴더가 없음`);
+    const dir = i === d.length - 1 ? null : d[i], k = d.slice(0, i).join('/') + '|' + (dir || ''), l = G.get(k) || [{ at: d.slice(0, i), dir, files: [] }]; let b = l[l.length - 1];
+    if (b.files.length && (b.files.length >= LIM.n || size(b.files) + f.z > LIM.z)) { if (dir) continue; l.push(b = { at: b.at, dir, files: [] }); }      // 새 폴더의 넘치는 몫은 다음에 읽을 때 「있는 폴더」로 다시 묶인다
+    b.files.push(f); G.set(k, l);
+  } return [...G.values()].flat();
+}
+const kidsOf = all => { const K = new Map(), put = d => { for (let i = 1; i < d.length; i++) { const k = d.slice(0, i).join('/'); if (!K.has(k)) K.set(k, new Set()); K.get(k).add(d[i]); } }; for (const x of all) put(x.p); for (const d of all.dirs || []) put(d.split('/')); K.put = put; return K; };
+/* 올릴 폴더로 간다. 보이는 이름이 모두 그 폴더에 있어야 할 것일 때만 맞다고 본다 */
+const goTo = (b, K) => async p => {
+  for (let k = 1; ; k++) {
+    if (!await F.into(p, b.at)) throw new Error('폴더에 들어가지 못함: ' + b.at.join('/')); const s = K.get(b.at.join('/')) || new Set(); let odd = '줄이 안 보임';
+    for (let i = 0; i < 12; i++) { const r = (await F.look(p)).map(x => nf(x.n)), x = r.find(n => !s.has(n)); if (r.length && x === undefined) return; if (r.length) odd = x; await sl(500); } if (k === 3) throw new Error(`들어간 폴더가 맞는지 확인하지 못함: ${b.at.join('/')} (${odd})`);
+  }
+};
+async function put(p, b, K) {
+  let dir = null; fs.rmSync(STAGE, { recursive: true, force: true });      // 올리기자리에는 이 프로그램이 만든 이음(하드 링크)만 있다. 지워도 원본은 그대로다
+  if (b.dir) { dir = path.join(STAGE, b.dir); for (const f of b.files) { const q = path.join(STAGE, ...at(f).slice(b.at.length)); fs.mkdirSync(path.dirname(q), { recursive: true }); fs.linkSync(f.p, q); } }
+  if (/개 ?완료/.test(await L.layer(p))) { await U.press(p, U.byText, '창 닫기', 1, /^창 닫기$/).catch(() => { }); await sl(1000); if (/개 ?완료/.test(await L.layer(p))) await L.again(p); }
+  await U.up(p, dir, { files: b.dir ? null : b.files.map(f => f.p), go: goTo(b, K), say: () => { }, drop: false }); const bad = await L.wait(p, b.files.length); for (const f of b.files) K.put(at(f)); return bad;
+}
+/* 첫 묶음이 정말 그 폴더에 들어갔는지 화면에서 본다 */
+async function seen(p, b) {
+  const want = b.dir ? [b.dir] : b.files.map(f => at(f).pop()); let miss = want; for (let k = 0; k < 4 && miss.length; k++) { if (k) await sl(+process.env.UP_AGAIN || 8000); if (!await F.into(p, b.at)) continue; const r = new Set(); for (let page = 1; ; page++) { const l = await F.look(p); l.forEach(x => r.add(nf(x.n))); if (l.length < F.PAGE || !await F.next(p, page)) break; } miss = want.filter(n => !r.has(n)); } return miss;
+}
+const read = () => JSON.parse(fs.readFileSync(LIST, 'utf8')), mine = () => new Set([...read().up.map(u => key(u.p)), ...fs.readdirSync(REC).filter(n => /^더하기기록_.*\.json$/.test(nf(n))).flatMap(n => JSON.parse(fs.readFileSync(path.join(REC, n), 'utf8')).add.map(a => key(path.join(TO, ...a.r.split('/')))))]);
+const tell = r => { say(`PC에서 고른 것 가운데 MYBOX에 이미 있는 것 ${n0(r.ok)}개, 올릴 것 ${sum(r.todo)}`); if (r.clash.length) say(`  같은 자리에 크기가 다른 것이 있어 올리지 않는 것 ${sum(r.clash)}: ${r.clash.slice(0, 5).map(f => f.r).join(', ')}`); if (r.other.length) say(`  이번에 올릴 것이 아니지만 MYBOX에 없는 것 ${sum(r.other)}: ${r.other.slice(0, 5).map(f => f.r).join(', ')}`); };
+
+async function main() {
+  const files = L.choose().go, M = mine(); if (has('--plan')) {
+    const all = JSON.parse(fs.readFileSync(path.join(D, 'MYBOX남은목록.json'), 'utf8')), r = lack(files, all, M), B = group(r.todo, new Set(all.flatMap(x => x.p.slice(0, -1).map((_, i) => x.p.slice(0, i + 1).join('/'))))); tell(r); say(`묶음 ${B.length}개`); for (const b of B) say(`  ${b.at.join('/')}${b.dir ? ' 에 새 폴더 ' + b.dir : ''}: ${sum(b.files)}`); return;
+  }
+  say('시작'); if (!await U.login(10)) return say('로그인을 기다리다 멈췄어요. 로그인한 뒤 다시 열면 돼요.'); say('로그인 확인'); await sl(3000); const p = await W.open(), res = { 시작: new Date().toISOString() }, keep = () => fs.writeFileSync(OUT, JSON.stringify(res, null, 1));
+  try {
+    if (!await show(p)) say('화면이 가려져 있어 느릴 수 있어요.'); let last = Infinity, idle = 0, first = true, total = 0, r;
+    for (let pass = 1; ; pass++) {
+      say(pass === 1 ? 'MYBOX에 지금 있는 것을 읽어요(몇 분 걸려요).' : '올린 뒤 MYBOX를 다시 읽어 견줘요.'); const all = await E.tree(p), K = kidsOf(all); r = lack(files, all, M); tell(r); if (pass === 1) { res.처음 = { 올릴것: r.todo.length, 크기: size(r.todo) }; total = r.todo.length; } res.남은것 = r.todo.length; res.크기다름 = r.clash.map(f => f.r); res.그밖에없는것 = r.other.map(f => f.r); keep();
+      if (!r.todo.length) break; if (r.todo.length >= last && !idle) { for (const f of r.todo.slice(0, 20)) say('  안 올라가는 것: ' + f.r); say('다시 올려도 늘지 않아 멈췄어요. 클로드에게 알려 주세요.'); break; } last = r.todo.length;
+      const m = /([\d.,]+) ?([MGT])B? ?\/ ?([\d.,]+) ?([MGT])B?/.exec(await E.bar(p)), g = (v, u) => +v.replace(/,/g, '') * 2 ** ({ M: 20, G: 30, T: 40 })[u]; if (m) { const free = g(m[3], m[4]) - g(m[1], m[2]); say(`MYBOX 남은 자리 ${gb(free)}, 올릴 것 ${gb(size(r.todo))}`); if (free < size(r.todo)) { say('자리가 모자라 올리지 않았어요.'); break; } }
+      const B = group(r.todo, all.dirs), few = B.filter(b => !b.dir).sort((a, b) => K.get(a.at.join('/')).size - K.get(b.at.join('/')).size)[0]; if (first && few) B.unshift(...B.splice(B.indexOf(few), 1)); let n = 0, broke = false;
+      for (const [i, b] of B.entries()) {
+        const t = Date.now(); say(`[${i + 1}/${B.length}] ${b.at.slice(1).join('/')}${b.dir ? ' 에 새 폴더 ' + b.dir : ''}: ${sum(b.files)}`);
+        try { const bad = await put(p, b, K); if (bad) say('    올리다 실패한 것이 있어요: ' + bad); idle = 0; } catch (e) { if (!e.idle || ++idle > 3) throw e; say(`    올리기가 시작되지 않았어요(${e.message}). 화면을 새로 열고, 무엇이 올라갔는지 다시 읽은 뒤 이어서 해요.`); await L.again(p); broke = true; break; }
+        n += b.files.length; say(`    끝, ${Math.round((Date.now() - t) / 1000)}초, 모두 ${n0(n)} / ${n0(r.todo.length)}개`); res.이번에올린것 = n; keep();
+        if (first) { const miss = await seen(p, b); if (miss.length) throw new Error(`첫 묶음을 그 폴더에서 확인하지 못함(${miss.length}개): ${miss.slice(0, 3).join(', ')}`); say('    첫 묶음이 그 폴더에 있는 것을 확인했어요. 이어서 올려요.'); first = false; }
+      } if (!broke) idle = 0;
+    }
+    fs.rmSync(STAGE, { recursive: true, force: true }); const J = read(), old = new Set(J.up.map(u => key(u.p))), miss = new Set([...r.todo, ...r.clash, ...r.other].map(f => key(f.p))), neu = files.filter(f => !old.has(key(f.p)) && M.has(key(f.p)) && !miss.has(key(f.p))); if (neu.length) { J.up.push(...neu.map(f => ({ r: f.r, p: f.p, z: f.z }))); fs.writeFileSync(LIST, JSON.stringify(J)); }
+    const q = cp.spawnSync(process.env.PYTHON || 'python', ['-I', '-X', 'utf8', path.join(__dirname, 'compare.py'), H], { encoding: 'utf8', maxBuffer: 1 << 26 }); res.대조 = (q.stdout || '') + (q.status ? '\n오류 ' + (q.stderr || '').slice(-600) : ''); say('\n' + res.대조); res.용량 = await E.bar(p); res.끝 = new Date().toISOString(); keep(); await U.home(p).catch(() => { });
+    say(r.todo.length ? `아직 못 올린 것 ${sum(r.todo)}. 다시 열면 이어서 해요.` : `모두 올렸고 이름과 크기가 맞아요(처음에 없던 ${n0(total)}개). 클로드에게 「끝났어」라고 해 주세요.`);
+  } finally { p.close(); }
+}
+if (require.main === module) main().then(() => process.exit(0), e => { say('멈췄어요: ' + (e && e.message || e)); process.exit(1); });
+module.exports = { lack, group, kidsOf };

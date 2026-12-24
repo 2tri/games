@@ -37,10 +37,10 @@ async function tree(p) {
     const find = o => { if (Array.isArray(o)) return o.length && o[0] && typeof o[0] === 'object' && 'resourceKey' in o[0] ? o : null; if (o && typeof o === 'object') for (const v of Object.values(o)) { const r = find(v); if (r) return r; } return null; }, x = new URL(u), out = [], row = +x.searchParams.get('pagingRow') || 200; if (key) x.searchParams.set('resourceKey', key);
     for (let s = from; s < 60000; s += row) { x.searchParams.set('startNum', s); let r; for (let k = 0; k < 3; k++) { r = await fetch(x, { method: 'GET', credentials: 'include', redirect: 'error', headers: { Accept: 'application/json' } }); if (r.ok) break; await new Promise(q => setTimeout(q, 5000 * (k + 1))); } if (!r.ok) return { why: '답 ' + r.status }; const l = find(await r.json()) || []; out.push(...l.map(o => ({ p: o.resourcePath, z: +o.resourceSize || 0, k: o.resourceKey, dir: /folder|collection/i.test(String(o.resourceType)) }))); if (l.length < row) break; await new Promise(q => setTimeout(q, 250)); } return { out };
   }, base, key, from);
-  const all = [], todo = [{ key: '', at: '/' }], seen = new Set(); let t = Date.now(), n = 0;
+  const all = [], todo = [{ key: '', at: '/' }], seen = new Set(); all.dirs = new Set(); let t = Date.now(), n = 0;
   while (todo.length) {
     const d = todo.shift(), r = await read(d.key, 0); if (!r.out) throw new Error(`목록을 읽지 못함 ${d.at}: ${r.why}`); n++;
-    for (const x of r.out) { const q = nf(x.p || ''); if (!q.startsWith(d.at)) throw new Error(`엉뚱한 폴더의 목록이 옴: ${d.at} → ${q.slice(0, 60)}`); if (seen.has(x.k)) continue; seen.add(x.k); if (x.dir) todo.push({ key: x.k, at: q.replace(/\/?$/, '/') }); else all.push({ p: q.split('/').filter(Boolean), z: x.z }); }
+    for (const x of r.out) { const q = nf(x.p || ''); if (!q.startsWith(d.at)) throw new Error(`엉뚱한 폴더의 목록이 옴: ${d.at} → ${q.slice(0, 60)}`); if (seen.has(x.k)) continue; seen.add(x.k); if (x.dir) { todo.push({ key: x.k, at: q.replace(/\/?$/, '/') }); all.dirs.add(q.split('/').filter(Boolean).join('/')); } else all.push({ p: q.split('/').filter(Boolean), z: x.z }); }
     if (Date.now() - t > 2e4) { t = Date.now(); say(`  MYBOX 읽는 중: 폴더 ${n}곳, 파일 ${all.length.toLocaleString()}개`); } await sl(120);
   }
   fs.writeFileSync(path.join(D, 'MYBOX남은목록.json'), JSON.stringify(all)); say(`MYBOX에 있는 파일 ${all.length.toLocaleString()}개 ${g2(all.reduce((a, x) => a + x.z, 0))}, 폴더 ${n}곳`); return all;
@@ -78,3 +78,4 @@ async function main() {
   } finally { p.close(); }
 }
 if (require.main === module) main().then(() => process.exit(0), e => { say('멈췄어요: ' + (e && e.message || e)); process.exit(1); });
+module.exports = { tree, quota, reload, bar, bin };
