@@ -24,9 +24,13 @@ function group(todo, dirs) {
     b.files.push(f); G.set(k, l);
   } return [...G.values()].flat();
 }
-const kidsOf = all => { const K = new Map(), put = d => { for (let i = 1; i < d.length; i++) { const k = d.slice(0, i).join('/'); if (!K.has(k)) K.set(k, new Set()); K.get(k).add(d[i]); } }; for (const x of all) put(x.p); for (const d of all.dirs || []) put(d.split('/')); K.put = put; return K; };
-/* 올릴 폴더로 간다. 보이는 이름이 모두 그 폴더에 있어야 할 것일 때만 맞다고 본다 */
+const kidsOf = all => { const K = new Map(), put = d => { for (let i = 1; i < d.length; i++) { const k = d.slice(0, i).join('/'); if (!K.has(k)) K.set(k, new Set()); K.get(k).add(d[i]); } }; for (const x of all) put(x.p); for (const d of all.dirs || []) put(d.split('/')); K.put = put; K.keys = all.keys || new Map(); return K; };
+/* 올릴 폴더로 간다. 보이는 이름이 모두 그 폴더에 있어야 할 것일 때만 맞다고 본다. 비어 있는 폴더면, 화면이 마지막으로 부른 목록이 그 폴더의 것인지 본다 */
+const lastList = p => p.run(() => performance.getEntriesByType('resource').map(e => new URL(e.name)).filter(u => u.hostname === 'api.mybox.naver.com' && u.pathname === '/service/v2/file/list').map(u => u.searchParams.get('resourceKey')).pop() || '');
 const goTo = (b, K) => async p => {
+  const name = b.at.join('/'); if (!K.has(name)) {
+    for (let k = 1; ; k++) { await p.run(() => { performance.setResourceTimingBufferSize(5000); performance.clearResourceTimings(); }); if (!await F.into(p, b.at)) throw new Error('폴더에 들어가지 못함: ' + name); await sl(1500); const l = await lastList(p), n = (await F.look(p)).length; if (!n && l && l === K.keys.get(name)) return; if (k === 3) throw new Error(`비어 있는 폴더에 들어간 것을 확인하지 못함: ${name} (줄 ${n}, 목록 ${l ? '다름' : '안 보임'})`); }
+  }
   for (let k = 1; ; k++) {
     if (!await F.into(p, b.at)) throw new Error('폴더에 들어가지 못함: ' + b.at.join('/')); const s = K.get(b.at.join('/')) || new Set(); let odd = '줄이 안 보임';
     for (let i = 0; i < 12; i++) { const r = (await F.look(p)).map(x => nf(x.n)), x = r.find(n => !s.has(n)); if (r.length && x === undefined) return; if (r.length) odd = x; await sl(500); } if (k === 3) throw new Error(`들어간 폴더가 맞는지 확인하지 못함: ${b.at.join('/')} (${odd})`);
@@ -56,7 +60,7 @@ async function main() {
       say(pass === 1 ? 'MYBOX에 지금 있는 것을 읽어요(몇 분 걸려요).' : '올린 뒤 MYBOX를 다시 읽어 견줘요.'); const all = await E.tree(p), K = kidsOf(all); r = lack(files, all, M); tell(r); if (pass === 1) { res.처음 = { 올릴것: r.todo.length, 크기: size(r.todo) }; total = r.todo.length; } res.남은것 = r.todo.length; res.크기다름 = r.clash.map(f => f.r); res.그밖에없는것 = r.other.map(f => f.r); keep();
       if (!r.todo.length) break; if (r.todo.length >= last && !idle) { for (const f of r.todo.slice(0, 20)) say('  안 올라가는 것: ' + f.r); say('다시 올려도 늘지 않아 멈췄어요. 클로드에게 알려 주세요.'); break; } last = r.todo.length;
       const m = /([\d.,]+) ?([MGT])B? ?\/ ?([\d.,]+) ?([MGT])B?/.exec(await E.bar(p)), g = (v, u) => +v.replace(/,/g, '') * 2 ** ({ M: 20, G: 30, T: 40 })[u]; if (m) { const free = g(m[3], m[4]) - g(m[1], m[2]); say(`MYBOX 남은 자리 ${gb(free)}, 올릴 것 ${gb(size(r.todo))}`); if (free < size(r.todo)) { say('자리가 모자라 올리지 않았어요.'); break; } }
-      const B = group(r.todo, all.dirs), few = B.filter(b => !b.dir).sort((a, b) => K.get(a.at.join('/')).size - K.get(b.at.join('/')).size)[0]; if (first && few) B.unshift(...B.splice(B.indexOf(few), 1)); let n = 0, broke = false;
+      const full = b => K.has(b.at.join('/')), G = group(r.todo, all.dirs), B = [...G.filter(full), ...G.filter(b => !full(b))], few = B.filter(b => !b.dir && full(b)).sort((a, b) => K.get(a.at.join('/')).size - K.get(b.at.join('/')).size)[0]; if (first && few) B.unshift(...B.splice(B.indexOf(few), 1)); let n = 0, broke = false;
       for (const [i, b] of B.entries()) {
         const t = Date.now(); say(`[${i + 1}/${B.length}] ${b.at.slice(1).join('/')}${b.dir ? ' 에 새 폴더 ' + b.dir : ''}: ${sum(b.files)}`);
         try { const bad = await put(p, b, K); if (bad) say('    올리다 실패한 것이 있어요: ' + bad); idle = 0; } catch (e) { if (!e.idle || ++idle > 3) throw e; say(`    올리기가 시작되지 않았어요(${e.message}). 화면을 새로 열고, 무엇이 올라갔는지 다시 읽은 뒤 이어서 해요.`); await L.again(p); broke = true; break; }
