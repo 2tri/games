@@ -1,6 +1,6 @@
 """나중에 받은 사진(더하기계획.json의 새것과 더 좋은 것)을 살펴보고 고르기. 사진은 읽기만 한다. 지우거나 옮기지 않는다
 python -I newpick.py 모음판 <사진정리 폴더> <일할 폴더> [초] [첫 번호]     번호 붙인 모음판(PDF)과 후보.csv를 만든다. 정리된 사진과 그림이 거의 같은 것도 찾는다(닮은것.csv). 시간이 다 되면 멈추고, 다시 돌리면 이어서 한다
-python -I newpick.py 화면 <사진정리 폴더> <일할 폴더>           분류.csv(번호, 종류, 판정)를 읽어 「새사진고르기.html」을 만든다"""
+python -I newpick.py 화면 <사진정리 폴더> <일할 폴더> [「나머지」 칸의 안내글]           분류.csv(번호, 종류, 판정)를 읽어 「새사진고르기.html」을 만든다"""
 import csv, glob, importlib.util, json, sys, time
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
@@ -78,7 +78,7 @@ def look(root, out, sec=420, first=1):
 
 
 
-def pick(root, out):
+def pick(root, out, note='달별로 모았습니다. 안 보셔도 됩니다. 그대로 두면 모두 남습니다.'):
     """분류.csv: 번호, 종류, 판정(지움 / 볼것 / 있음 / 다름). 있음은 정리된 사진과 같은 그림이라 넣지 않는 것, 다름은 닮아 보이지만 다른 사진"""
     rec = root / '기록'; th = rec / '비슷한사진' / '축소판'; P, S = J.mod('pick'), J.mod('similar'); C = {int(r['번호']): r for r in J.table(out / '후보.csv')}; plan = {u['files'][0]['p']: u for u in json.loads((rec / '더하기계획.json').read_text(encoding='utf-8'))}; like = {int(r['번호']): r for r in J.table(out / '닮은것.csv')}; mark, bad = {}, []
     for r in J.table(out / '분류.csv'):
@@ -98,7 +98,7 @@ def pick(root, out):
     G = S.group(L) if L else []; near = []
     for _, v in G: b = max(v, key=lambda y: (y['w'] * y['h'], y['z'])); near.append(dict(t=f"{S.datetime.fromtimestamp(v[0]['when']):%Y-%m-%d %H:%M} · {len(v)}장" if v[0]['when'] else f'날짜 모름 · {len(v)}장', i=[dict(y['x'], b=y is b) for y in v]))
     for i, x, u in left: tab['나머지'][u['when'][:7] or '날짜 모름'].append(x)
-    many = lambda d: [dict(t=f'{k} · {len(v)}장', i=v) for k, v in d.items()]; T = [dict(t='지울 후보', n='회사 설비 사진과 지난 캡처로 보여 미리 골라 두었습니다. 남길 것만 눌러서 「지움」을 풀어 주세요.', all=1, g=many(tab['지울 후보'])), dict(t='비슷한 사진', n='이어서 찍은 비슷한 사진입니다. 처음에는 아무것도 고르지 않았습니다. 그대로 두면 모두 남습니다.', pair=1, g=near), dict(t='보고 정할 것', n='중요할 수 있어 고르지 않은 것입니다. 필요 없으면 눌러 주세요.', all=1, g=many(tab['보고 정할 것'])), dict(t='나머지', n='달별로 모았습니다. 안 보셔도 됩니다. 그대로 두면 모두 남습니다.', all=1, g=many(dict(sorted(tab['나머지'].items()))))]
+    many = lambda d: [dict(t=f'{k} · {len(v)}장', i=v) for k, v in d.items()]; T = [dict(t='지울 후보', n='회사 설비 사진과 지난 캡처로 보여 미리 골라 두었습니다. 남길 것만 눌러서 「지움」을 풀어 주세요.', all=1, g=many(tab['지울 후보'])), dict(t='비슷한 사진', n='이어서 찍은 비슷한 사진입니다. 처음에는 아무것도 고르지 않았습니다. 그대로 두면 모두 남습니다.', pair=1, g=near), dict(t='보고 정할 것', n='중요할 수 있어 고르지 않은 것입니다. 필요 없으면 눌러 주세요.', all=1, g=many(tab['보고 정할 것'])), dict(t='나머지', n=note, all=1, g=many(dict(sorted(tab['나머지'].items()))))]
     T = [t for t in T if t['g']]; data = json.dumps(T, ensure_ascii=False).replace('</', '<\\/'); h = P.PAGE
     for a, b in (("KEY='지울것고르기2'", f"KEY='새사진_{J.hashlib.sha1(data.encode()).hexdigest()[:8]}'"), ('<title>지울 것 고르기</title>', '<title>새 사진 고르기</title>'), ('<h1>지울 것 고르기</h1>', '<h1>새 사진 고르기</h1>')): assert h.count(a) == 1, a; h = h.replace(a, b)
     f = rec / '새사진고르기.html'; f.write_text(h.replace('__DATA__', data), encoding='utf-8'); (rec / '더하기가르기.json').write_text(json.dumps({'skip': skip, 'swap': swap}, ensure_ascii=False), encoding='utf-8')
@@ -109,4 +109,4 @@ def pick(root, out):
 if __name__ == '__main__':
     sys.stdout.reconfigure(encoding='utf-8'); a = sys.argv[1:]
     if a[0] == '모음판': look(Path(a[1]), Path(a[2]), *map(float, a[3:5]))
-    else: pick(Path(a[1]), Path(a[2]))
+    else: pick(Path(a[1]), Path(a[2]), *a[3:4])

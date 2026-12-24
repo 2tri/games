@@ -1,11 +1,12 @@
 /* 나중에 받은 사진(아이클라우드_원본)을 이미 정리한 「사진정리」에 더하기. 지우는 기능은 없다
    node add.js --plan [--home 폴더]    무엇이 새것인지 가려 「기록\더하기계획.json」과 표를 만든다(아무것도 옮기지 않는다)
    node add.js --go [--picked] [--dry] 그 계획대로 새것만 제자리로 옮긴다(이동기록을 남긴다. 되돌리기로 되돌릴 수 있다). 고르기 화면에서 고른 것과 이미 있는 것(더하기가르기.json)은 넣지 않는다
+                                       --src 폴더  다른 받은 폴더(집 폴더 안의 이름, 예: 아이폰사진_원본)
                                        --picked 고른 목록이 없으면 멈춘다  --dry 몇 장인지만 보여 준다
    가르는 차례: ① 내용이 똑같은 것이 있음 ② 지우기로 고른 것과 같음 ③ 같은 때 찍은 같은 사진(파일만 다름) ④ 새것 */
 'use strict';
 const fs = require('fs'), path = require('path'), os = require('os'), S = require('./sort.js'), C = require('./core.js');
-const has = a => process.argv.includes(a), at = process.argv.indexOf('--home'), H = at > 0 ? path.resolve(process.argv[at + 1]) : os.homedir(), SRC = path.join(H, '아이클라우드_원본'), TO = path.join(H, '사진정리'), REC = path.join(TO, S.LOG), PLAN = path.join(REC, '더하기계획.json'), DL = path.join(H, 'Downloads');
+const has = a => process.argv.includes(a), at = process.argv.indexOf('--home'), H = at > 0 ? path.resolve(process.argv[at + 1]) : os.homedir(), si = process.argv.indexOf('--src'), SRC = path.join(H, si > 0 ? process.argv[si + 1] : '아이클라우드_원본'), TO = path.join(H, '사진정리'), REC = path.join(TO, S.LOG), PLAN = path.join(REC, '더하기계획.json'), DL = path.join(H, 'Downloads');
 const n0 = n => n.toLocaleString('ko-KR'), gb = b => b >= 1e9 ? (b / 1e9).toFixed(2) + 'GB' : (b / 1e6).toFixed(1) + 'MB', files = u => [u.main, ...u.extra, ...(u.live || [])], size = l => l.reduce((a, u) => a + files(u).reduce((b, f) => b + f.size, 0), 0), day = t => t == null ? '' : C.fmtTime(t).slice(0, 10), top = f => f.folder.normalize('NFC').split('/')[0];
 const BOXY = /^[pv]\d{8}_\d{9}_[0-9a-f-]{8,}/i, px = f => (f.w || 0) * (f.h || 0), shape = f => f.w && f.h ? Math.min(f.w, f.h) / Math.max(f.w, f.h) : null, near = (a, b) => a == null || b == null || Math.abs(a - b) < 0.02, put = (m, k, v) => (m.get(k) || m.set(k, []).get(k)).push(v);
 const BIN = '지울것', EVENT = '8_여행과행사', SMALL = '7_같은사진_다른파일', tally = l => [...l.reduce((m, k) => m.set(k, (m.get(k) || 0) + 1), new Map())].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n0(n)}`).join(', ');
@@ -21,7 +22,7 @@ function guess(U, all) {
 }
 
 async function plan() {
-  const got = S.walk(SRC, path.resolve(TO)).files, base = fs.readdirSync(TO, { withFileTypes: true }).filter(e => e.isDirectory() && e.name.normalize('NFC') !== S.LOG).map(e => path.join(TO, e.name)), old = base.flatMap(d => S.walk(d, '').files), wed = old.filter(p => /^0_/.test(path.relative(TO, p))), rest = old.filter(p => !/^0_/.test(path.relative(TO, p))); console.log(`받은 것 ${n0(got.length)}개, 정리된 것 ${n0(old.length)}개를 읽는 중…`);
+  const got = si > 0 ? fs.readdirSync(SRC, { withFileTypes: true }).filter(e => e.isDirectory() && !e.name.startsWith('_')).flatMap(e => S.walk(path.join(SRC, e.name), '').files) : S.walk(SRC, path.resolve(TO)).files, base = fs.readdirSync(TO, { withFileTypes: true }).filter(e => e.isDirectory() && e.name.normalize('NFC') !== S.LOG).map(e => path.join(TO, e.name)), old = base.flatMap(d => S.walk(d, '').files), wed = old.filter(p => /^0_/.test(path.relative(TO, p))), rest = old.filter(p => !/^0_/.test(path.relative(TO, p))); console.log(`받은 것 ${n0(got.length)}개, 정리된 것 ${n0(old.length)}개를 읽는 중…`);
   const N = await S.readAll(got, SRC, '새 사진'), O = await S.readAll(rest, TO, '정리된 사진'), bySize = new Map(), list = f => f && fs.existsSync(f) ? C.rowsToFiles(C.parseCsv(C.decodeText(fs.readFileSync(f)))).files : []; for (const m of list(S.findListIn(DL, /^MYBOX목록_.*\.csv$/))) put(bySize, m.kind + m.size, m);
   const byName = new Map(list(S.findListIn(DL, /^아이폰_?사진목록_.*\.csv$/)).filter(m => m.wall != null).map(m => [m.name.toLowerCase() + '|' + m.size, m.wall])); let zt = {}; try { zt = JSON.parse(fs.readFileSync(path.join(SRC, '압축시각.json'), 'utf8')); } catch { }
   for (const f of N) { S.setDate(f, bySize, byName); const z = zt[(f.folder + '/' + f.name).normalize('NFC')]; if (z && (f.when == null || f.from === '파일 날짜')) { f.when = C.parseTime(z).wall; f.from = '압축에 적힌 때'; } else if (f.from === '파일 날짜') { f.when = null; f.from = ''; } } for (const f of O) S.setDate(f, bySize, byName);

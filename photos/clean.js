@@ -1,6 +1,6 @@
 /* MYBOX에서 지울 목록(clean.py가 만든 것)대로 휴지통으로 보내기. 휴지통은 비우지 않는다.
    node clean.js --plan          폴더마다 몇 개인지 보기만
-   node clean.js --only 시험올리기  그 폴더만       --one  한 번만 지우고 멈춘다(시험)
+   node clean.js --only 시험올리기  그 폴더만       --one  한 번만 지우고 멈춘다(시험)       --list <파일>  다른 목록으로(모양은 같음)
    지키는 것: 고른 줄의 이름이 목록과 모두 같을 때만 「삭제」를 누른다. 확인 창에 「영구」「완전」「복구」 같은 말이 있으면 누르지 않고 멈춘다.
    기록: 사진분류\MYBOX지운기록.jsonl, MYBOX지우기.log */
 'use strict';
@@ -28,7 +28,7 @@ async function drop(p, want) {
   for (let i = 0; i < 240; i++) { await sl(500); const t = i % 6 ? '' : await F.oops(p); if (t) throw new Error('지우는 중에 MYBOX가 오류를 알림: ' + t); if (!(await F.look(p)).some(r => s.has(nf(r.n)))) return; } throw new Error('2분을 기다려도 목록에서 사라지지 않음');
 }
 async function main() {
-  const only = arg('--only'), G = JSON.parse(fs.readFileSync(path.join(D, 'MYBOX지울목록.json'), 'utf8')).filter(g => !only || g.at[0] === only || (only === '(맨 위)' && !g.at.length)), gone = new Set(fs.existsSync(REC) ? fs.readFileSync(REC, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)).filter(x => x.ok).flatMap(x => x.n.map(n => [...x.at, n].join('/'))) : []);
+  const only = arg('--only'), G = JSON.parse(fs.readFileSync(arg('--list') || path.join(D, 'MYBOX지울목록.json'), 'utf8')).filter(g => !only || g.at[0] === only || (only === '(맨 위)' && !g.at.length)), gone = new Set(fs.existsSync(REC) ? fs.readFileSync(REC, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)).filter(x => x.ok).flatMap(x => x.n.map(n => [...x.at, n].join('/'))) : []);
   for (const g of G) g.left = g.files.map(f => nf(f.n)).filter(n => !gone.has([...g.at, n].join('/'))); const sum = G.reduce((a, g) => a + g.left.length, 0); say(`지울 것 ${sum}개, 폴더 ${G.filter(g => g.left.length).length}곳`); if (has('--plan')) { for (const g of G) say(`  ${g.at.join('/') || '(맨 위)'}: ${g.left.length}개`); return; }
   if (!await U.login(10)) return say('로그인을 기다리다 멈췄어요.'); const p = await W.open(); let n = 0, miss = 0, shut = 0;
   try {
