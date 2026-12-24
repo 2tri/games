@@ -16,6 +16,10 @@ class Now:
     def __init__(self, H):
         self.H, self.T = H, K.Trail(H); T = self.T; TO, D = T.TO, T.D; REC = TO / '기록'; self.box = {nfc('/'.join(x['p'])).lower(): x['z'] for x in load(D / 'MYBOX남은목록.json')}
         self.zips = {k.split('/')[-1][:-len('.livephoto.zip')]: z for k, z in self.box.items() if k.endswith('.livephoto.zip')}; self.wed = {(k.split('/')[-1], z) for k, z in self.box.items() if k.startswith('웨딩/')}
+        self.name = {(k.split('/')[-1], z) for k, z in self.box.items()}; self.alias = defaultdict(list); self.h2 = {}      # 라이브 포토는 MYBOX에서 이름이 다르다. 정리할 때 내용이 같아 합친 기록으로 짝을 찾는다
+        for t, k, m in T.log:
+            for a, b in m.items() if k == '같은 파일' else ():
+                if stem(a) in self.zips and T.sha.get(a): self.alias[low(T.go(b, t)[0])].append((stem(a), T.sha[a].lower()))
         self.kept = {}                                         # 작은 판이 지금 있는 자리 → 남긴 쪽이 지금 있는 자리
         for k, (b, t) in T.best.items():
             if b: self.kept[low(T.go(k)[0])] = T.go(b, t)[0]
@@ -45,14 +49,24 @@ class Now:
         if p not in self.h: self.h[p] = K.digest(p, 'sha1')
         return self.h[p]
 
+    def warm(self):
+        """라이브 포토 짝의 지문을 한꺼번에 읽어 둔다. 사진과 짧은 영상이 같은 묶음으로 이어지는지도 센다"""
+        l = [p for p in self.pc if low(p) in self.alias]
+        with ThreadPoolExecutor(5) as X: self.h2.update(zip(map(low, l), X.map(lambda p: K.digest(p, 'sha256'), l)))
+        G = defaultdict(list); [G[(low(p.parent), stem(p))].append((p, {s for s, h in self.alias[low(p)] if h == self.h2[low(p)]})) for p in l]; ok = odd = 0; used = Counter()
+        for v in G.values():
+            c = set.intersection(*(s for _, s in v)); n = min(c) if c else ''; tot = sum(self.pc[p] for p, _ in v); good = len(v) == 2 and n and 0.9 < self.zips[n] / tot < 1.01; ok += bool(good); odd += not good; used[n] += 1
+        return len(l), ok, odd, sum(v > 1 for k, v in used.items() if k)
+
     def state(self, p, deep=0):
         """「사진정리」 안에 있는 파일이 MYBOX에 있는지"""
         T = self.T; p = Path(p); k = low(p); t = nfc(T.part(p)); u = T.up.get(k)
-        if not p.is_file(): return NO, '파일이 없음'
+        if not p.is_file(): return NO, f'파일이 없음 {p}'
         z = p.stat().st_size
         if not z: return EMPTY, ''
         if u and self.box.get(nfc('사진정리/' + u['r'].replace('\\', '/')).lower()) == z: return SAME, ''
         if (k in T.live or u) and self.zips.get(stem(p), -1) >= z: return LIVE, ''
+        if any(self.zips[n] >= z and h == self.h2.get(k) for n, h in self.alias.get(k, [])): return LIVE, ''
         if t.startswith('0_') and (nfc(p.name).lower(), z) in self.wed: return SAME, ''
         if t == '지울것' and '똑같은파일' not in nfc(str(p)): return PICK, ''
         if t.startswith('7_') and (q := self.kept.get(k)) and deep < 4: r, w = self.state(q, deep + 1); return (BEST if r in (SAME, LIVE, BEST) else r), w
@@ -84,6 +98,7 @@ class Now:
 def main(H):
     t0 = time.time(); N = Now(H); T = N.T; out = T.TO / '기록' / time.strftime('마지막확인_%Y%m%d_%H%M%S'); out.mkdir(parents=True, exist_ok=True); O = []
     def say(*a): x = ' '.join(map(str, a)); print(x, flush=True); O.append(x)
+    n, ok, odd, dup = N.warm(); say(f'[라이브 포토] 이름이 다른 짝: 파일 {n:,}개, 사진과 짧은 영상이 MYBOX의 같은 묶음 하나로 이어지고 크기도 맞는 것 {ok:,}쌍, 아닌 것 {odd}, 묶음 하나에 둘이 이어진 것 {dup}')
     # 1. 폰
     R = []; f1 = H / 'Downloads' / '아이폰_받은파일목록_20261223.csv'; f2 = sorted((T.TO / '기록').glob('아이클라우드_받은목록_*.csv'))[-1:]; none = []
     for r in table(f1):
@@ -119,7 +134,7 @@ def main(H):
                 else: keep[(d.name, '사진이 아닌 것')].append((str(p), p.stat().st_size, ''))
     for r, _, fs in os.walk(H / 'MYBOX_원본'):
         for n in fs:
-            p = Path(r) / n; z = p.stat().st_size; k = nfc(p.relative_to(box).as_posix()).lower() if p.is_relative_to(box) else ''; b = N.box.get(k, -1); s = EMPTY if not z else SAME if b == z else NO; put('MYBOX_원본', p, z, s, '' if s != NO else 'MYBOX에 없음' if b < 0 else 'MYBOX와 크기가 다름')
+            p = Path(r) / n; z = p.stat().st_size; k = nfc(p.relative_to(box).as_posix()).lower() if p.is_relative_to(box) else ''; b = N.box.get(k, -1); b = z if b < 0 and (nfc(p.name).lower(), z) in N.name else b; s = EMPTY if not z else SAME if b == z else NO; put('MYBOX_원본', p, z, s, '' if s != NO else 'MYBOX에 없음' if b < 0 else 'MYBOX와 크기가 다름')
     I = [r for r in rows if r[0] == 'iCloud']; bad = [r for r in I if r[4] in (NO, EMPTY)]
     for p in (H / 'Downloads').glob('*.zip'):
         if re.match(r'^icloud 사진', nfc(p.name).lower()): (keep if bad or not I else go)[('다운로드', 'iCloud에서 받은 압축(이미 풀었음)')].append((str(p), p.stat().st_size, ''))
