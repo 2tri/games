@@ -255,5 +255,5 @@ async function main(argv) {
   }
   const r = run(pl, id); console.log(`${n0(r.ok)}개 파일을 옮겼어요. 되돌리려면 「되돌리기.cmd」에 「사진정리」 폴더를 끌어다 놓으세요.` + (r.bad.length ? ` 못 옮긴 것 ${r.bad.length}개:` : '')); showBad(r.bad); return r.bad.length ? 1 : 0;
 }
-module.exports = { ASIDE, LOG, hash, findListIn, ask, walk, readAll, nameDate, classify, folderOf, plan, received, report, run, undo, refuse, sums, fresh };
+module.exports = { ASIDE, LOG, setDate, hash, findListIn, ask, walk, readAll, nameDate, classify, folderOf, plan, received, report, run, undo, refuse, sums, fresh };
 if (require.main === module) main(process.argv.slice(2)).then(c => { process.exitCode = c; }, e => { console.log('멈췄어요: ' + (e && e.stack || e)); process.exitCode = 1; });
