@@ -24,7 +24,7 @@ function group(todo, dirs) {
     b.files.push(f); G.set(k, l);
   } return [...G.values()].flat();
 }
-const kidsOf = all => { const K = new Map(), put = d => { for (let i = 1; i < d.length; i++) { const k = d.slice(0, i).join('/'); if (!K.has(k)) K.set(k, new Set()); K.get(k).add(d[i]); } }; for (const x of all) put(x.p); for (const d of all.dirs || []) put(d.split('/')); K.put = put; K.keys = all.keys || new Map(); return K; };
+const kidsOf = all => { const K = new Map(), put = d => { for (let i = 1; i < d.length; i++) { const k = d.slice(0, i).join('/'); if (!K.has(k)) K.set(k, new Set()); K.get(k).add(d[i]); } }; for (const x of all) put(x.p); for (const d of all.dirs || []) put(d.split('/')); K.put = put; K.keys = all.keys instanceof Map ? all.keys : new Map(); return K; };
 /* 올릴 폴더로 간다. 보이는 이름이 모두 그 폴더에 있어야 할 것일 때만 맞다고 본다. 비어 있는 폴더면, 화면이 마지막으로 부른 목록이 그 폴더의 것인지 본다 */
 const lastList = p => p.run(() => [performance.getEntriesByType('resource').map(e => new URL(e.name)).filter(u => u.hostname === 'api.mybox.naver.com' && u.pathname === '/service/v2/file/list').map(u => u.searchParams.get('resourceKey')).pop() || '', new URL(location.href).searchParams.get('resourceKey') || '']);
 const goTo = (b, K) => async p => {
