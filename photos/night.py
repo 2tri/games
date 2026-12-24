@@ -10,6 +10,7 @@ def main(H, back, count, videos, tries=4, rest=20):
     if os.name == 'nt': ctypes.windll.kernel32.SetThreadExecutionState(0x80000001)
     with open(D / '밤새.log', 'ab', buffering=0) as log:
         for name, a in (('휴지통', ['empty.js', '--back', back, '--count', count, '--go']), ('오즈모', ['osmoup.js', '--count', videos])):
+            if name == '휴지통' and back == '-': continue      # 이미 끝난 단계는 건너뛴다
             for i in range(1, tries + 1):
                 log.write(f'== {name} {i}번째 {time.strftime("%H:%M:%S")}\n'.encode()); c = subprocess.run(['node', str(here / a[0]), *a[1:], '--home', str(H)], stdin=subprocess.DEVNULL, stdout=log, stderr=subprocess.STDOUT, creationflags=0x08000000 if os.name == 'nt' else 0).returncode
                 R[name] = {'됨': c == 0, '번째': i, '때': time.strftime('%H:%M:%S')}; keep()
