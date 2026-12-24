@@ -63,7 +63,7 @@ def sheets(root, out, days):
     print('후보', {k: f'{n}개 {sum(x[2].stat().st_size for x in L if x[0] == k) / 1e9:.2f}GB' for k, n in Counter(x[0] for x in L).items()}, f'모음판 {len(jobs)}장, 그림을 못 연 것 {sum(t is None for t in T)}개'); [print(' ', p.name) for p in sorted(out.glob('모음_*.jpg'))]
 
 
-def page(root, out):
+def page(root, out, title='회사 사진과 캡처 고르기', name='회사캡처고르기.html'):
     rec = root / '기록'; P = mod('pick'); C = {int(r['번호']): r for r in table(out / '후보.csv')}; kind, bad = {}, []
     for r in table(out / '분류.csv'):
         m = re.fullmatch(r'\s*(\d+)(?:\s*[-~]\s*(\d+))?\s*', r['번호'])
@@ -80,8 +80,8 @@ def page(root, out):
         g[tab][k].append(dict(p=str(p), f=p.name, z=int(r['크기']), u=p.resolve().as_uri(), h=f'비슷한사진/축소판/{t}' if (rec / '비슷한사진' / '축소판' / t).exists() else '', d=d))
     note = {'지울 후보': '필요 없어 보이는 것을 미리 골라 두었습니다. 남길 것만 눌러서 「지움」을 풀어 주세요.', '남길 것': '중요할 수 있어 남긴 것입니다. 지울 것이 있으면 누르세요.', '아직 안 본 것': '무엇인지 살펴보지 못한 것입니다. 미리 고르지 않았습니다.'}
     tabs = [dict(t=t, n=note[t], all=1, g=[dict(t=f'{k} · {len(v)}장', i=v) for k, v in sorted(x.items(), key=lambda a: -len(a[1]))]) for t, x in g.items() if x]; data = json.dumps(tabs, ensure_ascii=False).replace('</', '<\\/'); h = P.PAGE
-    for a, b in (("KEY='지울것고르기2'", f"KEY='회사캡처_{hashlib.sha1(data.encode()).hexdigest()[:8]}'"), ('<title>지울 것 고르기</title>', '<title>회사 사진과 캡처 고르기</title>'), ('<h1>지울 것 고르기</h1>', '<h1>회사 사진과 캡처 고르기</h1>')): assert h.count(a) == 1, a; h = h.replace(a, b)
-    f = rec / '회사캡처고르기.html'; f.write_text(h.replace('__DATA__', data), encoding='utf-8')
+    for a, b in (("KEY='지울것고르기2'", f"KEY='{name[:4]}_{hashlib.sha1(data.encode()).hexdigest()[:8]}'"), ('<title>지울 것 고르기</title>', f'<title>{title}</title>'), ('<h1>지울 것 고르기</h1>', f'<h1>{title}</h1>')): assert h.count(a) == 1, a; h = h.replace(a, b)
+    f = rec / name; f.write_text(h.replace('__DATA__', data), encoding='utf-8')
     for t in tabs: v = [x for y in t['g'] for x in y['i']]; print(f"{t['t']}: {len(v)}개 {sum(x['z'] for x in v) / 1e9:.2f}GB |", ' '.join(y['t'].replace(' · ', ' ') + ',' for y in t['g'][:12]))
     print('그사이 없어진 것', gone, '| 만듦:', f)
 
