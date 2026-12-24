@@ -21,7 +21,7 @@ async function read(p) {
     if ((by || pg) && first >= 20) for (let i = 1; i < 400; i++) {
       x.searchParams.set(by || pg, by ? +x.searchParams.get(by) + first : +x.searchParams.get(pg) + 1); const r = await p.run(`async()=>{for(let k=0;k<3;k++){const r=await fetch(${JSON.stringify(String(x))},{method:'GET',credentials:'include',redirect:'error',headers:{Accept:'application/json'}});if(r.ok)return {l:(${PICK})(await r.json())||[]};await new Promise(q=>setTimeout(q,3000))}return {why:'답을 못 받음'}}`); if (r.why) { why = r.why; break; } out.push(...r.l.map(item)); if (r.l.length < first) break; await sl(150);
     } else if (first >= 20) why = '쪽을 넘기는 값을 모름: ' + ks.join(',');
-    return { out, keys: Object.keys(c.l[0]), note, view, part: why };
+    return { out, keys: Object.keys(c.l[0]), note, view, part: why, url: c.url };
   }
   const out = []; for (let page = 1; ; page++) { const l = await p.run(() => [...document.querySelectorAll('li.row')].map(e => e.innerText.replace(/\s+/g, ' ').trim())); out.push(...l.map(t => { const m = /([\d.,]+) ?([KMGT]?)B/.exec(t); return { n: nf(t.split(/ [\d.,]+ ?[KMGT]?B/)[0]), p: '', z: m ? Math.round(+m[1].replace(/,/g, '') * 1024 ** ' KMGT'.indexOf(m[2] || ' ')) : 0, d: { 날: (/\d{4}\. ?\d+\. ?\d+/.exec(t) || [''])[0] }, t }; })); if (l.length < F.PAGE || !await F.next(p, page)) break; }
   return { out, keys: [], note, view, part: '화면의 줄로 읽음' };
@@ -50,4 +50,4 @@ async function main() {
     await U.home(p).catch(() => { });
   } finally { p.close(); }
 }
-if (require.main === module) main().then(() => process.exit(0), e => { console.log('멈췄어요: ' + (e && e.message || e)); process.exit(1); }); module.exports = { read };
+if (require.main === module) main().then(() => process.exit(0), e => { console.log('멈췄어요: ' + (e && e.message || e)); process.exit(1); }); module.exports = { read, item, PICK };
