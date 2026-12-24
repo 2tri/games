@@ -98,4 +98,4 @@ async function main() {
   } finally { p.close(); }
 }
 if (require.main === module) main().then(() => process.exit(0), e => { say('멈췄어요: ' + (e && e.message || e)); process.exit(1); });
-module.exports = { lack, group, kidsOf };
+module.exports = { lack, group, kidsOf, mkdir, put };
