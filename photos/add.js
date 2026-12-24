@@ -1,6 +1,7 @@
 /* 나중에 받은 사진(아이클라우드_원본)을 이미 정리한 「사진정리」에 더하기. 지우는 기능은 없다
    node add.js --plan [--home 폴더]    무엇이 새것인지 가려 「기록\더하기계획.json」과 표를 만든다(아무것도 옮기지 않는다)
-   node add.js --go                    그 계획대로 새것만 제자리로 옮긴다(이동기록을 남긴다. 되돌리기로 되돌릴 수 있다)
+   node add.js --go [--picked] [--dry] 그 계획대로 새것만 제자리로 옮긴다(이동기록을 남긴다. 되돌리기로 되돌릴 수 있다). 고르기 화면에서 고른 것과 이미 있는 것(더하기가르기.json)은 넣지 않는다
+                                       --picked 고른 목록이 없으면 멈춘다  --dry 몇 장인지만 보여 준다
    가르는 차례: ① 내용이 똑같은 것이 있음 ② 지우기로 고른 것과 같음 ③ 같은 때 찍은 같은 사진(파일만 다름) ④ 새것 */
 'use strict';
 const fs = require('fs'), path = require('path'), os = require('os'), S = require('./sort.js'), C = require('./core.js');
@@ -47,6 +48,11 @@ async function plan() {
   for (const u of U) { u.st ||= '새것'; u.cat = S.classify(u); const d = day(u.main.when), e = u.main.from !== '번호로 짐작' && /^[123]_/.test(u.cat) ? [...span].filter(([, [a, b]]) => d && d >= a && d <= b) : []; u.dir = e.length === 1 ? path.join(EVENT, e[0][0]) : S.folderOf(u.cat, u.main.when); }
   return { U, K, unsure, span };
 }
+/* 고르기 화면에서 저장한 목록 가운데 이번에 받은 사진이 들어 있는 가장 새것 */
+function chosen() {
+  let L = []; try { L = fs.readdirSync(DL).filter(n => /^지울것_.*\.csv$/.test(n.normalize('NFC'))).map(n => path.join(DL, n)).sort((a, b) => fs.statSync(b).mtimeMs - fs.statSync(a).mtimeMs); } catch { }
+  for (const f of L) { const l = C.parseCsv(C.decodeText(fs.readFileSync(f))).slice(1).map(r => r[0]).filter(p => p && path.resolve(p).toLowerCase().startsWith(SRC.toLowerCase() + path.sep)); if (l.length) return { f, list: l }; } return null;
+}
 function show({ U, unsure }) {
   const say = (...a) => console.log(...a); say(`\n받은 것 ${n0(U.length)}장(라이브 포토는 한 장으로 셈) ${gb(size(U))}`); const st = [...new Set(U.map(u => u.st))].sort();
   for (const s of st) { const l = U.filter(u => u.st === s); say(`  ${s}: ${n0(l.length)}장 ${gb(size(l))} (사진 ${n0(l.filter(u => u.main.kind === 'p').length)}, 비디오 ${n0(l.filter(u => u.main.kind === 'v').length)})` + (l[0].mate ? ` | 짝이 있는 곳: ${tally(l.map(u => top(u.mate) || '받은 것'))}` : '')); }
@@ -60,8 +66,13 @@ async function main() {
     fs.writeFileSync(PLAN, JSON.stringify(J)); fs.writeFileSync(path.join(REC, '더하기계획.csv'), C.toCsv([['판정', '종류', '찍은 시각', '날짜 근거', '기기', '넣을 자리', '받은 파일', '크기', '짝']].concat(J.map(u => [u.st, u.cat, u.when, u.from, u.model, u.dir, u.files[0].p, u.files[0].z, u.mate ? u.mate.p : ''])))); return console.log('표:', path.join(REC, '더하기계획.csv'));
   }
   if (has('--go')) {
-    const J = JSON.parse(fs.readFileSync(PLAN, 'utf8')).filter(u => u.st === '새것' && !u.drop), used = new Set(), moves = [], d = new Date(), p2 = n => String(n).padStart(2, '0'), id = `${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}_${p2(d.getHours())}${p2(d.getMinutes())}${p2(d.getSeconds())}`;
+    const cut = path.join(REC, '더하기가르기.json'), G = fs.existsSync(cut) ? JSON.parse(fs.readFileSync(cut, 'utf8')) : { skip: [], swap: [] }, low = p => path.resolve(p).normalize('NFC').toLowerCase(), skip = new Set(G.skip.map(low)), swap = new Map(G.swap.map(s => [low(s.new), s])), pick = chosen();
+    if (!pick && has('--picked')) throw new Error('다운로드 폴더에 새 사진에서 고른 「지울것_….csv」가 없어요. 고르기 화면에서 「목록 저장」을 눌러 주세요.'); const drop = new Set((pick ? pick.list : []).map(low)); if (pick) console.log(`고르신 목록 ${path.basename(pick.f)}: ${n0(drop.size)}개는 넣지 않아요.`);
+    const J = JSON.parse(fs.readFileSync(PLAN, 'utf8')).filter(u => { const p = low(u.files[0].p); return !drop.has(p) && !skip.has(p) && (u.st === '새것' || swap.has(p)); }), used = new Set(), moves = [], d = new Date(), p2 = n => String(n).padStart(2, '0'), id = `${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}_${p2(d.getHours())}${p2(d.getMinutes())}${p2(d.getSeconds())}`;
+    const out = []; for (const u of J) { const w = swap.get(low(u.files[0].p)); if (!w) continue; if (!fs.existsSync(w.old) || fs.statSync(w.old).size !== w.oldz) { console.log('  바꿀 옛 사진이 달라져 새 사진만 넣음:', w.old); continue; } u.dir = path.dirname(path.relative(TO, w.old)); const to = path.join(TO, SMALL, path.basename(w.old)); if (fs.existsSync(to) || used.has(to.toLowerCase())) { console.log('  옛 사진을 옮길 자리에 같은 이름이 있어 그대로 둠:', w.old); continue; } used.add(to.toLowerCase()); moves.push({ from: w.old, to, size: w.oldz, shot: '' }); out.push({ old: path.relative(TO, w.old).split(path.sep).join('/'), z: w.oldz, neu: u.files[0].p }); }
     for (const u of J) { if (u.files.some(f => !fs.existsSync(f.p) || fs.statSync(f.p).size !== f.z)) { console.log('  그사이 바뀌어 그대로 둠:', u.files[0].p); continue; } for (let n = 1; ; n++) { const to = u.files.map(f => { const e = path.extname(f.p), b = path.basename(f.p, e); return path.join(TO, u.dir, (n === 1 ? b : `${b} (${n})`) + e); }); if (to.some(t => used.has(t.toLowerCase()) || fs.existsSync(t))) continue; to.forEach((t, i) => { used.add(t.toLowerCase()); moves.push({ from: u.files[i].p, to: t, size: u.files[i].z, shot: u.from === '번호로 짐작' ? '' : u.when }); }); break; } }
+    if (has('--dry')) { const z = l => l.reduce((a, m) => a + m.size, 0), add = moves.filter(m => m.from.startsWith(SRC)); return console.log(`넣을 것 ${n0(J.length)}장(파일 ${n0(add.length)}개 ${gb(z(add))}), 더 좋은 것으로 바꿀 것 ${out.length}장. 아무것도 옮기지 않았어요.`); }
+    fs.writeFileSync(path.join(REC, `더하기기록_${id}.json`), JSON.stringify({ add: moves.filter(m => m.from.startsWith(SRC)).map(m => ({ r: path.relative(TO, m.to).split(path.sep).join('/'), z: m.size })), out }));
     const r = S.run({ src: SRC, to: TO, moves }, id); console.log(`${n0(r.ok)}개를 제자리로 옮겼어요. 못 옮긴 것 ${r.bad.length}개. 기록: ${r.log}`); r.bad.slice(0, 10).forEach(b => console.log('  ' + b)); return;
   }
   console.log('--plan 또는 --go 를 붙여 주세요.');
