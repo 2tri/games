@@ -1,5 +1,6 @@
 /* 새로 넣은 사진만 MYBOX에 더해 올리기.  「MYBOX_더올리기.cmd」를 더블클릭하면 이것이 돈다. 멈춰도 다시 열면 이어서 한다
    MYBOX 목록을 끝까지 읽어 PC의 「사진정리」와 견주고, 없는 것만 같은 자리의 폴더에 올린다(없는 폴더는 만든다). 있는 것은 건드리지 않는다
+   node addup.js --quick  MYBOX를 다시 읽지 않고 몇 개만 바로 올린다
    node addup.js --plan   전에 읽어 둔 목록으로 올릴 것만 보여 준다(아무것도 올리지 않는다)        --home <집 폴더>
    올리는 것: add.js가 넣은 것(더하기기록)과, 전에 올렸는데 MYBOX에 안 보이는 것(올린목록). 그 밖에 없는 것은 알리기만 한다
    같은 자리에 이름은 같고 크기가 다른 것이 있으면 올리지 않고 알린다. 다 올린 뒤 다시 읽어 이름과 크기를 견준다
@@ -69,6 +70,11 @@ async function main() {
   if (has('--mkdir')) {      // 전에 읽어 둔 목록으로, 없는 폴더 하나만 만들어 본다
     const all = JSON.parse(fs.readFileSync(path.join(D, 'MYBOX남은목록.json'), 'utf8')); all.dirs = new Set(all.flatMap(x => x.p.slice(0, -1).map((_, i) => x.p.slice(0, i + 1).join('/')))); const b = group(lack(files, all, M).todo, all.dirs).find(b => b.dir), K = kidsOf(all); if (!b) return say('만들 폴더가 없어요.'); if (!await U.login(1)) return say('로그인이 필요해요.'); const p = await W.open();
     try { await show(p); await L.again(p); await mkdir(p, b.at, b.dir, K); say(`폴더를 만들었어요: ${b.at.join('/')}/${b.dir}`); await U.home(p); } finally { p.close(); } return;
+  }
+  if (has('--quick')) {      // MYBOX를 다시 읽지 않고, 전에 읽어 둔 목록으로 몇 개만 올린다. 올린 폴더만 열어 이름을 확인하고 목록에 더한다
+    const J0 = path.join(D, 'MYBOX남은목록.json'), all = JSON.parse(fs.readFileSync(J0, 'utf8')); all.dirs = new Set(all.flatMap(x => x.p.slice(0, -1).map((_, i) => x.p.slice(0, i + 1).join('/')))); const r = lack(files, all, M), B = group(r.todo, all.dirs), K = kidsOf(all); say(`바로 올릴 것 ${sum(r.todo)}`); if (!r.todo.length) return say('바로 올리기 끝');
+    if (r.todo.length > 50 || B.some(b => b.dir)) return say('멈췄어요: 바로 올리기는 이미 있는 폴더에 50개까지만 해요.'); if (!await U.login(1)) return say('멈췄어요: 로그인이 필요해요.'); const p = await W.open();
+    try { await show(p); for (const b of B) { const bad = await put(p, b, K), miss = await seen(p, b); if (bad || miss.length) throw new Error(`올린 것을 확인하지 못함: ${bad} ${miss.slice(0, 3).join(', ')}`); all.push(...b.files.map(f => ({ p: at(f), z: f.z }))); fs.writeFileSync(J0, JSON.stringify([...all])); const j = read(); j.up.push(...b.files.map(f => ({ r: f.r, p: f.p, z: f.z }))); fs.writeFileSync(LIST, JSON.stringify(j)); say(`  올리고 확인함: ${b.at.join('/')} ${sum(b.files)}`); } await U.home(p).catch(() => { }); say('바로 올리기 끝'); } finally { p.close(); } return;
   }
   say('시작'); if (!await U.login(10)) return say('로그인을 기다리다 멈췄어요. 로그인한 뒤 다시 열면 돼요.'); say('로그인 확인'); await sl(3000); const p = await W.open(), res = { 시작: new Date().toISOString() }, keep = () => fs.writeFileSync(OUT, JSON.stringify(res, null, 1));
   try {
