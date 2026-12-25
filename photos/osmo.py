@@ -1,5 +1,6 @@
 """오즈모(카메라)에서 사진과 영상을 PC로 받기. 카메라에서는 읽기만 한다. 지우거나 옮기지 않는다
 python -I osmo.py <카메라 드라이브> <받을 폴더>        멈춰도 다시 돌리면 이어서 받는다
+   python -I osmo.py <카메라> <받을 폴더> 0045.MP4,0192.LRF      번호와 확장자로 고른 것만 받는다. 카드에 하나씩 있어야 받는다
 - 사진과 작은 파일(미리보기용 LRF 포함)을 먼저 받고, 영상은 PC에 자리가 넉넉할 때만 받는다(받은 뒤 15GB가 남아야 한다)
 - 받으면서 센 값(SHA-256)과 PC에 쓴 파일을 다시 읽은 값이 같아야 받은 것으로 친다. 기록: 받은기록.csv, 받기.log"""
 import csv, hashlib, os, shutil, sys, time
@@ -8,7 +9,7 @@ from pathlib import Path
 VID, KEEP = {'.mp4', '.mov'}, float(os.environ.get('OSMO_KEEP', 15e9)); gb = lambda b: f'{b / 1e9:.2f}GB'
 
 
-def main(src, dst):
+def main(src, dst, only=''):
     src, dst = Path(src) / 'DCIM', Path(dst); dst.mkdir(parents=True, exist_ok=True); lg = open(dst / '받기.log', 'a', encoding='utf-8'); rec = dst / '받은기록.csv'; t0 = time.time()
     def say(*a):
         s = time.strftime('%H:%M:%S ') + ' '.join(map(str, a)); lg.write(s + '\n'); lg.flush()
@@ -20,6 +21,10 @@ def main(src, dst):
         L = [(p, (s := p.stat()).st_size, s.st_mtime) for p in sorted(src.rglob('*')) if p.is_file()]; k = defaultdict(lambda: [0, 0])
         for p, z, _ in L: k[p.suffix.lower()][0] += 1; k[p.suffix.lower()][1] += z
         say(f'카메라에 있는 것 {len(L):,}개 {gb(sum(z for _, z, _ in L))} |', ' '.join(f'{e}:{n}개 {gb(z)}' for e, (n, z) in sorted(k.items())))
+        if only:
+            W = [x.lower() for x in only.split(',')]; got = {w: [x for x in L if x[0].name.lower().endswith('_' + w.replace('.', '_d.'))] for w in W}; odd = [f'{w}({len(g)}개)' for w, g in got.items() if len(g) != 1]
+            if odd: return say('멈춤: 카드에 하나씩 있지 않음', ' '.join(odd))
+            L = [g[0] for g in got.values()]; say(f'고른 것 {len(L)}개 {gb(sum(z for _, z, _ in L))}')
         had = {r['파일']: int(r['크기']) for r in csv.DictReader(open(rec, encoding='utf-8-sig', newline=''))} if rec.exists() else {}
         todo = [x for x in L if not (had.get(x[0].relative_to(src).as_posix()) == x[1] and (dst / x[0].relative_to(src)).is_file() and (dst / x[0].relative_to(src)).stat().st_size == x[1])]
         small, big = [x for x in todo if x[0].suffix.lower() not in VID], [x for x in todo if x[0].suffix.lower() in VID]; free = shutil.disk_usage(dst).free; need = sum(z for _, z, _ in todo); say(f'이미 받은 것 {len(L) - len(todo):,}개, 받을 것 {len(todo):,}개 {gb(need)}, PC 빈 자리 {gb(free)}')
@@ -47,4 +52,4 @@ def main(src, dst):
     except Exception as e: say('멈춤:', type(e).__name__, e)
 
 
-if __name__ == '__main__': main(*sys.argv[1:3])
+if __name__ == '__main__': main(*sys.argv[1:4])
