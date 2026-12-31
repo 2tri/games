@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>삿포로 3D 여행지도</title>
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="삿포로">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.0/dist/maplibre-gl.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jua&family=Gowun+Dodum&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="gate"><form id="gateForm" hidden><h1>삿포로 여행지도</h1><p>받은 링크를 다시 열거나 열쇠를 입력해 주세요.</p><input id="gateKey" aria-label="열쇠" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="열쇠"><button id="gateGo" class="go">열기</button><p id="gateMsg" role="alert"></p></form><p id="gateWait">일정을 여는 중입니다</p></div>
+<div id="map"></div>
+<canvas id="snow" aria-hidden="true"></canvas>
+<div id="pins"></div>
+
+<header>
+  <div class="bar"><h1>삿포로 여행지도</h1><span id="dday"></span></div>
+  <nav id="days" aria-label="날짜"></nav>
+</header>
+
+<div id="toast" role="status" hidden></div>
+<div id="aim" hidden><i></i><p>지도를 움직여 가운데에 위치를 맞추세요</p><div><button id="aimNo">취소</button><button id="aimOk" class="go">여기로 정하기</button></div></div>
+
+<section id="dock" aria-label="일정 카드">
+  <div class="live"><button id="waysBtn">교통편</button><button id="addFood">맛집·일정 추가</button><div id="gps" role="status" hidden><b id="gpsMsg"></b><small id="gpsAcc"></small><button id="gpsX" aria-label="내 위치 끄기"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <button id="me" aria-label="내 위치 따라가기" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button></div>
+  <div class="ctl">
+    <button id="prev" aria-label="이전 장소"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <button id="play" class="go"><svg viewBox="0 0 24 24"><path class="tri" d="M8 5l11 7-11 7z"/></svg><span>여행 재생</span></button>
+    <button id="next" aria-label="다음 장소"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+    <button id="speed" aria-label="재생 속도">1배</button>
+    <button id="open">전체 일정</button>
+  </div>
+  <div id="cards"></div>
+  <p class="credit">© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> · OpenMapTiles · <a href="https://registry.opendata.aws/terrain-tiles/">Terrain Tiles</a></p>
+</section>
+
+<dialog id="sheet"><div class="head"><h2>전체 일정</h2><button id="add">일정 추가</button><button class="x" data-close aria-label="닫기">닫기</button></div><div id="list"></div></dialog>
+<dialog id="ways"><div class="head"><h2 id="waysTitle">교통편</h2><button class="x" data-close>닫기</button></div><div id="waysBody"></div></dialog>
+<dialog id="food"><div class="head"><h2>유명 맛집</h2><button id="foodOwn">직접 추가</button><button class="x" data-close>닫기</button></div><div id="foodKinds" role="group" aria-label="종류"></div><div id="foodList"></div></dialog>
+<dialog id="edit"><form id="form" novalidate>
+  <div class="head"><h2 id="editTitle">일정 수정</h2><button type="button" class="x" data-close>닫기</button></div>
+  <div id="fMine"><div id="fKind" role="group" aria-label="종류"></div>
+    <div id="fSearch"><label for="fFind">가게 찾기</label><input id="fFind" type="search" placeholder="메뉴나 가게 이름 (라멘, GARAKU)" autocomplete="off" enterkeyhint="search">
+    <div id="fQuick"></div><div id="fRes" aria-live="polite"></div></div></div>
+  <label for="fName">이름</label><input id="fName" maxlength="60" autocomplete="off">
+  <p id="fInfo" hidden></p>
+  <div class="two"><div><label for="fDay">날짜</label><select id="fDay"></select></div><div><label for="fTime">시간</label><input id="fTime" type="time"></div></div>
+  <label for="fMemo">메모</label><textarea id="fMemo" rows="3" maxlength="600"></textarea>
+  <div id="fSpot"><label for="fPaste">위치</label><input id="fPaste" placeholder="구글맵 좌표 붙여넣기 (43.05, 141.35)" autocomplete="off">
+  <button type="button" id="fPos">지도에서 위치 정하기</button></div>
+  <p id="fMsg"></p>
+  <div class="two"><button type="button" id="fDel">삭제</button><button type="submit" class="go">저장</button></div>
+</form></dialog>
+
+<div id="load"><div class="ball"><i></i><i></i></div><p>눈 내리는 삿포로를 만드는 중</p><div class="prog"><b></b></div><small id="loadMsg">지도를 불러옵니다</small></div>
+
+<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@5.6.0/dist/maplibre-gl.js"></script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js"}}</script>
+<script type="module" src="gate.js"></script>
+</body>
+</html>
