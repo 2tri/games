@@ -30,7 +30,7 @@
 <div id="aim" hidden><i></i><p>지도를 움직여 가운데에 위치를 맞추세요</p><div><button id="aimNo">취소</button><button id="aimOk" class="go">여기로 정하기</button></div></div>
 
 <section id="dock" aria-label="일정 카드">
-  <div class="live"><button id="waysBtn">교통편</button><button id="addFood">맛집·일정 추가</button><div id="gps" role="status" hidden><b id="gpsMsg"></b><small id="gpsAcc"></small><button id="gpsX" aria-label="내 위치 끄기"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="live"><button id="waysBtn">교통편</button><button id="addFood">맛집·일정 추가</button><button id="infoBtn">여행 정보</button><div id="gps" role="status" hidden><b id="gpsMsg"></b><small id="gpsAcc"></small><button id="gpsX" aria-label="내 위치 끄기"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
     <button id="me" aria-label="내 위치 따라가기" aria-pressed="false"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button></div>
   <div class="ctl">
     <button id="prev" aria-label="이전 장소"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
@@ -45,6 +45,7 @@
 
 <dialog id="sheet"><div class="head"><h2>전체 일정</h2><button id="add">일정 추가</button><button class="x" data-close aria-label="닫기">닫기</button></div><div id="list"></div></dialog>
 <dialog id="ways"><div class="head"><h2 id="waysTitle">교통편</h2><button class="x" data-close>닫기</button></div><div id="waysBody"></div></dialog>
+<dialog id="info"><div class="head"><h2>여행 정보</h2><button class="x" data-close>닫기</button><nav id="infoNav" aria-label="바로 가기"></nav></div><div id="infoBody"></div></dialog>
 <dialog id="food"><div class="head"><h2>유명 맛집</h2><button id="foodOwn">직접 추가</button><button class="x" data-close>닫기</button></div><div id="foodKinds" role="group" aria-label="종류"></div><div id="foodList"></div></dialog>
 <dialog id="edit"><form id="form" novalidate>
   <div class="head"><h2 id="editTitle">일정 수정</h2><button type="button" class="x" data-close>닫기</button></div>

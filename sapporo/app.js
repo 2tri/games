@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { VEHICLES, landmark, couple, shadow } from './models.js';
 // 웹앱에서는 gate.js가 암호를 풀어 넘겨준 일정을, 그 밖에는 파일을 그대로 쓴다
 const box = window.__box;
-const { DAYS, MODES, WAYS, FARE_NOTE, roughWays, extraRoutes } = await (box?.trip || import('./trip.js'));
+const { DAYS, MODES, WAYS, FARE_NOTE, INFO, roughWays, extraRoutes } = await (box?.trip || import('./trip.js'));
 const { FOODS, FOOD_BY, FOOD_KINDS, RSV } = await (box?.food || import('./food.js'));
 
 const $ = id => document.getElementById(id);
@@ -327,8 +327,26 @@ async function pickWay(i, k) {
 function drawDays() {
   $('days').innerHTML = DAYS.map((d, i) => `<button data-day="${i}" aria-pressed="${i === S.day}" style="--c:${d.color}">${d.label}<small>${d.dow}요일</small></button>`).join('');
 }
+// 여행 정보: 항공편, 숙소, 투어, 예약 식당, 날짜별 교통편, 입국 준비, 연락처
+function drawInfo() {
+  const dl = rows => `<dl>${rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl>`, note = t => t ? `<p class="deal">${t}</p>` : '';
+  const call = t => 'tel:' + t.replace(/[^+\d]/g, '').replace(/^0/, '+81'); // 한국에서 미리 걸어도 되는 번호
+  const tel = t => `<a href="${call(t)}">전화 걸기</a>`, map = q => `<a class="go" target="_blank" rel="noopener" href="${gmap.place({ q })}">구글맵</a>`;
+  const show = (x, more = '') => `<p class="jp" lang="ja">${x.ja}<br>${x.addr}</p>${more}<div class="fa">${map(x.q)}${tel(x.tel)}<button data-copy="${esc(x.ja + ' ' + x.addr)}">주소 복사</button></div>`;
+  const tour = DAYS.find(d => d.id === INFO.tour.day), part = (id, h, body) => `<section id="in-${id}"><h3>${h}</h3>${body}</section>`;
+  $('infoNav').innerHTML = [['air', '항공편'], ['stay', '숙소'], ['tour', '투어'], ['table', '식당 예약'], ['move', '교통편'], ['entry', '입국'], ['call', '연락처']].map(([id, n]) => `<button data-jump="in-${id}">${n}</button>`).join('');
+  $('infoBody').innerHTML = part('air', '항공편', INFO.air.map(f => `<article class="fly" style="--c:${f.c}"><div class="ft"><b>${f.t} ${f.d}</b><span>${f.no}</span></div><div class="fr"><div><strong>${f.a[1]}</strong>${f.a[0]}</div><i>${mins(f.min)}</i><div><strong>${f.b[1]}</strong>${f.b[0]}</div></div>${dl([['항공사', f.line], ...f.rows])}${note(f.check)}</article>`).join(''))
+    + part('stay', '숙소', `<article><h4>${INFO.stay.n}</h4>${dl(INFO.stay.rows)}${show(INFO.stay, '<p class="hint">택시에서는 위 일본어 주소를 보여 주세요.</p>')}</article>`)
+    + part('tour', `${tour.title} ${tour.label}`, `<article>${dl(INFO.tour.rows)}<p class="path">${stopsOf(tour).filter(s => s.t && s.t > '08:00' && s.t < '18:30').map(s => `<span><b>${esc(s.t)}</b> ${esc(s.n)}</span>`).join('')}</p>${note(INFO.tour.check)}</article>`)
+    + part('table', '식당 예약', INFO.table.map(x => `<article><h4>${x.n}</h4><p>${x.d}</p>${show(x)}</article>`).join('') + '<button data-foods="1">유명 맛집 보고 추가하기</button>')
+    + part('move', '날짜별 교통편', '<p class="hint">누르면 다른 방법, 타는 곳, 시간표가 나옵니다.</p>' + DAYS.map((d, k) => { const l = stopsOf(d); return `<article style="--c:${d.color}"><h4>${d.label} ${d.dow} ${esc(d.title)}</h4>${l.map((s, i) => { const w = picked(waysOf(l, i), s); return w ? `<button class="mv" data-hop="${k},${i}"><span>${esc(l[i - 1].n)} → ${esc(s.n)}</span><small>${esc(wayName(w, s))} · ${mins(w.min)} · ${cost(w)}</small></button>` : ''; }).join('') || '<p>투어 버스로 이동합니다.</p>'}</article>`; }).join(''))
+    + part('entry', '입국 준비', `<article><ol>${INFO.entry.steps.map(t => `<li>${t}</li>`).join('')}</ol><div class="fa"><a class="go" target="_blank" rel="noopener" href="${INFO.entry.url}">Visit Japan Web 열기</a></div>${note(INFO.entry.check)}</article>`)
+    + part('call', '연락처', `<article>${INFO.call.map(([n, t, m]) => `<a class="tel" href="${call(t)}"><span>${n}<small>${m}</small></span><b>${t}</b></a>`).join('')}${note(INFO.callNote)}</article>`) + `<p class="src">${INFO.src}</p>`;
+  if (!$('info').open) { $('info').showModal(); $('info').scrollTop = 0; }
+}
+$('infoBtn').onclick = drawInfo;
 function drawList() {
-  $('list').innerHTML = DAYS.map((d, k) => `<section style="--c:${d.color}"><div class="dayhead">${d.label} ${d.dow} · ${esc(d.title)}</div>${(l => l.map((s, i) => { const w = picked(waysOf(l, i), s); return `${w ? `<button class="hop" data-hop="${k},${i}">${esc(w.n)} · ${mins(w.min)} · ${cost(w)}</button>` : ''}<div class="row">
+  $('list').innerHTML = '<button data-info>여행 정보 보기 (항공편, 숙소, 연락처)</button>' + DAYS.map((d, k) => `<section style="--c:${d.color}"><div class="dayhead">${d.label} ${d.dow} · ${esc(d.title)}</div>${(l => l.map((s, i) => { const w = picked(waysOf(l, i), s); return `${w ? `<button class="hop" data-hop="${k},${i}">${esc(w.n)} · ${mins(w.min)} · ${cost(w)}</button>` : ''}<div class="row">
     <button class="ck" role="checkbox" aria-checked="${s.done}" aria-label="${esc(s.n)} 완료" data-done="${esc(s.id)}"></button><time>${esc(s.t || '')}</time>
     <button class="nm" data-go="${k},${i}">${esc(s.n)}${s.memo ? `<small>${esc(s.memo)}</small>` : ''}</button><button class="ed" data-edit="${esc(s.id)}">수정</button></div>`; }).join(''))(stopsOf(d))}</section>`).join('');
 }
@@ -512,14 +530,20 @@ async function save(kind, id, val) {
   refresh();
   try {
     if (store.db) { const d = store.db.doc(`${kind}/${id}`); await (val ? d.set(val) : d.delete()); }
-    else localStorage.setItem(LOCAL, JSON.stringify({ edits: store.edits, added: store.added }));
+    else { localStorage.setItem(LOCAL, JSON.stringify({ edits: store.edits, added: store.added })); sync?.touch(); }
     return true;
   } catch (e) {
     console.warn(e); if (old) store[kind][id] = old; else delete store[kind][id];
     refresh(); toast('저장하지 못했습니다. 연결을 확인해 주세요'); return false;
   }
 }
+let sync = null; // 웹앱에서 두 폰을 맞추는 기능(sync.js)
 async function connect() {
+  if (box?.sync) {
+    const { startSync } = await import('./sync.js');
+    sync = startSync({ repo: box.sync, store, local: LOCAL, toast, apply() { refresh(); if ($('ways').open) { const y = $('ways').scrollTop; drawWays(); $('ways').scrollTop = y; } if ($('food').open) drawFood(); } });
+    return;
+  }
   const db = await window.claude?.use?.('db').catch(() => null);
   if (!db) return;
   store.db = db;
@@ -624,7 +648,7 @@ $('form').onsubmit = async e => {
     ok = await save('edits', v.id, Object.keys(next).length ? next : null);
   }
   if (!ok) return;
-  $('edit').close(); toast(store.db ? '저장했습니다' : '이 기기에 저장했습니다');
+  $('edit').close(); toast(store.db || sync?.on() ? '저장했습니다' : '이 기기에 저장했습니다');
   if (!form.mine || G.on) return;
   const k = DAYS.findIndex(d => d.id === v.day); if (k !== S.day) setDay(k, false, true); // 저장한 곳을 바로 보여 준다
   const i = S.stops.findIndex(s => s.id === id); if (i >= 0) flyTo(i);
@@ -648,8 +672,11 @@ document.addEventListener('click', e => {
   else if (d.pin) flyTo(+d.pin);
   else if (d.ways) drawWays(+d.ways);
   else if (d.pick) pickWay(...d.pick.split(',').map(Number));
-  else if (d.hop) { const [k, i] = d.hop.split(',').map(Number); $('sheet').close(); if (k !== S.day) setDay(k); drawWays(i); }
-  else if (d.foods) drawFood('');
+  else if (d.hop) { const [k, i] = d.hop.split(',').map(Number); $('sheet').close(); $('info').close(); if (k !== S.day) setDay(k); drawWays(i); }
+  else if (d.foods) { $('info').close(); drawFood(''); }
+  else if ('info' in d) { $('sheet').close(); drawInfo(); }
+  else if (d.jump) $(d.jump).scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
+  else if (d.copy) navigator.clipboard.writeText(d.copy).then(() => { b.textContent = '복사했습니다'; setTimeout(() => { b.textContent = '주소 복사'; }, 1800); }, () => { b.textContent = '복사 실패'; });
   else if (d.food) drawFood(d.food);
   else if (d.fd) drawFood(F.open === d.fd ? '' : d.fd);
   else if (d.fk !== undefined) { F.kind = d.fk; F.open = ''; drawFood(); }
