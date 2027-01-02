@@ -282,22 +282,33 @@ function drawCards() {
   }).join('') + `<button class="card ghost" data-foods="1"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>${DAYS[S.day].label}에<br>맛집·일정 추가</button>`;
 }
 /* 맛집 목록: 누르면 영업시간과 예약 방법이 펼쳐지고, 바로 일정에 넣는다 */
-const F = { kind: '', open: '' };
+const F = { kind: '', open: new Set() };
 function drawFood(open) {
-  if (open !== undefined) { F.open = open; if (open && F.kind && FOOD_BY[open].k !== F.kind) F.kind = ''; }
+  if (open !== undefined) { F.open = new Set(open ? [open] : []); if (open && F.kind && FOOD_BY[open].k !== F.kind) F.kind = ''; }
   const at = near(), used = new Set(Object.values(store.added).map(a => a?.food));
   const list = FOODS.filter(f => !F.kind || f.k === F.kind).map(f => ({ f, d: far(f.p, at.p) })).sort((a, b) => a.d - b.d);
   $('foodKinds').innerHTML = [['', '전체'], ...FOOD_KINDS].map(([k, n]) => `<button data-fk="${k}" aria-pressed="${F.kind === k}">${n}</button>`).join('');
   $('foodList').innerHTML = `<p class="hint">${esc(at.n)}에서 가까운 순입니다. 누르면 영업시간과 예약 방법이 나옵니다.</p>` + list.map(({ f, d }) => {
-    const on = F.open === f.id, tel = f.tel && '+81' + f.tel.replace(/^0/, '').replace(/-/g, '');
-    return `<article class="fd${on ? ' on' : ''}" id="fd-${f.id}"><button class="fh" data-fd="${f.id}" aria-expanded="${on}"><span><b>${esc(f.n)}</b><small>${esc(f.menu)}</small><small>${dist(d)}${used.has(f.id) ? ' · 일정에 있음' : ''}</small></span><i class="rs ${f.rs}">${RSV[f.rs]}</i></button>${on ? `<div class="fb">
+    const on = F.open.has(f.id), tel = f.tel && '+81' + f.tel.replace(/^0/, '').replace(/-/g, '');
+    return `<article class="fd${on ? ' on' : ''}" id="fd-${f.id}"><button class="fh" data-fd="${f.id}" aria-expanded="${on}"><span><b>${esc(f.n)}</b><small>${esc(f.menu)}</small><small>${dist(d)}${used.has(f.id) ? ' · 일정에 있음' : ''}</small></span><i class="rs ${f.rs}">${RSV[f.rs]}</i></button><div class="fw"><div><div class="fb">
       <p class="ja" lang="ja">${esc(f.ja)}</p>
       <dl><dt>영업</dt><dd>${esc(f.open)}</dd><dt>휴무</dt><dd>${esc(f.off)}</dd><dt>예약</dt><dd>${esc(f.rsv)}</dd>${f.tel ? `<dt>전화</dt><dd><a href="tel:${tel}">${f.tel}</a></dd>` : ''}${f.warn ? `<dt>주의</dt><dd>${esc(f.warn)}</dd>` : ''}</dl>
       <div class="fa">${f.book ? `<a class="go" target="_blank" rel="noopener" href="${f.book}">예약 페이지</a>` : ''}<a target="_blank" rel="noopener" href="${gmap.place({ q: `${f.ja} ${f.k === 'otaru' ? '小樽' : '札幌'}`, p: f.p, n: f.ja })}">구글맵</a><a target="_blank" rel="noopener" href="${f.src}">확인한 곳</a></div>
-      <button class="put" data-put="${f.id}">${DAYS[S.day].label} 일정에 추가</button></div>` : ''}</article>`;
+      <button class="put" data-put="${f.id}">${DAYS[S.day].label} 일정에 추가</button></div></div></div></article>`;
   }).join('') + '<p class="src">영업시간과 예약 방법은 2026-12-31에 확인했습니다. 임시 휴무가 있을 수 있으니 가기 전에 한 번 더 확인하세요.</p>';
   if (!$('food').open) { $('food').showModal(); $('food').scrollTop = 0; }
   if (open) $('fd-' + open)?.scrollIntoView({ block: 'nearest' });
+}
+// 누른 가게가 그 자리에서 펼쳐진다. 열어 둔 다른 가게를 닫지 않아서 보던 목록이 튀지 않는다
+function toggleShop(id) {
+  const el = $('fd-' + id), on = !F.open.has(id), t0 = performance.now();
+  on ? F.open.add(id) : F.open.delete(id);
+  el.classList.toggle('on', on); el.firstElementChild.setAttribute('aria-expanded', on);
+  const follow = () => { // 아래가 화면 밖으로 나가면 펼쳐지는 만큼만 따라 올린다
+    if (!F.open.has(id) || !el.isConnected) return;
+    el.scrollIntoView({ block: 'nearest' }); if (performance.now() - t0 < 340) requestAnimationFrame(follow);
+  };
+  if (on) follow();
 }
 /* 교통편 비교 */
 const yen = n => n.toLocaleString('ko-KR') + '엔';
@@ -516,12 +527,54 @@ function build() {
   drawCards(); drawMarks(); drawWay();
 }
 function refresh() { // 저장 내용이 바뀌었을 때 화면 위치는 그대로 두고 다시 그린다
-  const x = $('cards').scrollLeft, id = S.stops[S.i]?.id; build();
+  const x = $('cards').scrollLeft, id = S.stops[S.i]?.id, to = S.stops[G.next]?.id; build();
+  const nx = S.stops.findIndex(s => s.id === to); if (nx >= 0) G.next = nx;
   const at = S.stops.findIndex(s => s.id === id); if (at >= 0 && at !== S.i) { S.i = at; drawWay(); centerCard(at, false); } else $('cards').scrollLeft = x;
   if ($('sheet').open) drawList(); if (!G.on) us.at = S.stops[S.i].p; wake(3000);
 }
 let toastT;
-function toast(m) { const t = $('toast'); t.textContent = m; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 3600); }
+function toast(m) { note.textContent = m; note.hidden = false; raise(); clearTimeout(toastT); toastT = setTimeout(() => { note.hidden = true; }, 3600); }
+// 창이 열려 있으면 안내가 창 뒤에 가려지고 눌리지도 않으므로, 맨 위 창 안으로 옮겨 보여 준다
+const note = $('toast'), undo = $('undo');
+const front = () => [...document.querySelectorAll('dialog[open]')].at(-1) || document.body;
+function raise() {
+  const box = front(); for (const e of [note, undo]) if (e.parentNode !== box) box.append(e);
+  undo.style.bottom = box === document.body ? $('dock').offsetHeight + 8 + 'px' : '';
+}
+new MutationObserver(() => { if (!note.hidden || !undo.hidden) raise(); }).observe(document.body, { subtree: true, attributeFilter: ['open'] });
+let undoT, undoRun = null;
+function offerUndo(m, run) {
+  undo.firstElementChild.textContent = m; undo.hidden = false; undoRun = run; raise();
+  clearTimeout(undoT); undoT = setTimeout(() => { undo.hidden = true; undoRun = null; }, 8000);
+}
+undo.lastElementChild.onclick = () => { clearTimeout(undoT); undo.hidden = true; const run = undoRun; undoRun = null; run?.(); };
+// 바뀌기 전 자리를 적어 두고, 다시 그린 뒤 옛 자리에서 새 자리로 미끄러지게 한다. 빠진 것은 그 자리에서 사라진다
+const GLIDE = { duration: 280, easing: 'cubic-bezier(.2,.8,.3,1)' };
+const pieces = () => $('sheet').open ? $('list').querySelectorAll('.row,.hop,.dayhead') : $('cards').querySelectorAll('article');
+const idOf = e => e?.querySelector('[data-edit]')?.dataset.edit;
+const nameOf = e => e.matches('.hop') ? 'hop ' + idOf(e.nextElementSibling) : idOf(e) || e.textContent;
+let snapT;
+function glide(draw) {
+  auto = performance.now() + 900; // 카드가 저절로 움직인 것을 손으로 넘긴 것으로 보지 않는다
+  if (calm) return draw();
+  $('cards').style.scrollSnapType = 'none'; clearTimeout(snapT); // 움직이는 중에 브라우저가 카드 위치를 다시 맞추면 화면이 튄다
+  const runs = []; // 느린 폰에서는 이 시각에도 움직임이 덜 끝나 있어, 먼저 끝내야 옆 카드로 잘못 맞추지 않는다
+  snapT = setTimeout(() => { runs.forEach(a => a.finish()); $('cards').style.scrollSnapType = ''; }, GLIDE.duration + 60);
+  const seen = r => r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth;
+  const was = new Map([...pieces()].map(e => [nameOf(e), [e, e.getBoundingClientRect(), getComputedStyle(e).getPropertyValue('--c')]])), out = draw();
+  for (const e of pieces()) {
+    const k = nameOf(e), a = was.get(k)?.[1], b = e.getBoundingClientRect(); was.delete(k);
+    if (!a) { if (seen(b)) runs.push(e.animate([{ opacity: 0, scale: 0.9 }, { opacity: 1, scale: 1 }], GLIDE)); continue; }
+    const dx = a.left - b.left, dy = a.top - b.top;
+    if ((seen(a) || seen(b)) && Math.hypot(dx, dy) > 1) runs.push(e.animate([{ translate: `${dx}px ${dy}px` }, { translate: '0px 0px' }], GLIDE));
+  }
+  for (const [e, r, c] of was.values()) {
+    if (!seen(r)) continue;
+    e.inert = true; e.style.cssText += `;position:fixed;z-index:3;margin:0;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;--c:${c}`; front().append(e);
+    const end = () => e.remove(); e.animate([{ opacity: 1, scale: 1 }, { opacity: 0, scale: 0.86 }], { ...GLIDE, duration: 220, fill: 'forwards' }).finished.then(end, end);
+  }
+  return out;
+}
 
 /* ---------- 7. 저장: 계정에 연결된 저장소, 없으면 이 기기 ---------- */
 async function save(kind, id, val) {
@@ -653,7 +706,27 @@ $('form').onsubmit = async e => {
   const k = DAYS.findIndex(d => d.id === v.day); if (k !== S.day) setDay(k, false, true); // 저장한 곳을 바로 보여 준다
   const i = S.stops.findIndex(s => s.id === id); if (i >= 0) flyTo(i);
 };
-$('fDel').onclick = async () => { if (await save(form.mine ? 'added' : 'edits', form.id, null)) { $('edit').close(); toast(form.mine ? '삭제했습니다' : '원래 일정으로 되돌렸습니다'); } };
+$('fDel').onclick = async () => {
+  const { id, mine } = form, kind = mine ? 'added' : 'edits', was = store[kind][id], name = findStop(id)[0]?.n || '', day = S.day, at = S.stops.findIndex(s => s.id === id);
+  const shown = mine && !S.overview && at >= 0 && at === S.i, next = mine && G.on && at >= 0 && at === G.next;
+  $('edit').close();
+  if (!was) return toast('고친 내용이 없습니다');
+  if (!await glide(() => { const done = save(kind, id, null); if (shown) centerCard(S.i, false); return done; })) return;
+  const now = S.stops[S.i]?.id, same = () => S.day === day && !S.overview && !G.on && S.stops[S.i]?.id === now;
+  if (shown) setTimeout(() => { if (same() && !store[kind][id]) flyTo(S.i, false); }, 320); // 카드가 다음 장소로 바뀌었으니 지도도 맞춘다
+  offerUndo(mine ? `${name} 삭제했습니다` : `${name} 처음 내용으로 바꿨습니다`, async () => {
+    let back = -1;
+    const ok = await glide(() => {
+      const here = shown && same(), done = save(kind, id, { ...was, ...store[kind][id] }), i = S.stops.findIndex(s => s.id === id); // 그사이 상대 폰에서 고친 내용은 지키면서 되살린다
+      if (next && G.on && i >= 0) G.next = i;
+      if (here && i >= 0) { back = i; select(i, false); centerCard(i, false); }
+      if ($('sheet').open) $('list').querySelector(`[data-edit="${id}"]`)?.closest('.row').scrollIntoView({ block: 'nearest' });
+      return done;
+    });
+    if (!ok) return;
+    toast('되돌렸습니다'); if (back >= 0) flyTo(back, false);
+  });
+};
 $('fPos').onclick = () => {
   const keep = draft(); $('edit').close(); $('sheet').close(); S.run++; stopPlay(); ride('');
   const [s] = keep.id ? findStop(keep.id) : [];
@@ -678,8 +751,8 @@ document.addEventListener('click', e => {
   else if (d.jump) $(d.jump).scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' });
   else if (d.copy) navigator.clipboard.writeText(d.copy).then(() => { b.textContent = '복사했습니다'; setTimeout(() => { b.textContent = '주소 복사'; }, 1800); }, () => { b.textContent = '복사 실패'; });
   else if (d.food) drawFood(d.food);
-  else if (d.fd) drawFood(F.open === d.fd ? '' : d.fd);
-  else if (d.fk !== undefined) { F.kind = d.fk; F.open = ''; drawFood(); }
+  else if (d.fd) toggleShop(d.fd);
+  else if (d.fk !== undefined) { F.kind = d.fk; F.open.clear(); drawFood(); }
   else if (d.put) { const f = FOOD_BY[d.put]; $('food').close(); openEdit(null, { day: DAYS[S.day].id, n: f.n, m: f.m, p: f.p, q: f.ja, food: f.id, from: f.n }); }
   else if (d.done) toggleDone(d.done);
   else if (d.edit) openEdit(d.edit);
